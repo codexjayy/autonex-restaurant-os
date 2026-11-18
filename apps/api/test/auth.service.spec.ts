@@ -578,5 +578,204 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       prodAuth.superAdminLogin({ identifier: 'demo@autonex.com', password: 'demo123' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  describe('switchOutlet', () => {
+    const tenantId = '69af7e31-7e90-46c7-b8a9-78c97e0ebddf';
+    const outlet1Id = '299e8892-02c1-4a32-97cb-5caeb46e3b2e';
+    const outlet2Id = '3aaeecd1-38c2-4ace-81b3-8cb3313238fd';
+    const userId = '1aaadcdb-10f0-42f2-82c4-385e09bf9900';
+
+    it('successfully switches outlet when user has a valid active membership', async () => {
+      const validMembership = {
+        id: 'mem-1',
+        tenantId,
+        outletId: outlet2Id,
+        userId,
+        role: StaffRole.MANAGER,
+        isActive: true,
+        deletedAt: null,
+        tenant: { id: tenantId, status: TenantStatus.ACTIVE, deletedAt: null },
+        outlet: { id: outlet2Id, name: 'Highway Branch', timezone: 'Asia/Kolkata', deletedAt: null },
+      };
+
+      const adminDbMock = {
+        membership: {
+          findFirst: jest.fn(async () => validMembership),
+        },
+        refreshToken: { create: jest.fn(async ({ data }) => data) },
+        auditLog: { create: jest.fn(async ({ data }) => data) },
+      };
+
+      const prismaMock = {
+        runAsSystemAdmin: jest.fn(async (cb: (db: typeof adminDbMock) => Promise<unknown>) =>
+          cb(adminDbMock),
+        ),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const principal = {
+        userId,
+        tenantId,
+        outletId: outlet1Id,
+        role: StaffRole.MANAGER,
+        isSuperAdmin: false,
+        tenantStatus: TenantStatus.ACTIVE,
+      };
+
+      const res = await authService.switchOutlet(principal, outlet2Id);
+
+      expect(res.accessToken).toBeTruthy();
+      expect(res.refreshToken).toBeTruthy();
+      expect(res.outlet.id).toBe(outlet2Id);
+      expect(res.outlet.name).toBe('Highway Branch');
+      expect(res.role).toBe(StaffRole.MANAGER);
+      expect(res.permissions).toBeInstanceOf(Array);
+      expect(res.permissions.length).toBeGreaterThan(0);
+    });
+
+    it('throws ForbiddenException when membership is null/missing for regular staff', async () => {
+      const adminDbMock = {
+        membership: {
+          findFirst: jest.fn(async () => null),
+        },
+      };
+
+      const prismaMock = {
+        runAsSystemAdmin: jest.fn(async (cb: (db: typeof adminDbMock) => Promise<unknown>) =>
+          cb(adminDbMock),
+        ),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const principal = {
+        userId,
+        tenantId,
+        outletId: outlet1Id,
+        role: StaffRole.WAITER,
+        isSuperAdmin: false,
+        tenantStatus: TenantStatus.ACTIVE,
+      };
+
+      await expect(authService.switchOutlet(principal, outlet2Id)).rejects.toThrow(
+        'No active membership in requested outlet.',
+      );
+    });
+
+    it('falls back to creating/upserting owner membership when OWNER switches to an outlet without prior membership', async () => {
+      const targetOutlet = {
+        id: outlet2Id,
+        tenantId,
+        name: 'Express Counter',
+        timezone: 'Asia/Kolkata',
+        deletedAt: null,
+        tenant: { id: tenantId, status: TenantStatus.ACTIVE, deletedAt: null },
+      };
+
+      const upsertedMembership = {
+        id: 'mem-owner-new',
+        tenantId,
+        outletId: outlet2Id,
+        userId,
+        role: StaffRole.OWNER,
+        isActive: true,
+        deletedAt: null,
+        tenant: { id: tenantId, status: TenantStatus.ACTIVE, deletedAt: null },
+        outlet: targetOutlet,
+      };
+
+      const adminDbMock = {
+        membership: {
+          findFirst: jest.fn(async () => null),
+          upsert: jest.fn(async () => upsertedMembership),
+        },
+        outlet: {
+          findFirst: jest.fn(async () => targetOutlet),
+        },
+        role: {
+          findFirst: jest.fn(async () => ({ id: 'role-owner', code: StaffRole.OWNER })),
+        },
+        refreshToken: { create: jest.fn(async ({ data }) => data) },
+        auditLog: { create: jest.fn(async ({ data }) => data) },
+      };
+
+      const prismaMock = {
+        runAsSystemAdmin: jest.fn(async (cb: (db: typeof adminDbMock) => Promise<unknown>) =>
+          cb(adminDbMock),
+        ),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const principal = {
+        userId,
+        tenantId,
+        outletId: outlet1Id,
+        role: StaffRole.OWNER,
+        isSuperAdmin: false,
+        tenantStatus: TenantStatus.ACTIVE,
+      };
+
+      const res = await authService.switchOutlet(principal, outlet2Id);
+
+      expect(adminDbMock.membership.upsert).toHaveBeenCalled();
+      expect(res.outlet.id).toBe(outlet2Id);
+      expect(res.role).toBe(StaffRole.OWNER);
+    });
+
+    it('rejects switch when tenant is suspended or rejected', async () => {
+      const suspendedMembership = {
+        id: 'mem-susp',
+        tenantId,
+        outletId: outlet2Id,
+        userId,
+        role: StaffRole.MANAGER,
+        isActive: true,
+        deletedAt: null,
+        tenant: { id: tenantId, status: 'SUSPENDED', deletedAt: null },
+        outlet: { id: outlet2Id, name: 'Branch', timezone: 'Asia/Kolkata', deletedAt: null },
+      };
+
+      const adminDbMock = {
+        membership: {
+          findFirst: jest.fn(async () => suspendedMembership),
+        },
+      };
+
+      const prismaMock = {
+        runAsSystemAdmin: jest.fn(async (cb: (db: typeof adminDbMock) => Promise<unknown>) =>
+          cb(adminDbMock),
+        ),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const principal = {
+        userId,
+        tenantId,
+        outletId: outlet1Id,
+        role: StaffRole.MANAGER,
+        isSuperAdmin: false,
+        tenantStatus: TenantStatus.ACTIVE,
+      };
+
+      await expect(authService.switchOutlet(principal, outlet2Id)).rejects.toThrow(
+        'Restaurant account is suspended.',
+      );
+    });
+
+    it('rejects switch when principal lacks tenant context', async () => {
+      const prismaMock = {} as PrismaService;
+      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const principal = {
+        userId,
+        tenantId: undefined,
+        outletId: undefined,
+        role: StaffRole.OWNER,
+        isSuperAdmin: false,
+      };
+
+      await expect(authService.switchOutlet(principal, outlet2Id)).rejects.toThrow(
+        'Tenant context is required to switch outlets.',
+      );
+    });
+  });
 });
 

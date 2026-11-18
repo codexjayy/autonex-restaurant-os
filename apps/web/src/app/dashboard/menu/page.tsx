@@ -20,13 +20,20 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Award,
   CheckCircle2,
+  ChefHat,
   Clock,
+  ExternalLink,
+  Flame,
   ImagePlus,
+  Languages,
+  Palette,
   Pencil,
   Plus,
   Receipt,
   Search,
+  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -40,6 +47,7 @@ import {
   getStoredSession,
   listOutlets,
   subscribeWorkspaceSync,
+  updateOutlet,
 } from '@/lib/api-client';
 
 interface ModifierOptionDraft {
@@ -63,6 +71,7 @@ interface ItemFormState {
   dietaryType: DietaryType;
   kitchenStation: KitchenStation;
   priceRupees: string;
+  originalPriceRupees: string;
   prepTimeMinutes: string;
   gstOverride: boolean;
   gstRatePercent: string;
@@ -70,8 +79,41 @@ interface ItemFormState {
   imageUrl: string;
   inStock: boolean;
   isActive: boolean;
+  isBestseller: boolean;
+  isChefSpecial: boolean;
+  isRecommended: boolean;
+  isTodaySpecial: boolean;
+  allergens: string;
+  hiName: string;
+  hiDescription: string;
+  guName: string;
+  guDescription: string;
   modifierGroups: ModifierGroupDraft[];
 }
+
+interface BrandingFormState {
+  outletName: string;
+  description: string;
+  contactPhone: string;
+  address: string;
+  logoUrl: string;
+  coverImageUrl: string;
+  openingHours: string;
+  isPureVeg: boolean;
+  themeColor: string;
+}
+
+const EMPTY_BRANDING_FORM: BrandingFormState = {
+  outletName: '',
+  description: '',
+  contactPhone: '',
+  address: '',
+  logoUrl: '',
+  coverImageUrl: '',
+  openingHours: '',
+  isPureVeg: false,
+  themeColor: '#ea580c',
+};
 
 const EMPTY_ITEM_FORM = (categoryId: string, defaultTaxMode: TaxMode = TaxMode.EXCLUSIVE): ItemFormState => ({
   categoryId,
@@ -80,6 +122,7 @@ const EMPTY_ITEM_FORM = (categoryId: string, defaultTaxMode: TaxMode = TaxMode.E
   dietaryType: DietaryType.VEG,
   kitchenStation: KitchenStation.MAIN_KITCHEN,
   priceRupees: '',
+  originalPriceRupees: '',
   prepTimeMinutes: '',
   gstOverride: false,
   gstRatePercent: '5',
@@ -87,6 +130,15 @@ const EMPTY_ITEM_FORM = (categoryId: string, defaultTaxMode: TaxMode = TaxMode.E
   imageUrl: '',
   inStock: true,
   isActive: true,
+  isBestseller: false,
+  isChefSpecial: false,
+  isRecommended: false,
+  isTodaySpecial: false,
+  allergens: '',
+  hiName: '',
+  hiDescription: '',
+  guName: '',
+  guDescription: '',
   modifierGroups: [],
 });
 
@@ -108,6 +160,15 @@ export default function MenuEditorPage() {
     taxMode: TaxMode.EXCLUSIVE,
   });
 
+  const [activeOutletId, setActiveOutletId] = useState<string>('');
+  const [previewToken, setPreviewToken] = useState<string | null>(null);
+  const [brandingModalOpen, setBrandingModalOpen] = useState(false);
+  const [brandingForm, setBrandingForm] = useState<BrandingFormState>(EMPTY_BRANDING_FORM);
+  const [brandingError, setBrandingError] = useState<string | null>(null);
+  const [savingBranding, setSavingBranding] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+
   const [newCategoryName, setNewCategoryName] = useState('');
   const [creatingCategory, setCreatingCategory] = useState(false);
 
@@ -127,19 +188,37 @@ export default function MenuEditorPage() {
   const loadMenu = useCallback(async () => {
     setError(null);
     try {
-      const [data, outlets] = await Promise.all([
+      const [data, outlets, tables] = await Promise.all([
         apiRequest<{ categories: MenuCategoryDto[] }>('/menus'),
         listOutlets().catch(() => []),
+        apiRequest<Array<{ id: string; tableNumber: number; qrToken: string }>>('/tables').catch(() => []),
       ]);
       setCategories(data.categories);
+
+      if (tables && tables.length > 0 && tables[0]?.qrToken) {
+        setPreviewToken(tables[0].qrToken);
+      }
 
       const sessionOutletId = getStoredSession()?.user?.outletId;
       const activeOutlet =
         outlets.find((o) => o.id === sessionOutletId) ?? outlets[0] ?? null;
       if (activeOutlet) {
+        setActiveOutletId(activeOutlet.id);
         const bps = activeOutlet.settings?.gstRateBps ?? activeOutlet.gstRateBps ?? 500;
         const mode = (activeOutlet.settings?.taxMode ?? activeOutlet.taxMode ?? 'EXCLUSIVE') as TaxMode;
         setOutletGst({ gstRateBps: bps, taxMode: mode });
+
+        setBrandingForm({
+          outletName: activeOutlet.name ?? '',
+          description: activeOutlet.settings?.description ?? '',
+          contactPhone: activeOutlet.contactPhone ?? '',
+          address: activeOutlet.address ?? '',
+          logoUrl: activeOutlet.logoUrl ?? '',
+          coverImageUrl: activeOutlet.settings?.coverImageUrl ?? '',
+          openingHours: activeOutlet.settings?.openingHours ?? '',
+          isPureVeg: activeOutlet.settings?.isPureVeg ?? false,
+          themeColor: activeOutlet.settings?.themeColor ?? '#ea580c',
+        });
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load menu');
@@ -154,6 +233,71 @@ export default function MenuEditorPage() {
       void loadMenu();
     });
   }, [loadMenu]);
+
+  const handleSaveBranding = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeOutletId) return;
+    setSavingBranding(true);
+    setBrandingError(null);
+    try {
+      await updateOutlet(activeOutletId, {
+        name: brandingForm.outletName.trim(),
+        description: brandingForm.description.trim() || null,
+        contactPhone: brandingForm.contactPhone.trim(),
+        address: brandingForm.address.trim(),
+        logoUrl: brandingForm.logoUrl.trim() || null,
+        coverImageUrl: brandingForm.coverImageUrl.trim() || null,
+        openingHours: brandingForm.openingHours.trim() || null,
+        isPureVeg: brandingForm.isPureVeg,
+        themeColor: brandingForm.themeColor.trim() || null,
+      });
+      setSuccessMessage('Restaurant branding updated successfully! Digital Menu now shows new branding.');
+      setBrandingModalOpen(false);
+      await loadMenu();
+    } catch (err) {
+      setBrandingError(err instanceof Error ? err.message : 'Failed to update restaurant branding');
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleBrandingLogoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingLogo(true);
+    setBrandingError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const uploaded = await apiRequest<{ imageUrl: string }>('/menus/images/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      setBrandingForm((prev) => ({ ...prev, logoUrl: uploaded.imageUrl }));
+    } catch (err) {
+      setBrandingError(err instanceof ApiError ? err.message : 'Logo upload failed');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleBrandingCoverUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingCover(true);
+    setBrandingError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const uploaded = await apiRequest<{ imageUrl: string }>('/menus/images/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      setBrandingForm((prev) => ({ ...prev, coverImageUrl: uploaded.imageUrl }));
+    } catch (err) {
+      setBrandingError(err instanceof ApiError ? err.message : 'Cover photo upload failed');
+    } finally {
+      setUploadingCover(false);
+    }
+  };
 
   const handleCreateCategory = async (e: FormEvent) => {
     e.preventDefault();
@@ -230,6 +374,8 @@ export default function MenuEditorPage() {
     setModalError(null);
     const hasCustomGst = item.gstRateBps !== null || item.taxMode !== null;
     const effectiveBps = item.gstRateBps ?? outletGst.gstRateBps;
+    const translations = (item.translationsJson as Record<string, { name?: string; description?: string }>) || {};
+
     setItemForm({
       id: item.id,
       categoryId: item.categoryId,
@@ -238,6 +384,9 @@ export default function MenuEditorPage() {
       dietaryType: item.dietaryType,
       kitchenStation: item.kitchenStation ?? KitchenStation.MAIN_KITCHEN,
       priceRupees: (item.basePricePaise / 100).toFixed(2).replace(/\.00$/, ''),
+      originalPriceRupees: item.originalPricePaise
+        ? (item.originalPricePaise / 100).toFixed(2).replace(/\.00$/, '')
+        : '',
       prepTimeMinutes:
         item.prepTimeMinutes !== null && item.prepTimeMinutes !== undefined
           ? String(item.prepTimeMinutes)
@@ -248,6 +397,15 @@ export default function MenuEditorPage() {
       imageUrl: item.imageUrl ?? '',
       inStock: item.inStock,
       isActive: item.isActive,
+      isBestseller: item.isBestseller ?? false,
+      isChefSpecial: item.isChefSpecial ?? false,
+      isRecommended: item.isRecommended ?? false,
+      isTodaySpecial: item.isTodaySpecial ?? false,
+      allergens: item.allergens ?? '',
+      hiName: translations.hi?.name ?? '',
+      hiDescription: translations.hi?.description ?? '',
+      guName: translations.gu?.name ?? '',
+      guDescription: translations.gu?.description ?? '',
       modifierGroups: item.modifierGroups.map((g) => ({
         name: g.name,
         selectionType: g.selectionType,
@@ -304,6 +462,16 @@ export default function MenuEditorPage() {
       return;
     }
 
+    let originalPricePaise: number | null = null;
+    if (itemForm.originalPriceRupees.trim()) {
+      const parsedOriginal = Number(itemForm.originalPriceRupees.trim());
+      if (!Number.isFinite(parsedOriginal) || parsedOriginal <= 0) {
+        setModalError('Original/strike-through price must be a valid positive number.');
+        return;
+      }
+      originalPricePaise = rupeesToPaise(itemForm.originalPriceRupees.trim());
+    }
+
     let prepTimeMinutes: number | null = null;
     if (itemForm.prepTimeMinutes.trim() !== '') {
       const parsedPrep = Number(itemForm.prepTimeMinutes.trim());
@@ -329,6 +497,19 @@ export default function MenuEditorPage() {
       }
       gstRateBps = itemForm.taxMode === TaxMode.NONE ? 0 : Math.round(parsedPct * 100);
       taxMode = itemForm.taxMode;
+    }
+
+    // Build multilingual translations JSON
+    const translationsJson: Record<string, { name?: string; description?: string }> = {};
+    if (itemForm.hiName.trim() || itemForm.hiDescription.trim()) {
+      translationsJson.hi = {};
+      if (itemForm.hiName.trim()) translationsJson.hi.name = itemForm.hiName.trim();
+      if (itemForm.hiDescription.trim()) translationsJson.hi.description = itemForm.hiDescription.trim();
+    }
+    if (itemForm.guName.trim() || itemForm.guDescription.trim()) {
+      translationsJson.gu = {};
+      if (itemForm.guName.trim()) translationsJson.gu.name = itemForm.guName.trim();
+      if (itemForm.guDescription.trim()) translationsJson.gu.description = itemForm.guDescription.trim();
     }
 
     setSavingItem(true);
@@ -358,12 +539,19 @@ export default function MenuEditorPage() {
         dietaryType: itemForm.dietaryType,
         kitchenStation: itemForm.kitchenStation,
         basePricePaise,
+        originalPricePaise,
         prepTimeMinutes,
         gstRateBps,
         taxMode,
         imageUrl: itemForm.imageUrl.trim() || '',
         inStock: itemForm.inStock,
         isActive: itemForm.isActive,
+        isBestseller: itemForm.isBestseller,
+        isChefSpecial: itemForm.isChefSpecial,
+        isRecommended: itemForm.isRecommended,
+        isTodaySpecial: itemForm.isTodaySpecial,
+        allergens: itemForm.allergens.trim() || null,
+        translationsJson: Object.keys(translationsJson).length > 0 ? translationsJson : null,
         modifierGroups,
       };
 
@@ -597,17 +785,40 @@ export default function MenuEditorPage() {
                 className="h-9 w-full rounded-lg border border-slate-300 py-1.5 pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
               />
             </div>
-            {categories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                data-testid="add-food-item-btn"
-                onClick={() => openCreateItem()}
-                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                onClick={() => setBrandingModalOpen(true)}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
               >
-                <Plus className="h-4 w-4" />
-                Add Food Item
+                <Palette className="h-4 w-4 text-brand-600" />
+                Restaurant Branding
               </button>
-            )}
+
+              {previewToken && (
+                <a
+                  href={`/t/${previewToken}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-semibold text-sky-800 shadow-sm transition hover:bg-sky-100"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Preview Customer Menu
+                </a>
+              )}
+
+              {categories.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="add-food-item-btn"
+                  onClick={() => openCreateItem()}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Food Item
+                </button>
+              )}
+            </div>
           </div>
 
           {loading ? (
@@ -698,6 +909,31 @@ export default function MenuEditorPage() {
                                   <span className="text-sm font-bold text-slate-800">
                                     {formatInrFromPaise(item.basePricePaise)}
                                   </span>
+                                  {item.originalPricePaise && item.originalPricePaise > item.basePricePaise && (
+                                    <span className="text-xs line-through text-slate-400">
+                                      {formatInrFromPaise(item.originalPricePaise)}
+                                    </span>
+                                  )}
+                                  {item.isBestseller && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                                      <Flame className="h-3 w-3 text-orange-600" /> Bestseller
+                                    </span>
+                                  )}
+                                  {item.isChefSpecial && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                      <ChefHat className="h-3 w-3 text-amber-600" /> Chef's Special
+                                    </span>
+                                  )}
+                                  {item.isRecommended && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                                      <Award className="h-3 w-3 text-sky-600" /> Recommended
+                                    </span>
+                                  )}
+                                  {item.isTodaySpecial && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                                      <Sun className="h-3 w-3 text-purple-600" /> Today's Special
+                                    </span>
+                                  )}
                                   {item.prepTimeMinutes && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                                       <Clock className="h-3 w-3 text-slate-500" />
@@ -724,6 +960,12 @@ export default function MenuEditorPage() {
                                 </div>
                                 {item.description && (
                                   <p className="mt-0.5 text-xs text-slate-500">{item.description}</p>
+                                )}
+                                {item.allergens && (
+                                  <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800">
+                                    <AlertTriangle className="h-3 w-3 text-amber-600" />
+                                    Allergens: {item.allergens}
+                                  </p>
                                 )}
                                 {item.modifierGroups.length > 0 && (
                                   <p className="mt-1 text-xs font-medium text-orange-700">
@@ -806,7 +1048,7 @@ export default function MenuEditorPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold uppercase text-slate-600">
-                    Food Item Name
+                    Food Item Name *
                   </label>
                   <input
                     required
@@ -819,7 +1061,7 @@ export default function MenuEditorPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase text-slate-600">
-                    Category
+                    Category *
                   </label>
                   <select
                     value={itemForm.categoryId}
@@ -836,7 +1078,7 @@ export default function MenuEditorPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase text-slate-600">
-                    Price in INR (₹)
+                    Selling Price (₹ INR) *
                   </label>
                   <input
                     required
@@ -845,6 +1087,20 @@ export default function MenuEditorPage() {
                     value={itemForm.priceRupees}
                     onChange={(e) => setItemForm({ ...itemForm, priceRupees: e.target.value })}
                     placeholder="240"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Original / Strike-through Price (₹ Discount)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={itemForm.originalPriceRupees}
+                    onChange={(e) => setItemForm({ ...itemForm, originalPriceRupees: e.target.value })}
+                    placeholder="e.g. 280 (shows discount strike-through)"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
@@ -863,6 +1119,71 @@ export default function MenuEditorPage() {
                     placeholder="e.g. 15"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Allergens Disclosure (Optional)
+                  </label>
+                  <input
+                    value={itemForm.allergens}
+                    onChange={(e) => setItemForm({ ...itemForm, allergens: e.target.value })}
+                    placeholder="e.g. Dairy, Nuts, Gluten"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Promotional Badges */}
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-600">
+                  Promotional Highlights & Badges
+                </label>
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                    itemForm.isBestseller ? 'border-orange-500 bg-orange-50 text-orange-800 ring-1 ring-orange-400' : 'border-slate-200 bg-white text-slate-700'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={itemForm.isBestseller}
+                      onChange={(e) => setItemForm({ ...itemForm, isBestseller: e.target.checked })}
+                    />
+                    <Flame className="h-4 w-4 text-orange-600" />
+                    <span>Bestseller</span>
+                  </label>
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                    itemForm.isChefSpecial ? 'border-amber-500 bg-amber-50 text-amber-800 ring-1 ring-amber-400' : 'border-slate-200 bg-white text-slate-700'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={itemForm.isChefSpecial}
+                      onChange={(e) => setItemForm({ ...itemForm, isChefSpecial: e.target.checked })}
+                    />
+                    <ChefHat className="h-4 w-4 text-amber-600" />
+                    <span>Chef's Special</span>
+                  </label>
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                    itemForm.isRecommended ? 'border-sky-500 bg-sky-50 text-sky-800 ring-1 ring-sky-400' : 'border-slate-200 bg-white text-slate-700'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={itemForm.isRecommended}
+                      onChange={(e) => setItemForm({ ...itemForm, isRecommended: e.target.checked })}
+                    />
+                    <Award className="h-4 w-4 text-sky-600" />
+                    <span>Recommended</span>
+                  </label>
+                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                    itemForm.isTodaySpecial ? 'border-purple-500 bg-purple-50 text-purple-800 ring-1 ring-purple-400' : 'border-slate-200 bg-white text-slate-700'
+                  }`}>
+                    <input
+                      type="checkbox"
+                      checked={itemForm.isTodaySpecial}
+                      onChange={(e) => setItemForm({ ...itemForm, isTodaySpecial: e.target.checked })}
+                    />
+                    <Sun className="h-4 w-4 text-purple-600" />
+                    <span>Today's Special</span>
+                  </label>
                 </div>
               </div>
 
@@ -932,6 +1253,53 @@ export default function MenuEditorPage() {
                   placeholder="Short description for guests..."
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
+              </div>
+
+              {/* Multilingual Translations */}
+              <div className="rounded-xl border border-slate-200 p-3.5 space-y-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-600 flex items-center gap-1.5">
+                    <Languages className="h-4 w-4 text-brand-600" />
+                    Multilingual Translations (Hindi & Gujarati)
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Customers can switch languages on their mobile menu instantly. Missing translations fall back cleanly to English.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+                    <p className="text-xs font-bold text-slate-700">हिन्दी (Hindi)</p>
+                    <input
+                      value={itemForm.hiName}
+                      onChange={(e) => setItemForm({ ...itemForm, hiName: e.target.value })}
+                      placeholder="हिन्दी में नाम (e.g. पनीर बटर मसाला)"
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={itemForm.hiDescription}
+                      onChange={(e) => setItemForm({ ...itemForm, hiDescription: e.target.value })}
+                      placeholder="हिन्दी में विवरण (description)..."
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+                    <p className="text-xs font-bold text-slate-700">ગુજરાતી (Gujarati)</p>
+                    <input
+                      value={itemForm.guName}
+                      onChange={(e) => setItemForm({ ...itemForm, guName: e.target.value })}
+                      placeholder="ગુજરાતીમાં નામ (e.g. પનીર બટર મસાલા)"
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={itemForm.guDescription}
+                      onChange={(e) => setItemForm({ ...itemForm, guDescription: e.target.value })}
+                      placeholder="ગુજરાતીમાં વર્ણન (description)..."
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 p-3.5">
@@ -1331,6 +1699,244 @@ export default function MenuEditorPage() {
                 {deletingConfirm ? 'Deleting...' : 'Confirm Delete'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Restaurant Branding & Appearance Modal */}
+      {brandingModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Palette className="h-5 w-5 text-brand-600" />
+                  Restaurant Branding & Digital Menu Appearance
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Customize how your restaurant looks on your customers' phones when they scan a table QR code.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setBrandingModalOpen(false)}
+              >
+                <X className="h-5 w-5 text-slate-500" />
+              </button>
+            </div>
+
+            {brandingError && (
+              <div className="mt-3 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                <span>{brandingError}</span>
+                <button type="button" onClick={() => setBrandingError(null)}>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveBranding} className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Restaurant / Branch Name *
+                  </label>
+                  <input
+                    required
+                    value={brandingForm.outletName}
+                    onChange={(e) => setBrandingForm({ ...brandingForm, outletName: e.target.value })}
+                    placeholder="e.g. Swagat Restaurant & Banquet"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Contact Phone / WhatsApp *
+                  </label>
+                  <input
+                    required
+                    value={brandingForm.contactPhone}
+                    onChange={(e) => setBrandingForm({ ...brandingForm, contactPhone: e.target.value })}
+                    placeholder="+919876543210"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Opening Hours (Operational Status)
+                  </label>
+                  <input
+                    value={brandingForm.openingHours}
+                    onChange={(e) => setBrandingForm({ ...brandingForm, openingHours: e.target.value })}
+                    placeholder="e.g. 11:00 AM - 11:00 PM"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Theme Accent Color
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={brandingForm.themeColor}
+                      onChange={(e) => setBrandingForm({ ...brandingForm, themeColor: e.target.value })}
+                      className="h-9 w-12 cursor-pointer rounded border border-slate-300 p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={brandingForm.themeColor}
+                      onChange={(e) => setBrandingForm({ ...brandingForm, themeColor: e.target.value })}
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-600">
+                  Tagline / Short Restaurant Description
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  value={brandingForm.description}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, description: e.target.value })}
+                  placeholder="Authentic North Indian & Gujarati Dining in Bhavnagar..."
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-600">
+                  Full Address & Location Details
+                </label>
+                <input
+                  value={brandingForm.address}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, address: e.target.value })}
+                  placeholder="Shop 4-6, Ground Floor, Royal Complex, High Street..."
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              {/* Pure Veg / Multi-Cuisine Toggle */}
+              <div className="rounded-xl border border-slate-200 p-3.5">
+                <p className="text-xs font-semibold uppercase text-slate-600">Restaurant Identity</p>
+                <div className="mt-2 flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setBrandingForm({ ...brandingForm, isPureVeg: true })}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                      brandingForm.isPureVeg
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-500'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    🌱 100% Pure Veg Restaurant
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrandingForm({ ...brandingForm, isPureVeg: false })}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+                      !brandingForm.isPureVeg
+                        ? 'border-slate-800 bg-slate-900 text-white shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    🍽️ Multi-Cuisine / Veg & Non-Veg
+                  </button>
+                </div>
+              </div>
+
+              {/* Logo & Cover Photo Uploads */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+                  <p className="text-xs font-semibold uppercase text-slate-600">Restaurant Logo</p>
+                  <div className="flex items-center gap-3">
+                    {brandingForm.logoUrl ? (
+                      <img
+                        src={brandingForm.logoUrl}
+                        alt="Logo"
+                        className="h-16 w-16 rounded-xl border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-xs text-slate-400">
+                        No Logo
+                      </div>
+                    )}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-4 w-4" />
+                      {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => handleBrandingLogoUpload(e.target.files?.[0])}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    value={brandingForm.logoUrl}
+                    onChange={(e) => setBrandingForm({ ...brandingForm, logoUrl: e.target.value })}
+                    placeholder="Or enter image URL..."
+                    className="w-full rounded border border-slate-300 px-2.5 py-1 text-xs"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+                  <p className="text-xs font-semibold uppercase text-slate-600">Cover Banner Photo</p>
+                  <div className="flex items-center gap-3">
+                    {brandingForm.coverImageUrl ? (
+                      <img
+                        src={brandingForm.coverImageUrl}
+                        alt="Cover"
+                        className="h-16 w-24 rounded-xl border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-24 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-xs text-slate-400">
+                        No Banner
+                      </div>
+                    )}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-4 w-4" />
+                      {uploadingCover ? 'Uploading...' : 'Upload Cover'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => handleBrandingCoverUpload(e.target.files?.[0])}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    value={brandingForm.coverImageUrl}
+                    onChange={(e) => setBrandingForm({ ...brandingForm, coverImageUrl: e.target.value })}
+                    placeholder="Or enter image URL..."
+                    className="w-full rounded border border-slate-300 px-2.5 py-1 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setBrandingModalOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBranding}
+                  className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {savingBranding ? 'Saving...' : 'Save Branding Changes'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

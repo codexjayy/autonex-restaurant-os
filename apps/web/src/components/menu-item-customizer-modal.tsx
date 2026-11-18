@@ -1,20 +1,27 @@
 'use client';
 
-import { SelectionType, formatInrFromPaise } from '@autonex/shared';
+import { SelectionType, formatInrFromPaise, resolveLocalizedText, type SupportedLanguage } from '@autonex/shared';
 import { useMemo, useState } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import { Award, Flame, Minus, Plus, Sparkles, Sun, Utensils, X } from 'lucide-react';
 import type { ModifierOptionDto, PublicMenuItemDto } from '@/lib/api-client';
 import { DietaryBadge } from './dietary-badge';
 
 export function MenuItemCustomizerModal({
   item,
+  lang = 'en',
   onClose,
   onConfirm,
 }: {
   item: PublicMenuItemDto;
+  lang?: SupportedLanguage;
   onClose: () => void;
   onConfirm: (selectedOptions: ModifierOptionDto[], quantity: number, prepNotes: string) => void;
 }) {
+  const localizedName = resolveLocalizedText(item.name, item.translationsJson, lang, 'name');
+  const localizedDescription = item.description
+    ? resolveLocalizedText(item.description, item.translationsJson, lang, 'description')
+    : null;
+
   const [selectedByGroup, setSelectedByGroup] = useState<Record<string, string[]>>(() => {
     const initial: Record<string, string[]> = {};
     for (const group of item.modifierGroups) {
@@ -40,13 +47,14 @@ export function MenuItemCustomizerModal({
     let errorMsg: string | null = null;
 
     for (const group of item.modifierGroups) {
+      const groupName = resolveLocalizedText(group.name, group.translationsJson, lang, 'name');
       const ids = selectedByGroup[group.id] ?? [];
       const minRequired = group.isRequired ? Math.max(1, group.minSelect) : group.minSelect;
 
       if (ids.length < minRequired) {
-        errorMsg = `Select at least ${minRequired} option(s) in "${group.name}".`;
+        errorMsg = `Select at least ${minRequired} option(s) in "${groupName}".`;
       } else if (ids.length > group.maxSelect) {
-        errorMsg = `Select at most ${group.maxSelect} option(s) in "${group.name}".`;
+        errorMsg = `Select at most ${group.maxSelect} option(s) in "${groupName}".`;
       }
 
       for (const opt of group.options) {
@@ -60,7 +68,7 @@ export function MenuItemCustomizerModal({
       unitPricePaise: item.basePricePaise + delta,
       validationError: errorMsg,
     };
-  }, [item, selectedByGroup]);
+  }, [item, selectedByGroup, lang]);
 
   const toggleOption = (
     groupId: string,
@@ -91,23 +99,59 @@ export function MenuItemCustomizerModal({
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            {item.imageUrl && (
+            {item.imageUrl ? (
               <img
                 src={item.imageUrl}
-                alt={item.name}
+                alt={localizedName}
                 className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 object-cover"
               />
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-400">
+                <Utensils className="h-6 w-6" />
+              </div>
             )}
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <DietaryBadge type={item.dietaryType} />
-                <h2 className="text-lg font-bold text-slate-900">{item.name}</h2>
+                <h2 className="text-base font-bold text-slate-900">{localizedName}</h2>
               </div>
-              <p className="text-sm font-semibold text-slate-700">
-                Base {formatInrFromPaise(item.basePricePaise)}
-              </p>
-              {item.description && (
-                <p className="mt-1 text-xs text-slate-500">{item.description}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold text-slate-900">
+                  {formatInrFromPaise(item.basePricePaise)}
+                </p>
+                {item.originalPricePaise && item.originalPricePaise > item.basePricePaise && (
+                  <span className="text-xs text-slate-400 line-through">
+                    {formatInrFromPaise(item.originalPricePaise)}
+                  </span>
+                )}
+                {item.isBestseller && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    <Flame className="h-3 w-3 text-amber-600" /> Bestseller
+                  </span>
+                )}
+                {item.isChefSpecial && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                    <Award className="h-3 w-3 text-purple-600" /> Chef Special
+                  </span>
+                )}
+                {item.isRecommended && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                    <Sparkles className="h-3 w-3 text-sky-600" /> Recommended
+                  </span>
+                )}
+                {item.isTodaySpecial && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <Sun className="h-3 w-3 text-emerald-600" /> Today Special
+                  </span>
+                )}
+              </div>
+              {localizedDescription && (
+                <p className="mt-1 text-xs text-slate-500">{localizedDescription}</p>
+              )}
+              {item.allergens && (
+                <p className="mt-1 text-[11px] font-medium text-amber-800">
+                  Allergens: {item.allergens}
+                </p>
               )}
             </div>
           </div>
@@ -124,10 +168,11 @@ export function MenuItemCustomizerModal({
           <div className="mt-5 space-y-4">
             {item.modifierGroups.map((group) => {
               const selectedIds = selectedByGroup[group.id] ?? [];
+              const groupLabel = resolveLocalizedText(group.name, group.translationsJson, lang, 'name');
               return (
                 <div key={group.id} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-slate-900">{group.name}</h3>
+                    <h3 className="text-sm font-semibold text-slate-900">{groupLabel}</h3>
                     <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                       {group.isRequired ? 'Required' : 'Optional'} •{' '}
                       {group.selectionType === SelectionType.SINGLE
@@ -140,6 +185,7 @@ export function MenuItemCustomizerModal({
                     {group.options.map((opt) => {
                       const checked = selectedIds.includes(opt.id);
                       const disabled = !opt.inStock;
+                      const optLabel = resolveLocalizedText(opt.name, opt.translationsJson, lang, 'name');
                       return (
                         <button
                           key={opt.id}
@@ -168,7 +214,7 @@ export function MenuItemCustomizerModal({
                             >
                               {checked && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
                             </span>
-                            <span>{opt.name}</span>
+                            <span>{optLabel}</span>
                             {disabled && (
                               <span className="text-[10px] font-semibold uppercase text-rose-500">
                                 Out of stock

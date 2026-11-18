@@ -16,11 +16,12 @@ import {
   Select,
 } from '@autonex/ui';
 import { createOutletSchema } from '@autonex/validation';
-import { MapPin, Phone, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, MapPin, Phone, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard-shell';
 import {
   ApiError,
   createOutlet,
+  getStoredSession,
   listOutlets,
   OutletRecordDto,
   softDeleteOutlet,
@@ -34,6 +35,8 @@ export default function OutletsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeOutletId, setActiveOutletId] = useState<string>('');
 
   const [name, setName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -48,6 +51,11 @@ export default function OutletsPage() {
     try {
       const data = await listOutlets();
       setOutlets(data);
+      const session = getStoredSession('tenant');
+      const candidateId = session?.user?.outletId || (data.length > 0 ? data[0]?.id : '');
+      if (candidateId) {
+        setActiveOutletId(candidateId);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to fetch outlets');
     } finally {
@@ -61,6 +69,27 @@ export default function OutletsPage() {
       void loadOutlets();
     });
   }, [loadOutlets]);
+
+  const handleCopyId = async (id: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(id);
+      } else {
+        const textArea = document.createElement('textarea');
+        textArea.value = id;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      setCopiedId(id);
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === id ? null : curr));
+      }, 2000);
+    } catch {
+      setError('Failed to copy outlet ID to clipboard.');
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +151,9 @@ export default function OutletsPage() {
     setError(null);
     try {
       await switchOutlet(outletId);
+      setActiveOutletId(outletId);
       setSuccess(`Active outlet switched to "${outletName}".`);
+      await loadOutlets();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to switch outlet');
     }
@@ -136,8 +167,17 @@ export default function OutletsPage() {
     >
       <div className="space-y-6">
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+          <Alert variant="destructive" className="flex items-center justify-between">
+            <AlertDescription className="flex-1">{error}</AlertDescription>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void loadOutlets()}
+              className="ml-4 h-7 shrink-0 text-xs"
+            >
+              Retry
+            </Button>
           </Alert>
         )}
         {success && (
@@ -229,7 +269,10 @@ export default function OutletsPage() {
 
           <div className="space-y-4 lg:col-span-2">
             {loading ? (
-              <Card className="h-40 animate-pulse bg-secondary/40" />
+              <Card className="flex h-40 flex-col items-center justify-center gap-2.5 border-dashed bg-secondary/30 text-center">
+                <RefreshCw className="h-5 w-5 animate-spin text-muted-foreground" />
+                <p className="text-xs font-medium text-muted-foreground">Loading restaurant outlets...</p>
+              </Card>
             ) : outlets.length === 0 ? (
               <Card>
                 <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -237,68 +280,113 @@ export default function OutletsPage() {
                 </CardContent>
               </Card>
             ) : (
-              outlets.map((outlet) => (
-                <Card key={outlet.id} data-testid={`outlet-card-${outlet.id}`}>
-                  <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-foreground">{outlet.name}</h3>
-                        <Badge variant={outlet.isActive ? 'success' : 'secondary'}>
-                          {outlet.isActive ? 'ACTIVE' : 'INACTIVE'}
-                        </Badge>
-                        <Badge variant="outline">
-                          KDS: {(outlet.settings?.kdsLanguage ?? 'en').toUpperCase()}
-                        </Badge>
-                      </div>
+              outlets.map((outlet) => {
+                const isSelected = outlet.id === activeOutletId;
+                return (
+                  <Card key={outlet.id} data-testid={`outlet-card-${outlet.id}`}>
+                    <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold text-foreground">{outlet.name}</h3>
+                          <Badge variant={outlet.isActive ? 'success' : 'secondary'}>
+                            {outlet.isActive ? 'ACTIVE' : 'INACTIVE'}
+                          </Badge>
+                          {isSelected && (
+                            <Badge variant="outline" className="border-primary/50 text-primary font-medium">
+                              ACTIVE SCOPE
+                            </Badge>
+                          )}
+                          <Badge variant="outline">
+                            KDS: {(outlet.settings?.kdsLanguage ?? 'en').toUpperCase()}
+                          </Badge>
+                        </div>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Phone className="h-3.5 w-3.5" />
-                          {outlet.contactPhone}
-                        </span>
-                        {outlet.address && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5" />
-                            {outlet.address}
+                        {/* Outlet ID display with Copy ID action */}
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Outlet ID:
                           </span>
-                        )}
+                          <code
+                            data-testid={`outlet-id-text-${outlet.id}`}
+                            className="rounded-md border border-border bg-secondary/80 px-2 py-0.5 font-mono text-xs font-semibold text-foreground select-all tracking-tight"
+                          >
+                            {outlet.id}
+                          </code>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            data-testid={`copy-outlet-id-${outlet.id}`}
+                            onClick={() => void handleCopyId(outlet.id)}
+                            className="h-6 gap-1 px-2 text-[11px] font-medium"
+                            title="Copy Outlet ID to clipboard"
+                          >
+                            {copiedId === outlet.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                  Copied!
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3 text-muted-foreground" />
+                                <span>Copy ID</span>
+                              </>
+                            )}
+                          </Button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Phone className="h-3.5 w-3.5" />
+                            {outlet.contactPhone}
+                          </span>
+                          {outlet.address && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5" />
+                              {outlet.address}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-muted-foreground">
+                          GST: {(outlet.gstRateBps / 100).toFixed(1)}% ({outlet.taxMode}) •{' '}
+                          {outlet.timezone}
+                        </p>
                       </div>
 
-                      <p className="text-xs text-muted-foreground">
-                        GST: {(outlet.gstRateBps / 100).toFixed(1)}% ({outlet.taxMode}) •{' '}
-                        {outlet.timezone}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleSwitch(outlet.id, outlet.name)}
-                      >
-                        Switch Active
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void handleToggleActive(outlet)}
-                      >
-                        {outlet.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                      {outlets.length > 1 && (
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => void handleDelete(outlet)}
+                          variant={isSelected ? 'secondary' : 'outline'}
+                          disabled={isSelected}
+                          onClick={() => void handleSwitch(outlet.id, outlet.name)}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {isSelected ? 'Active Scope' : 'Switch Active'}
                         </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleToggleActive(outlet)}
+                        >
+                          {outlet.isActive ? 'Deactivate' : 'Activate'}
+                        </Button>
+                        {outlets.length > 1 && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => void handleDelete(outlet)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </div>
         </div>

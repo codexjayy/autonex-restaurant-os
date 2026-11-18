@@ -15,6 +15,8 @@ import {
 } from '@autonex/shared';
 import {
   BillStatus as PrismaBillStatus,
+  CashDrawerStatus as PrismaCashDrawerStatus,
+  CashMovementType as PrismaCashMovementType,
   DiningSessionStatus as PrismaDiningSessionStatus,
   GuestJoinStatus as PrismaGuestJoinStatus,
   KitchenStatus as PrismaKitchenStatus,
@@ -37,6 +39,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { sha256Hex } from '../../common/security/crypto.util';
 import { BillingService } from '../billing/billing.service';
 import { TablesService } from '../tables/tables.service';
+import { CustomersService } from '../customers/customers.service';
 import {
   CreateRazorpayOrderDto,
   CreateRefundDto,
@@ -62,6 +65,7 @@ export class PaymentsService {
     private readonly tablesService: TablesService,
     private readonly billingService: BillingService,
     private readonly razorpayClient: RazorpayClientService,
+    private readonly customersService?: CustomersService,
   ) {}
 
   private assertIdempotencyKey(rawKey?: string): string {
@@ -233,6 +237,56 @@ export class PaymentsService {
       },
     });
 
+    if (
+      updatedAttempt.method === PrismaPaymentMethod.CASH &&
+      updatedAttempt.drawerSessionId &&
+      tx.cashMovement?.upsert
+    ) {
+      let recorderMembershipId = params.confirmedByMembershipId;
+      if (!recorderMembershipId) {
+        const mem = await tx.membership.findFirst({
+          where: {
+            tenantId: params.tenantId,
+            outletId: params.outletId,
+            userId: params.actorUserId,
+          },
+          select: { id: true },
+        });
+        recorderMembershipId = mem?.id ?? null;
+      }
+      if (!recorderMembershipId) {
+        const drawerSession = await tx.cashDrawerSession.findUnique({
+          where: { id: updatedAttempt.drawerSessionId },
+          select: { openedByMembershipId: true },
+        });
+        recorderMembershipId = drawerSession?.openedByMembershipId ?? null;
+      }
+
+      if (recorderMembershipId) {
+        await tx.cashMovement.upsert({
+          where: {
+            drawerSessionId_paymentAttemptId: {
+              drawerSessionId: updatedAttempt.drawerSessionId,
+              paymentAttemptId: updatedAttempt.id,
+            },
+          },
+          create: {
+            tenantId: params.tenantId,
+            outletId: params.outletId,
+            drawerSessionId: updatedAttempt.drawerSessionId,
+            membershipId: recorderMembershipId,
+            movementType: PrismaCashMovementType.SALE,
+            amountPaise: allocatedPaise,
+            paymentAttemptId: updatedAttempt.id,
+            reason: `Cash Sale (Bill ${bill.billNumber || bill.id.slice(0, 8)})`,
+          },
+          update: {
+            amountPaise: allocatedPaise,
+          },
+        });
+      }
+    }
+
     const nextPaidPaise = bill.paidPaise + allocatedPaise;
     const progress = computeBillPaymentProgress({
       totalPaise: bill.totalPaise,
@@ -248,6 +302,14 @@ export class PaymentsService {
         paidAt: progress.status === BillStatus.PAID ? now : bill.paidAt,
       },
     });
+
+    if (progress.status === BillStatus.PAID && this.customersService) {
+      await this.customersService.processBillLoyaltyAndCouponOnSettlement(
+        tx,
+        bill.tenantId,
+        bill.id,
+      );
+    }
 
     if (
       progress.status === BillStatus.PAID &&
@@ -490,6 +552,27 @@ export class PaymentsService {
           });
         }
 
+        let activeDrawerSessionId: string | null = null;
+        if (dto.method === PrismaPaymentMethod.CASH && tx.cashDrawerSession?.findFirst) {
+          const activeDrawer = await tx.cashDrawerSession.findFirst({
+            where: {
+              tenantId: ctx.tenantId,
+              outletId: ctx.outletId,
+              status: PrismaCashDrawerStatus.OPEN,
+            },
+            select: { id: true },
+          });
+
+          if (!activeDrawer) {
+            throw new ConflictException({
+              code: ErrorCode.NO_ACTIVE_DRAWER_SESSION,
+              message:
+                'Cannot accept cash payment: No cash drawer session is currently open for this outlet. Please open a cash drawer shift first.',
+            });
+          }
+          activeDrawerSessionId = activeDrawer.id;
+        }
+
         const created = await tx.paymentAttempt.create({
           data: {
             tenantId: ctx.tenantId,
@@ -501,6 +584,7 @@ export class PaymentsService {
             status: PrismaPaymentStatus.INITIATED,
             idempotencyKey,
             receiptRef: dto.receiptRef?.trim() || null,
+            drawerSessionId: activeDrawerSessionId,
           },
         });
 
@@ -1206,6 +1290,14 @@ export class PaymentsService {
           ...(progress.status !== BillStatus.PAID ? { paidAt: null } : {}),
         },
       });
+
+      if (this.customersService) {
+        await this.customersService.processBillLoyaltyReversal(
+          tx,
+          pre.bill.tenantId,
+          pre.bill.id,
+        );
+      }
 
       if (
         progress.status !== BillStatus.PAID &&

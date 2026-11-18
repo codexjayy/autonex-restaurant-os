@@ -32,6 +32,20 @@ export class GenerateBillDto {
   discountReason?: string;
 
   @IsOptional()
+  @IsString()
+  customerId?: string;
+
+  @IsOptional()
+  @IsString()
+  couponCode?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  redeemLoyaltyPoints?: number;
+
+  @IsOptional()
   @Type(() => Boolean)
   @IsBoolean()
   refresh?: boolean;

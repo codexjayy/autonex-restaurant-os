@@ -1,11 +1,12 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DiningSessionStatus, ErrorCode, TableStatus } from '@autonex/shared';
+import { DiningSessionStatus, ErrorCode, StaffRole, TableStatus } from '@autonex/shared';
 import type { Prisma, TableStatus as PrismaTableStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/context/tenant-context.service';
 import {
@@ -107,6 +108,23 @@ export class TablesService {
       };
     }
 
+    let assignedWaiter: { id: string; name: string; phone?: string | null } | null = null;
+    const rawWaiter = (
+      table as {
+        assignedWaiter?: {
+          id: string;
+          user?: { name?: string; phone?: string | null } | null;
+        } | null;
+      }
+    ).assignedWaiter;
+    if (rawWaiter) {
+      assignedWaiter = {
+        id: rawWaiter.id,
+        name: rawWaiter.user?.name ?? 'Waiter',
+        phone: rawWaiter.user?.phone ?? null,
+      };
+    }
+
     return {
       id: table.id,
       tableNumber: table.tableNumber,
@@ -115,6 +133,7 @@ export class TablesService {
       capacity: table.capacity,
       status: table.status,
       isActive: table.isActive,
+      assignedWaiter,
       createdAt: table.createdAt,
       updatedAt: table.updatedAt,
       activeQr,
@@ -157,6 +176,12 @@ export class TablesService {
             where: { isActive: true, revokedAt: null },
             orderBy: { qrVersion: 'desc' },
             take: 1,
+          },
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { name: true, phone: true } },
+            },
           },
         },
       });
@@ -329,12 +354,21 @@ export class TablesService {
             ...(dto.capacity !== undefined ? { capacity: dto.capacity } : {}),
             ...(dto.status !== undefined ? { status: dto.status as PrismaTableStatus } : {}),
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+            ...(dto.assignedWaiterId !== undefined
+              ? { assignedWaiterId: dto.assignedWaiterId }
+              : {}),
           },
           include: {
             qrTokens: {
               where: { isActive: true, revokedAt: null },
               orderBy: { qrVersion: 'desc' },
               take: 1,
+            },
+            assignedWaiter: {
+              select: {
+                id: true,
+                user: { select: { name: true, phone: true } },
+              },
             },
           },
         });
@@ -369,6 +403,117 @@ export class TablesService {
             status: updated.status,
             capacity: updated.capacity,
             isActive: updated.isActive,
+          },
+          ipAddress,
+        },
+      });
+
+      return this.serializeTableWithQr(updated);
+    }, ctx.tenantId);
+  }
+
+  async assignWaiter(
+    principal: AuthenticatedPrincipal,
+    tableId: string,
+    waiterMembershipId?: string | null,
+  ) {
+    const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    return this.prisma.runInTenantTx(async (tx) => {
+      const table = await tx.restaurantTable.findFirst({
+        where: { id: tableId, outletId: ctx.outletId },
+        include: {
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { id: true, name: true } },
+            },
+          },
+        },
+      });
+
+      if (!table) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Table not found in this outlet.',
+        });
+      }
+
+      // Authorization:
+      // Waiter can only claim table for self (or unassign self if assigned to them)
+      if (ctx.role === StaffRole.WAITER) {
+        if (waiterMembershipId && waiterMembershipId !== ctx.membershipId) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Waiters can only assign tables to themselves.',
+          });
+        }
+        if (
+          waiterMembershipId === null &&
+          table.assignedWaiterId &&
+          table.assignedWaiterId !== ctx.membershipId
+        ) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'You cannot unassign a table assigned to another waiter.',
+          });
+        }
+      }
+
+      let waiterMembership: { id: string; user: { id: string; name: string } } | null = null;
+      if (waiterMembershipId) {
+        const found = await tx.membership.findFirst({
+          where: {
+            id: waiterMembershipId,
+            outletId: ctx.outletId,
+            isActive: true,
+          },
+          select: {
+            id: true,
+            user: { select: { id: true, name: true } },
+          },
+        });
+        if (!found) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Waiter membership not found in this outlet.',
+          });
+        }
+        waiterMembership = found;
+      }
+
+      const updated = await tx.restaurantTable.update({
+        where: { id: tableId },
+        data: { assignedWaiterId: waiterMembershipId ?? null },
+        include: {
+          qrTokens: {
+            where: { isActive: true, revokedAt: null },
+            orderBy: { qrVersion: 'desc' },
+            take: 1,
+          },
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { id: true, name: true, phone: true } },
+            },
+          },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'TABLE_WAITER_ASSIGNED',
+          entityType: 'RestaurantTable',
+          entityId: tableId,
+          afterJson: {
+            tableNumber: table.tableNumber,
+            previousWaiterId: table.assignedWaiterId,
+            assignedWaiterId: waiterMembershipId ?? null,
+            assignedWaiterName: waiterMembership?.user?.name ?? null,
           },
           ipAddress,
         },
@@ -547,6 +692,12 @@ export class TablesService {
             orderBy: { qrVersion: 'desc' },
             take: 1,
           },
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { name: true, phone: true } },
+            },
+          },
         },
       });
 
@@ -606,6 +757,12 @@ export class TablesService {
             where: { isActive: true, revokedAt: null },
             orderBy: { qrVersion: 'desc' },
             take: 1,
+          },
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { name: true, phone: true } },
+            },
           },
         },
       });
@@ -676,15 +833,17 @@ export class TablesService {
   async resolvePublicQr(rawToken: string) {
     const resolved = await this.verifyQrTokenAndGetTable(rawToken);
 
-    const { menuCategories, activeSession } = await this.prisma.runInTenantTx(async (tx) => {
-      const [categories, session] = await Promise.all([
+    const { menuCategories, activeSession, outletSettings, outlet } = await this.prisma.runInTenantTx(async (tx) => {
+      const [categories, session, settings, outletRecord] = await Promise.all([
         tx.category.findMany({
           where: { outletId: resolved.outlet_id, isActive: true },
           orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
           select: {
             id: true,
             name: true,
+            description: true,
             sortOrder: true,
+            translationsJson: true,
             menuItems: {
               where: { isActive: true },
               orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -694,12 +853,19 @@ export class TablesService {
                 description: true,
                 dietaryType: true,
                 basePricePaise: true,
+                originalPricePaise: true,
                 prepTimeMinutes: true,
                 gstRateBps: true,
                 taxMode: true,
                 imageUrl: true,
                 inStock: true,
                 sortOrder: true,
+                isBestseller: true,
+                isChefSpecial: true,
+                isRecommended: true,
+                isTodaySpecial: true,
+                allergens: true,
+                translationsJson: true,
                 modifierGroups: {
                   orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
                   select: {
@@ -710,6 +876,7 @@ export class TablesService {
                     minSelect: true,
                     maxSelect: true,
                     sortOrder: true,
+                    translationsJson: true,
                     options: {
                       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
                       select: {
@@ -719,6 +886,7 @@ export class TablesService {
                         inStock: true,
                         isDefault: true,
                         sortOrder: true,
+                        translationsJson: true,
                       },
                     },
                   },
@@ -738,9 +906,29 @@ export class TablesService {
             openedAt: true,
           },
         }),
+        tx.outletSettings?.findUnique
+          ? tx.outletSettings.findUnique({
+              where: { outletId: resolved.outlet_id },
+              select: {
+                qrOrderingEnabled: true,
+                serviceRequestsEnabled: true,
+                defaultLanguage: true,
+                coverImageUrl: true,
+                description: true,
+                openingHours: true,
+                isPureVeg: true,
+                themeColor: true,
+                socialLinksJson: true,
+              },
+            })
+          : Promise.resolve(null),
+        tx.outlet.findFirst({
+          where: { id: resolved.outlet_id },
+          select: { contactPhone: true },
+        }),
       ]);
 
-      return { menuCategories: categories, activeSession: session };
+      return { menuCategories: categories, activeSession: session, outletSettings: settings, outlet: outletRecord };
     }, resolved.tenant_id);
 
     const orderingBlocked =
@@ -750,10 +938,18 @@ export class TablesService {
 
     return {
       restaurant: {
+        id: resolved.outlet_id,
         name: resolved.tenant_name,
         outletName: resolved.outlet_name,
         address: resolved.outlet_address,
         logoUrl: resolved.outlet_logo_url,
+        contactPhone: outlet?.contactPhone ?? null,
+        coverImageUrl: outletSettings?.coverImageUrl ?? null,
+        description: outletSettings?.description ?? null,
+        openingHours: outletSettings?.openingHours ?? null,
+        isPureVeg: outletSettings?.isPureVeg ?? false,
+        themeColor: outletSettings?.themeColor ?? '#f97316',
+        socialLinks: (outletSettings?.socialLinksJson as Record<string, string>) ?? null,
       },
       table: {
         id: resolved.table_id,
@@ -770,6 +966,9 @@ export class TablesService {
         requireWaiterApproval: resolved.require_waiter_approval,
         tablePinEnabled: resolved.table_pin_enabled,
         orderingBlocked,
+        qrOrderingEnabled: outletSettings?.qrOrderingEnabled ?? true,
+        serviceRequestsEnabled: outletSettings?.serviceRequestsEnabled ?? true,
+        defaultLanguage: outletSettings?.defaultLanguage ?? 'en',
       },
       categories: menuCategories.filter((cat) => cat.menuItems.length > 0),
     };

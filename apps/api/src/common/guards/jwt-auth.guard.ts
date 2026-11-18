@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   CanActivate,
   ExecutionContext,
   ForbiddenException,
@@ -136,6 +137,59 @@ export class JwtAuthGuard implements CanActivate {
         if (liveTenant?.status) {
           principal.tenantStatus = liveTenant.status as TenantStatus;
         }
+      }
+    }
+
+    // Strictly validate and scope client-supplied x-outlet-id header
+    const headerOutletId = req.header('x-outlet-id');
+    if (headerOutletId && principal.tenantId) {
+      const UUID_REGEX =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!UUID_REGEX.test(headerOutletId)) {
+        throw new BadRequestException({
+          code: ErrorCode.VALIDATION_ERROR,
+          message: 'Valid outlet ID required: must be a valid UUID',
+        });
+      }
+
+      if (this.prisma?.runAsSystemAdmin) {
+        const targetOutlet = await this.prisma.runAsSystemAdmin((db) =>
+          db.outlet?.findFirst?.({
+            where: {
+              id: headerOutletId,
+              tenantId: principal.tenantId,
+              deletedAt: null,
+            },
+            select: { id: true, tenantId: true, isActive: true },
+          }),
+        );
+        if (!targetOutlet) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Selected outlet does not belong to the authenticated tenant.',
+          });
+        }
+        principal.outletId = targetOutlet.id;
+      } else {
+        principal.outletId = headerOutletId;
+      }
+    }
+
+    // Auto-resolve primary active outlet for tenant if principal lacks outletId
+    if (!principal.outletId && principal.tenantId && this.prisma?.runAsSystemAdmin) {
+      const defaultOutlet = await this.prisma.runAsSystemAdmin((db) =>
+        db.outlet?.findFirst?.({
+          where: {
+            tenantId: principal.tenantId,
+            deletedAt: null,
+            isActive: true,
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true },
+        }),
+      );
+      if (defaultOutlet) {
+        principal.outletId = defaultOutlet.id;
       }
     }
 

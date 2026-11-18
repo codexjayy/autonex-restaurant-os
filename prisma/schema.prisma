@@ -152,6 +152,19 @@ enum RefundStatus {
   FAILED
 }
 
+enum CashDrawerStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  SALE
+  ADDITION
+  EXPENSE
+  VENDOR_PAYOUT
+  WITHDRAWAL
+}
+
 enum WebhookStatus {
   RECEIVED
   PROCESSED
@@ -199,6 +212,44 @@ enum SupportCaseCategory {
   HARDWARE_QR
   TECHNICAL
   SUSPENSION_APPEAL
+}
+
+enum ServiceRequestType {
+  CALL_WAITER
+  WATER
+  BILL
+  EXTRA_PLATES
+  EXTRA_CUTLERY
+  NAPKINS
+  CLEANING
+  OTHER
+}
+
+enum ServiceRequestStatus {
+  NEW
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum LoyaltyTransactionType {
+  EARN
+  REDEEM
+  REVERSAL
+  ADJUSTMENT
+  EXPIRY
+}
+
+enum CouponDiscountType {
+  FLAT_AMOUNT
+  PERCENTAGE
+}
+
+enum CouponApplicableType {
+  ALL
+  FIRST_ORDER_ONLY
+  REPEAT_CUSTOMER_ONLY
 }
 
 // ============================================================================
@@ -251,11 +302,31 @@ model Tenant {
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
+  cashDrawerSessions   CashDrawerSession[]
+  cashMovements        CashMovement[]
+  zReports             ZReport[]
   webhookEvents        WebhookEvent[]
   subscription         Subscription?
   subscriptionInvoices SubscriptionInvoice[]
   supportCases         SupportCase[]
   supportCaseNotes     SupportCaseNote[]
+  inventoryCategories  InventoryCategory[]
+  inventoryItems       InventoryItem[]
+  outletStocks         OutletStock[]
+  stockMovements       StockMovement[]
+  stockTransfers       StockTransfer[]
+  stockTransferItems   StockTransferItem[]
+  recipes              Recipe[]
+  recipeItems          RecipeItem[]
+  recipeHistories      RecipeHistory[]
+  orderStockDeductions OrderStockDeduction[]
+  serviceRequests      ServiceRequest[]
+  customers            Customer[]
+  loyaltyLedgerEntries CustomerLoyaltyLedger[]
+  loyaltyProgramConfig LoyaltyProgramConfig?
+  coupons              Coupon[]
+  couponRedemptions    CouponRedemption[]
+  customerFeedbacks    CustomerFeedback[]
 
   @@index([status, createdAt])
   @@map("tenants")
@@ -292,10 +363,23 @@ model Outlet {
   restaurantTables RestaurantTable[]
   tableQrTokens    TableQrToken[]
   diningSessions   DiningSession[]
-  orders           Order[]
-  bills            Bill[]
-  paymentAttempts  PaymentAttempt[]
-  supportCases     SupportCase[]
+  orders             Order[]
+  bills              Bill[]
+  paymentAttempts    PaymentAttempt[]
+  cashDrawerSessions CashDrawerSession[]
+  cashMovements      CashMovement[]
+  zReports           ZReport[]
+  supportCases       SupportCase[]
+  outletStocks       OutletStock[]
+  stockMovements     StockMovement[]
+  transfersSource    StockTransfer[]   @relation("TransfersSource")
+  transfersTarget    StockTransfer[]   @relation("TransfersTarget")
+  recipes            Recipe[]
+  orderStockDeductions OrderStockDeduction[]
+  serviceRequests      ServiceRequest[]
+  loyaltyLedgerEntries CustomerLoyaltyLedger[]
+  coupons              Coupon[]
+  customerFeedbacks    CustomerFeedback[]
 
   @@index([tenantId, isActive])
   @@map("outlets")
@@ -327,6 +411,7 @@ model User {
   approvedTenants      Tenant[]          @relation("TenantApprovedBy")
   rejectedTenants      Tenant[]          @relation("TenantRejectedBy")
   auditLogs            AuditLog[]
+  generatedZReports    ZReport[]         @relation("ZReportGeneratedBy")
   createdSupportCases  SupportCase[]     @relation("SupportCreatedBy")
   assignedSupportCases SupportCase[]     @relation("SupportAssignedTo")
   supportCaseNotes     SupportCaseNote[]
@@ -376,8 +461,18 @@ model Membership {
   placedOrders       Order[]          @relation("OrderPlacedBy")
   acknowledgedOrders Order[]          @relation("OrderAcknowledgedBy")
   voidedBills        Bill[]           @relation("BillVoidedBy")
-  confirmedPayments  PaymentAttempt[] @relation("PaymentConfirmedBy")
-  initiatedRefunds   Refund[]         @relation("RefundInitiatedBy")
+  confirmedPayments    PaymentAttempt[]    @relation("PaymentConfirmedBy")
+  initiatedRefunds     Refund[]            @relation("RefundInitiatedBy")
+  openedDrawerSessions CashDrawerSession[] @relation("DrawerOpenedBy")
+  closedDrawerSessions CashDrawerSession[] @relation("DrawerClosedBy")
+  cashMovements        CashMovement[]      @relation("MovementBy")
+  stockMovementsRecorded StockMovement[]   @relation("StockMovementRecordedBy")
+  transfersInitiated     StockTransfer[]   @relation("TransfersInitiatedBy")
+  transfersReceived      StockTransfer[]   @relation("TransfersReceivedBy")
+  recipeHistories        RecipeHistory[]
+  assignedServiceRequests ServiceRequest[] @relation("ServiceRequestAssignedTo")
+  resolvedServiceRequests ServiceRequest[] @relation("ServiceRequestResolvedBy")
+  assignedTables       RestaurantTable[] @relation("TableAssignedWaiter")
 
   @@unique([tenantId, outletId, userId])
   @@index([tenantId, outletId, role, isActive])
@@ -455,6 +550,15 @@ model OutletSettings {
   tablePinEnabled       Boolean  @default(false) @map("table_pin_enabled")
   kdsLanguage           String   @default("en") @map("kds_language") @db.VarChar(10)
   receiptFooter         String?  @map("receipt_footer") @db.VarChar(240)
+  qrOrderingEnabled     Boolean  @default(true) @map("qr_ordering_enabled")
+  serviceRequestsEnabled Boolean @default(true) @map("service_requests_enabled")
+  defaultLanguage       String   @default("en") @map("default_language") @db.VarChar(10)
+  coverImageUrl         String?  @map("cover_image_url")
+  description           String?  @db.VarChar(500)
+  openingHours          String?  @map("opening_hours") @db.VarChar(120)
+  isPureVeg             Boolean  @default(false) @map("is_pure_veg")
+  themeColor            String?  @map("theme_color") @db.VarChar(20)
+  socialLinksJson       Json?    @map("social_links_json")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -562,14 +666,16 @@ model Session {
 // ============================================================================
 
 model Category {
-  id        String   @id @default(uuid()) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  outletId  String   @map("outlet_id") @db.Uuid
-  name      String   @db.VarChar(80)
-  sortOrder Int      @default(0) @map("sort_order")
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  id               String     @id @default(uuid()) @db.Uuid
+  tenantId         String     @map("tenant_id") @db.Uuid
+  outletId         String     @map("outlet_id") @db.Uuid
+  name             String     @db.VarChar(80)
+  description      String?    @db.VarChar(200)
+  sortOrder        Int        @default(0) @map("sort_order")
+  isActive         Boolean    @default(true) @map("is_active")
+  translationsJson Json?      @map("translations_json")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outlet    Outlet     @relation(fields: [outletId], references: [id], onDelete: Cascade)
@@ -581,45 +687,54 @@ model Category {
 }
 
 model MenuItem {
-  id             String      @id @default(uuid()) @db.Uuid
-  tenantId       String      @map("tenant_id") @db.Uuid
-  outletId       String      @map("outlet_id") @db.Uuid
-  categoryId     String      @map("category_id") @db.Uuid
-  name           String      @db.VarChar(120)
-  description    String?     @db.VarChar(280)
-  dietaryType    DietaryType @default(VEG) @map("dietary_type")
-  basePricePaise  Int         @map("base_price_paise")
-  prepTimeMinutes Int?          @map("prep_time_minutes")
-  kitchenStation  KitchenStation @default(MAIN_KITCHEN) @map("kitchen_station")
-  gstRateBps      Int?          @map("gst_rate_bps")
-  taxMode         TaxMode?    @map("tax_mode")
-  imageUrl        String?     @map("image_url")
-  inStock        Boolean     @default(true) @map("in_stock")
-  isActive       Boolean     @default(true) @map("is_active")
-  sortOrder      Int         @default(0) @map("sort_order")
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+  id                 String         @id @default(uuid()) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  outletId           String         @map("outlet_id") @db.Uuid
+  categoryId         String         @map("category_id") @db.Uuid
+  name               String         @db.VarChar(120)
+  description        String?        @db.VarChar(280)
+  dietaryType        DietaryType    @default(VEG) @map("dietary_type")
+  basePricePaise     Int            @map("base_price_paise")
+  originalPricePaise Int?           @map("original_price_paise")
+  prepTimeMinutes    Int?           @map("prep_time_minutes")
+  kitchenStation     KitchenStation @default(MAIN_KITCHEN) @map("kitchen_station")
+  gstRateBps         Int?           @map("gst_rate_bps")
+  taxMode            TaxMode?       @map("tax_mode")
+  imageUrl           String?        @map("image_url")
+  inStock            Boolean        @default(true) @map("in_stock")
+  isActive           Boolean        @default(true) @map("is_active")
+  isBestseller       Boolean        @default(false) @map("is_bestseller")
+  isChefSpecial      Boolean        @default(false) @map("is_chef_special")
+  isRecommended      Boolean        @default(false) @map("is_recommended")
+  isTodaySpecial     Boolean        @default(false) @map("is_today_special")
+  allergens          String?        @db.VarChar(200)
+  sortOrder          Int            @default(0) @map("sort_order")
+  translationsJson   Json?          @map("translations_json")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outlet         Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
   category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   modifierGroups ModifierGroup[]
   orderItems     OrderItem[]
+  recipe         Recipe?
 
   @@index([tenantId, outletId, categoryId, isActive, inStock, sortOrder])
   @@map("menu_items")
 }
 
 model ModifierGroup {
-  id            String        @id @default(uuid()) @db.Uuid
-  tenantId      String        @map("tenant_id") @db.Uuid
-  menuItemId    String        @map("menu_item_id") @db.Uuid
-  name          String        @db.VarChar(60)
-  selectionType SelectionType @default(SINGLE) @map("selection_type")
-  isRequired    Boolean       @default(false) @map("is_required")
-  minSelect     Int           @default(0) @map("min_select")
-  maxSelect     Int           @default(1) @map("max_select")
-  sortOrder     Int           @default(0) @map("sort_order")
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  menuItemId       String           @map("menu_item_id") @db.Uuid
+  name             String           @db.VarChar(60)
+  selectionType    SelectionType    @default(SINGLE) @map("selection_type")
+  isRequired       Boolean          @default(false) @map("is_required")
+  minSelect        Int              @default(0) @map("min_select")
+  maxSelect        Int              @default(1) @map("max_select")
+  sortOrder        Int              @default(0) @map("sort_order")
+  translationsJson Json?            @map("translations_json")
 
   tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   menuItem MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
@@ -630,14 +745,15 @@ model ModifierGroup {
 }
 
 model ModifierOption {
-  id              String  @id @default(uuid()) @db.Uuid
-  tenantId        String  @map("tenant_id") @db.Uuid
-  modifierGroupId String  @map("modifier_group_id") @db.Uuid
-  name            String  @db.VarChar(60)
-  priceDeltaPaise Int     @default(0) @map("price_delta_paise")
-  inStock         Boolean @default(true) @map("in_stock")
-  isDefault       Boolean @default(false) @map("is_default")
-  sortOrder       Int     @default(0) @map("sort_order")
+  id               String        @id @default(uuid()) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  modifierGroupId  String        @map("modifier_group_id") @db.Uuid
+  name             String        @db.VarChar(60)
+  priceDeltaPaise  Int           @default(0) @map("price_delta_paise")
+  inStock          Boolean       @default(true) @map("in_stock")
+  isDefault        Boolean       @default(false) @map("is_default")
+  sortOrder        Int           @default(0) @map("sort_order")
+  translationsJson Json?         @map("translations_json")
 
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   modifierGroup ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
@@ -656,16 +772,20 @@ model RestaurantTable {
   capacity     Int         @default(4)
   status       TableStatus @default(AVAILABLE)
   isActive     Boolean     @default(true) @map("is_active")
+  assignedWaiterId String? @map("assigned_waiter_id") @db.Uuid
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outlet         Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  assignedWaiter Membership?     @relation("TableAssignedWaiter", fields: [assignedWaiterId], references: [id], onDelete: SetNull)
   qrTokens       TableQrToken[]
   diningSessions DiningSession[]
+  serviceRequests ServiceRequest[]
 
   @@unique([tenantId, outletId, tableNumber])
   @@index([tenantId, outletId, status, isActive])
+  @@index([tenantId, outletId, assignedWaiterId])
   @@map("restaurant_tables")
 }
 
@@ -720,6 +840,10 @@ model DiningSession {
   guests              SessionGuest[]
   orders              Order[]
   bills               Bill[]
+  serviceRequests     ServiceRequest[]
+  customerId          String?             @map("customer_id") @db.Uuid
+  customer            Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  feedbacks           CustomerFeedback[]
 
   @@index([tenantId, outletId, tableId, status])
   @@map("dining_sessions")
@@ -741,6 +865,7 @@ model SessionGuest {
   session              DiningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   approvedByMembership Membership?   @relation("GuestApprovedBy", fields: [approvedByMembershipId], references: [id], onDelete: SetNull)
   orders               Order[]
+  serviceRequests      ServiceRequest[]
 
   @@index([tenantId, sessionId, status])
   @@map("session_guests")
@@ -777,6 +902,7 @@ model Order {
   acknowledgedByMembership Membership?   @relation("OrderAcknowledgedBy", fields: [acknowledgedByMembershipId], references: [id], onDelete: SetNull)
   items                    OrderItem[]
   events                   OrderEvent[]
+  stockDeduction           OrderStockDeduction?
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, outletId, sessionId, createdAt])
@@ -878,6 +1004,12 @@ model Bill {
   outletNameSnapshot    String     @map("outlet_name_snapshot") @db.VarChar(120)
   outletAddressSnapshot String?    @map("outlet_address_snapshot") @db.VarChar(300)
   billSnapshotJson      Json       @default("{}") @map("bill_snapshot_json")
+  customerId            String?    @map("customer_id") @db.Uuid
+  couponId              String?    @map("coupon_id") @db.Uuid
+  loyaltyPointsEarned   Int        @default(0) @map("loyalty_points_earned")
+  loyaltyPointsRedeemed Int        @default(0) @map("loyalty_points_redeemed")
+  loyaltyDiscountPaise  Int        @default(0) @map("loyalty_discount_paise")
+  couponDiscountPaise   Int        @default(0) @map("coupon_discount_paise")
   voidReason            String?    @map("void_reason") @db.VarChar(200)
   voidedByMembershipId  String?    @map("voided_by_membership_id") @db.Uuid
   voidedAt              DateTime?  @map("voided_at") @db.Timestamptz()
@@ -894,10 +1026,17 @@ model Bill {
   paymentAttempts    PaymentAttempt[]
   allocations        PaymentAllocation[]
   refunds            Refund[]
+  customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  coupon             Coupon?             @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  loyaltyLedgerEntries CustomerLoyaltyLedger[]
+  couponRedemptions  CouponRedemption[]
+  feedbacks          CustomerFeedback[]
 
   @@unique([tenantId, outletId, billNumber])
   @@index([tenantId, outletId, status, createdAt(sort: Desc)])
   @@index([tenantId, sessionId])
+  @@index([tenantId, customerId])
+  @@index([tenantId, couponId])
   @@map("bills")
 }
 
@@ -935,6 +1074,7 @@ model PaymentAttempt {
   gatewayPaymentId        String?         @unique @map("gateway_payment_id") @db.VarChar(100)
   qrPayloadUrl            String?         @map("qr_payload_url") @db.Text
   receiptRef              String?         @map("receipt_ref") @db.VarChar(120)
+  drawerSessionId         String?         @map("drawer_session_id") @db.Uuid
   confirmedByMembershipId String?         @map("confirmed_by_membership_id") @db.Uuid
   failureReason           String?         @map("failure_reason") @db.VarChar(250)
   reconcileAttempts       Int             @default(0) @map("reconcile_attempts")
@@ -946,11 +1086,14 @@ model PaymentAttempt {
   tenant                Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outlet                Outlet              @relation(fields: [outletId], references: [id], onDelete: Cascade)
   bill                  Bill                @relation(fields: [billId], references: [id], onDelete: Restrict)
+  drawerSession         CashDrawerSession?  @relation(fields: [drawerSessionId], references: [id], onDelete: SetNull)
   confirmedByMembership Membership?         @relation("PaymentConfirmedBy", fields: [confirmedByMembershipId], references: [id], onDelete: SetNull)
   allocations           PaymentAllocation[]
   refunds               Refund[]
+  cashMovements         CashMovement[]
 
   @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, outletId, drawerSessionId])
   @@index([tenantId, billId, createdAt])
   @@index([status, createdAt])
   @@index([gatewayOrderId])
@@ -1014,6 +1157,100 @@ model WebhookEvent {
   @@unique([provider, providerEventId])
   @@index([tenantId, createdAt])
   @@map("webhook_events")
+}
+
+// ============================================================================
+// CASH DRAWER SESSIONS & DAILY Z-REPORT MODULE
+// ============================================================================
+
+model CashDrawerSession {
+  id                   String           @id @default(uuid()) @db.Uuid
+  tenantId             String           @map("tenant_id") @db.Uuid
+  outletId             String           @map("outlet_id") @db.Uuid
+  openedByMembershipId String           @map("opened_by_membership_id") @db.Uuid
+  closedByMembershipId String?          @map("closed_by_membership_id") @db.Uuid
+  openingFloatPaise    Int              @map("opening_float_paise")
+  closingActualPaise   Int?             @map("closing_actual_paise")
+  closingExpectedPaise Int?             @map("closing_expected_paise")
+  variancePaise        Int?             @map("variance_paise")
+  status               CashDrawerStatus @default(OPEN)
+  notes                String?          @db.VarChar(500)
+  openedAt             DateTime         @default(now()) @map("opened_at") @db.Timestamptz()
+  closedAt             DateTime?        @map("closed_at") @db.Timestamptz()
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet             Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  openedByMembership Membership       @relation("DrawerOpenedBy", fields: [openedByMembershipId], references: [id], onDelete: Restrict)
+  closedByMembership Membership?      @relation("DrawerClosedBy", fields: [closedByMembershipId], references: [id], onDelete: SetNull)
+  movements          CashMovement[]
+  paymentAttempts    PaymentAttempt[]
+  zReports           ZReport[]
+
+  @@index([tenantId, outletId, status])
+  @@index([tenantId, openedAt(sort: Desc)])
+  @@map("cash_drawer_sessions")
+}
+
+model CashMovement {
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  outletId         String           @map("outlet_id") @db.Uuid
+  drawerSessionId  String           @map("drawer_session_id") @db.Uuid
+  membershipId     String           @map("membership_id") @db.Uuid
+  movementType     CashMovementType @map("movement_type")
+  amountPaise      Int              @map("amount_paise")
+  paymentAttemptId String?          @map("payment_attempt_id") @db.Uuid
+  reason           String?          @db.VarChar(250)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet         Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  drawerSession  CashDrawerSession @relation(fields: [drawerSessionId], references: [id], onDelete: Cascade)
+  membership     Membership        @relation("MovementBy", fields: [membershipId], references: [id], onDelete: Restrict)
+  paymentAttempt PaymentAttempt?   @relation(fields: [paymentAttemptId], references: [id], onDelete: SetNull)
+
+  @@unique([drawerSessionId, paymentAttemptId])
+  @@index([tenantId, outletId, drawerSessionId, createdAt])
+  @@map("cash_movements")
+}
+
+model ZReport {
+  id                 String   @id @default(uuid()) @db.Uuid
+  reportNumber       String   @unique @map("report_number") @db.VarChar(40)
+  tenantId           String   @map("tenant_id") @db.Uuid
+  outletId           String   @map("outlet_id") @db.Uuid
+  drawerSessionId    String   @unique @map("drawer_session_id") @db.Uuid
+  generatedByUserId  String   @map("generated_by_user_id") @db.Uuid
+  businessDate       String   @map("business_date") @db.VarChar(10)
+  openingFloatPaise  Int      @map("opening_float_paise")
+  grossSalesPaise    Int      @map("gross_sales_paise")
+  discountPaise      Int      @default(0) @map("discount_paise")
+  refundPaise        Int      @default(0) @map("refund_paise")
+  netSalesPaise      Int      @map("net_sales_paise")
+  cashSalesPaise     Int      @default(0) @map("cash_sales_paise")
+  upiSalesPaise      Int      @default(0) @map("upi_sales_paise")
+  cardSalesPaise     Int      @default(0) @map("card_sales_paise")
+  otherSalesPaise    Int      @default(0) @map("other_sales_paise")
+  taxablePaise       Int      @default(0) @map("taxable_paise")
+  cgstPaise          Int      @default(0) @map("cgst_paise")
+  sgstPaise          Int      @default(0) @map("sgst_paise")
+  cashAdditionsPaise Int      @default(0) @map("cash_additions_paise")
+  cashExpensesPaise  Int      @default(0) @map("cash_expenses_paise")
+  expectedCashPaise  Int      @map("expected_cash_paise")
+  actualCashPaise    Int      @map("actual_cash_paise")
+  variancePaise      Int      @map("variance_paise")
+  summaryJson        Json     @default("{}") @map("summary_json")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet        Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  drawerSession CashDrawerSession @relation(fields: [drawerSessionId], references: [id], onDelete: Cascade)
+  generatedBy   User              @relation("ZReportGeneratedBy", fields: [generatedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, outletId, businessDate])
+  @@map("z_reports")
 }
 
 // ============================================================================
@@ -1162,3 +1399,465 @@ model PlatformSettings {
 
   @@map("platform_settings")
 }
+
+// ============================================================================
+// PHASE 8: INVENTORY, STOCK MANAGEMENT & RECIPES
+// ============================================================================
+
+enum InventoryUnit {
+  KG
+  GRAM
+  LITRE
+  ML
+  PIECES
+  PACKETS
+}
+
+enum StockMovementType {
+  OPENING
+  ADDITION
+  CONSUMPTION
+  ADJUSTMENT
+  WASTAGE
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+enum StockTransferStatus {
+  PENDING
+  IN_TRANSIT
+  COMPLETED
+  CANCELLED
+}
+
+model InventoryCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(255)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  InventoryItem[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, sortOrder])
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  categoryId       String?        @map("category_id") @db.Uuid
+  name             String         @db.VarChar(120)
+  sku              String?        @db.VarChar(60)
+  barcode          String?        @db.VarChar(60)
+  description      String?        @db.VarChar(255)
+  unit             InventoryUnit
+  storageUnit      InventoryUnit? @map("storage_unit")
+  conversionFactor Decimal        @default(1.0) @map("conversion_factor") @db.Decimal(12, 4)
+  defaultCostPaise Int            @default(0) @map("default_cost_paise")
+  minStockLevel    Decimal        @default(0) @map("min_stock_level") @db.Decimal(12, 3)
+  reorderQuantity  Decimal        @default(0) @map("reorder_quantity") @db.Decimal(12, 3)
+  isActive         Boolean        @default(true) @map("is_active")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category      InventoryCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  outletStocks  OutletStock[]
+  movements     StockMovement[]
+  transferItems StockTransferItem[]
+  recipeItems   RecipeItem[]
+
+  @@unique([tenantId, sku])
+  @@index([tenantId, name])
+  @@index([tenantId, categoryId, isActive])
+  @@map("inventory_items")
+}
+
+model OutletStock {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  outletId        String    @map("outlet_id") @db.Uuid
+  inventoryItemId String    @map("inventory_item_id") @db.Uuid
+  currentQuantity Decimal   @default(0) @map("current_quantity") @db.Decimal(14, 3)
+  minStockLevel   Decimal   @default(0) @map("min_stock_level") @db.Decimal(12, 3)
+  reorderQuantity Decimal   @default(0) @map("reorder_quantity") @db.Decimal(12, 3)
+  avgCostPaise    Int       @default(0) @map("avg_cost_paise")
+  lastRestockedAt DateTime? @map("last_restocked_at") @db.Timestamptz()
+  lastAuditedAt   DateTime? @map("last_audited_at") @db.Timestamptz()
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet        Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, inventoryItemId])
+  @@index([tenantId, outletId])
+  @@map("outlet_stocks")
+}
+
+model StockMovement {
+  id                     String            @id @default(uuid()) @db.Uuid
+  tenantId               String            @map("tenant_id") @db.Uuid
+  outletId               String            @map("outlet_id") @db.Uuid
+  inventoryItemId        String            @map("inventory_item_id") @db.Uuid
+  movementType           StockMovementType @map("movement_type")
+  quantityDelta          Decimal           @map("quantity_delta") @db.Decimal(14, 3)
+  quantityBefore         Decimal           @map("quantity_before") @db.Decimal(14, 3)
+  quantityAfter          Decimal           @map("quantity_after") @db.Decimal(14, 3)
+  unitCostPaise          Int               @default(0) @map("unit_cost_paise")
+  totalCostPaise         Int               @default(0) @map("total_cost_paise")
+  reason                 String?           @db.VarChar(255)
+  batchNumber            String?           @map("batch_number") @db.VarChar(60)
+  referenceNumber        String?           @map("reference_number") @db.VarChar(80)
+  recordedByMembershipId String?           @map("recorded_by_membership_id") @db.Uuid
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet        Outlet        @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  recordedBy    Membership?   @relation("StockMovementRecordedBy", fields: [recordedByMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, outletId, inventoryItemId])
+  @@index([tenantId, outletId, movementType])
+  @@index([tenantId, createdAt])
+  @@map("stock_movements")
+}
+
+model StockTransfer {
+  id                      String              @id @default(uuid()) @db.Uuid
+  tenantId                String              @map("tenant_id") @db.Uuid
+  transferNumber          String              @map("transfer_number") @db.VarChar(50)
+  sourceOutletId          String              @map("source_outlet_id") @db.Uuid
+  targetOutletId          String              @map("target_outlet_id") @db.Uuid
+  status                  StockTransferStatus @default(PENDING)
+  notes                   String?             @db.VarChar(255)
+  initiatedByMembershipId String              @map("initiated_by_membership_id") @db.Uuid
+  receivedByMembershipId  String?             @map("received_by_membership_id") @db.Uuid
+  initiatedAt             DateTime            @default(now()) @map("initiated_at") @db.Timestamptz()
+  completedAt             DateTime?           @map("completed_at") @db.Timestamptz()
+  cancelledAt             DateTime?           @map("cancelled_at") @db.Timestamptz()
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sourceOutlet Outlet              @relation("TransfersSource", fields: [sourceOutletId], references: [id], onDelete: Cascade)
+  targetOutlet Outlet              @relation("TransfersTarget", fields: [targetOutletId], references: [id], onDelete: Cascade)
+  initiatedBy  Membership          @relation("TransfersInitiatedBy", fields: [initiatedByMembershipId], references: [id], onDelete: Restrict)
+  receivedBy   Membership?         @relation("TransfersReceivedBy", fields: [receivedByMembershipId], references: [id], onDelete: SetNull)
+  items        StockTransferItem[]
+
+  @@unique([tenantId, transferNumber])
+  @@index([tenantId, sourceOutletId])
+  @@index([tenantId, targetOutletId])
+  @@map("stock_transfers")
+}
+
+model StockTransferItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  transferId       String   @map("transfer_id") @db.Uuid
+  inventoryItemId  String   @map("inventory_item_id") @db.Uuid
+  quantity         Decimal  @db.Decimal(14, 3)
+  receivedQuantity Decimal? @map("received_quantity") @db.Decimal(14, 3)
+  unitCostPaise    Int      @default(0) @map("unit_cost_paise")
+
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transfer      StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, transferId])
+  @@map("stock_transfer_items")
+}
+
+model Recipe {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  outletId         String?  @map("outlet_id") @db.Uuid
+  menuItemId       String?  @unique @map("menu_item_id") @db.Uuid
+  name             String?  @db.VarChar(120)
+  description      String?  @db.VarChar(280)
+  servingSize      String?  @map("serving_size") @db.VarChar(60)
+  yieldServings    Decimal  @default(1.0) @map("yield_servings") @db.Decimal(8, 2)
+  prepInstructions String?  @map("prep_instructions") @db.Text
+  version          Int      @default(1)
+  isActive         Boolean  @default(true) @map("is_active")
+  isSubRecipe      Boolean  @default(false) @map("is_sub_recipe")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant            Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet            Outlet?         @relation(fields: [outletId], references: [id], onDelete: SetNull)
+  menuItem          MenuItem?       @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  items             RecipeItem[]    @relation("RecipeParentItems")
+  parentRecipeItems RecipeItem[]    @relation("SubRecipeItems")
+  history           RecipeHistory[]
+
+  @@index([tenantId, outletId])
+  @@map("recipes")
+}
+
+model RecipeItem {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  recipeId        String         @map("recipe_id") @db.Uuid
+  inventoryItemId String?        @map("inventory_item_id") @db.Uuid
+  subRecipeId     String?        @map("sub_recipe_id") @db.Uuid
+  quantity        Decimal        @db.Decimal(14, 3)
+  unit            InventoryUnit  @default(GRAM)
+  wastePercentage Decimal        @default(0.0) @map("waste_percentage") @db.Decimal(5, 2)
+  sortOrder       Int            @default(0) @map("sort_order")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipe        Recipe         @relation("RecipeParentItems", fields: [recipeId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  subRecipe     Recipe?        @relation("SubRecipeItems", fields: [subRecipeId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, recipeId])
+  @@map("recipe_items")
+}
+
+model RecipeHistory {
+  id                    String      @id @default(uuid()) @db.Uuid
+  tenantId              String      @map("tenant_id") @db.Uuid
+  recipeId              String      @map("recipe_id") @db.Uuid
+  version               Int
+  snapshotJson          Json        @map("snapshot_json")
+  totalCostPaise        Int         @map("total_cost_paise")
+  costPerServingPaise   Int         @map("cost_per_serving_paise")
+  changedByMembershipId String?     @map("changed_by_membership_id") @db.Uuid
+  reason                String?     @db.VarChar(240)
+  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant              Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipe              Recipe      @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  changedByMembership Membership? @relation(fields: [changedByMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, recipeId, version])
+  @@map("recipe_histories")
+}
+
+enum StockDeductionStatus {
+  DEDUCTED
+  REVERSED
+}
+
+model OrderStockDeduction {
+  id                     String               @id @default(uuid()) @db.Uuid
+  tenantId               String               @map("tenant_id") @db.Uuid
+  outletId               String               @map("outlet_id") @db.Uuid
+  orderId                String               @unique @map("order_id") @db.Uuid
+  status                 StockDeductionStatus @default(DEDUCTED)
+  totalCostPaise         Int                  @map("total_cost_paise")
+  itemsJson              Json                 @map("items_json")
+  deductedByMembershipId String?              @map("deducted_by_membership_id") @db.Uuid
+  reversedByMembershipId String?              @map("reversed_by_membership_id") @db.Uuid
+  reversalReason         String?              @map("reversal_reason") @db.VarChar(240)
+  deductedAt             DateTime             @default(now()) @map("deducted_at") @db.Timestamptz()
+  reversedAt             DateTime?            @map("reversed_at") @db.Timestamptz()
+
+  tenant                 Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet                 Outlet               @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  order                  Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId, status])
+  @@map("order_stock_deductions")
+}
+
+// ============================================================================
+// SERVICE REQUESTS & CALL WAITER TABLE
+// ============================================================================
+
+model ServiceRequest {
+  id                     String               @id @default(uuid()) @db.Uuid
+  tenantId               String               @map("tenant_id") @db.Uuid
+  outletId               String               @map("outlet_id") @db.Uuid
+  tableId                String               @map("table_id") @db.Uuid
+  sessionId              String?              @map("session_id") @db.Uuid
+  guestId                String?              @map("guest_id") @db.Uuid
+  type                   ServiceRequestType
+  status                 ServiceRequestStatus @default(NEW)
+  customMessage          String?              @map("custom_message") @db.VarChar(255)
+  assignedToMembershipId String?              @map("assigned_to_membership_id") @db.Uuid
+  resolvedByMembershipId String?              @map("resolved_by_membership_id") @db.Uuid
+  acceptedAt             DateTime?            @map("accepted_at") @db.Timestamptz()
+  resolvedAt             DateTime?            @map("resolved_at") @db.Timestamptz()
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant               Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet               Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  table                RestaurantTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  session              DiningSession?  @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  guest                SessionGuest?   @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  assignedToMembership Membership?     @relation("ServiceRequestAssignedTo", fields: [assignedToMembershipId], references: [id], onDelete: SetNull)
+  resolvedByMembership Membership?     @relation("ServiceRequestResolvedBy", fields: [resolvedByMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, outletId, status, createdAt])
+  @@index([tenantId, outletId, tableId, status])
+  @@map("service_requests")
+}
+
+// ============================================================================
+// CUSTOMER MANAGEMENT, LOYALTY & FEEDBACK MODULE
+// ============================================================================
+
+model Customer {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  tenantId             String                  @map("tenant_id") @db.Uuid
+  name                 String                  @db.VarChar(100)
+  phone                String                  @db.VarChar(20)
+  email                String?                 @db.VarChar(255)
+  birthdate            DateTime?               @db.Date
+  anniversaryDate      DateTime?               @map("anniversary_date") @db.Date
+  notes                String?                 @db.VarChar(500)
+  marketingConsent     Boolean                 @default(true) @map("marketing_consent")
+  totalVisits          Int                     @default(0) @map("total_visits")
+  totalSpentPaise      BigInt                  @default(0) @map("total_spent_paise")
+  loyaltyPointsBalance Int                     @default(0) @map("loyalty_points_balance")
+  firstVisitAt         DateTime                @default(now()) @map("first_visit_at") @db.Timestamptz()
+  lastVisitAt          DateTime                @default(now()) @map("last_visit_at") @db.Timestamptz()
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime                @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant               Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bills                Bill[]
+  diningSessions       DiningSession[]
+  loyaltyLedgerEntries CustomerLoyaltyLedger[]
+  couponRedemptions    CouponRedemption[]
+  feedbacks            CustomerFeedback[]
+  targetedCoupons      Coupon[]                @relation("CustomerSpecificCoupons")
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, phone])
+  @@index([tenantId, totalSpentPaise(sort: Desc)])
+  @@index([tenantId, totalVisits(sort: Desc)])
+  @@map("customers")
+}
+
+model CustomerLoyaltyLedger {
+  id              String                 @id @default(uuid()) @db.Uuid
+  tenantId        String                 @map("tenant_id") @db.Uuid
+  customerId      String                 @map("customer_id") @db.Uuid
+  outletId        String?                @map("outlet_id") @db.Uuid
+  billId          String?                @map("bill_id") @db.Uuid
+  transactionType LoyaltyTransactionType @map("transaction_type")
+  points          Int
+  balanceAfter    Int                    @map("balance_after")
+  reason          String?                @db.VarChar(200)
+  metadataJson    Json                   @default("{}") @map("metadata_json")
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  outlet   Outlet?   @relation(fields: [outletId], references: [id], onDelete: SetNull)
+  bill     Bill?     @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, customerId, billId, transactionType])
+  @@index([tenantId, customerId, createdAt(sort: Desc)])
+  @@map("customer_loyalty_ledgers")
+}
+
+model LoyaltyProgramConfig {
+  id                           String   @id @default(uuid()) @db.Uuid
+  tenantId                     String   @unique @map("tenant_id") @db.Uuid
+  isEnabled                    Boolean  @default(true) @map("is_enabled")
+  pointsPerHundredRupees       Int      @default(5) @map("points_per_hundred_rupees")
+  minOrderValuePaise           Int      @default(10000) @map("min_order_value_paise")
+  redemptionValuePaisePerPoint Int      @default(100) @map("redemption_value_paise_per_point")
+  maxRedemptionPercent         Int      @default(50) @map("max_redemption_percent")
+  minPointsToRedeem            Int      @default(20) @map("min_points_to_redeem")
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("loyalty_program_configs")
+}
+
+model Coupon {
+  id                    String               @id @default(uuid()) @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  outletId              String?              @map("outlet_id") @db.Uuid
+  code                  String               @db.VarChar(30)
+  title                 String               @db.VarChar(100)
+  description           String?              @db.VarChar(255)
+  discountType          CouponDiscountType   @map("discount_type")
+  discountValue         Int                  @map("discount_value")
+  minBillAmountPaise    Int                  @default(0) @map("min_bill_amount_paise")
+  maxDiscountPaise      Int?                 @map("max_discount_paise")
+  validFrom             DateTime             @default(now()) @map("valid_from") @db.Timestamptz()
+  validUntil            DateTime             @map("valid_until") @db.Timestamptz()
+  usageLimitTotal       Int?                 @map("usage_limit_total")
+  usageLimitPerCustomer Int                  @default(1) @map("usage_limit_per_customer")
+  timesUsed             Int                  @default(0) @map("times_used")
+  targetCustomerId      String?              @map("target_customer_id") @db.Uuid
+  applicableType        CouponApplicableType @default(ALL) @map("applicable_type")
+  isActive              Boolean              @default(true) @map("is_active")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet         Outlet?            @relation(fields: [outletId], references: [id], onDelete: SetNull)
+  targetCustomer Customer?          @relation("CustomerSpecificCoupons", fields: [targetCustomerId], references: [id], onDelete: SetNull)
+  redemptions    CouponRedemption[]
+  bills          Bill[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive, validUntil])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  couponId      String   @map("coupon_id") @db.Uuid
+  customerId    String?  @map("customer_id") @db.Uuid
+  billId        String   @map("bill_id") @db.Uuid
+  discountPaise Int      @map("discount_paise")
+  redeemedAt    DateTime @default(now()) @map("redeemed_at") @db.Timestamptz()
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  coupon   Coupon    @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  bill     Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, couponId, customerId])
+  @@index([tenantId, billId])
+  @@map("coupon_redemptions")
+}
+
+model CustomerFeedback {
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  outletId       String         @map("outlet_id") @db.Uuid
+  billId         String?        @map("bill_id") @db.Uuid
+  sessionId      String?        @map("session_id") @db.Uuid
+  customerId     String?        @map("customer_id") @db.Uuid
+  customerName   String?        @map("customer_name") @db.VarChar(100)
+  customerPhone  String?        @map("customer_phone") @db.VarChar(20)
+  overallRating  Int            @map("overall_rating")
+  foodRating     Int            @map("food_rating")
+  serviceRating  Int            @map("service_rating")
+  ambienceRating Int?           @map("ambience_rating")
+  comments       String?        @db.VarChar(500)
+  isPublic       Boolean        @default(true) @map("is_public")
+  submittedAt    DateTime       @default(now()) @map("submitted_at") @db.Timestamptz()
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet   Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  bill     Bill?          @relation(fields: [billId], references: [id], onDelete: SetNull)
+  session  DiningSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  customer Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, outletId, submittedAt(sort: Desc)])
+  @@index([tenantId, overallRating])
+  @@map("customer_feedbacks")
+}
+
+

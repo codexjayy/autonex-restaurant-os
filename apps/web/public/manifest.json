@@ -1,0 +1,17 @@
+{
+  "name": "AutoNex Staff Mobile",
+  "short_name": "AutoNex Staff",
+  "description": "Mobile Waiter & Staff Terminal for AutoNex Restaurant OS",
+  "start_url": "/dashboard/waiter",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
+

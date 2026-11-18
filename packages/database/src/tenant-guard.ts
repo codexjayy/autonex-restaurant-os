@@ -46,6 +46,30 @@ export const TENANT_SCOPED_MODELS = new Set([
   'SubscriptionInvoice',
   'SupportCase',
   'SupportCaseNote',
+  // Cash Drawer & Z-Report
+  'CashDrawerSession',
+  'CashMovement',
+  'ZReport',
+  // Phase 8: Inventory, Stock & Recipes
+  'InventoryCategory',
+  'InventoryItem',
+  'OutletStock',
+  'StockMovement',
+  'StockTransfer',
+  'StockTransferItem',
+  'Recipe',
+  'RecipeItem',
+  'RecipeHistory',
+  'OrderStockDeduction',
+  // QR Digital Menu & Service Requests
+  'ServiceRequest',
+  // Customer Management, Loyalty & Feedback
+  'Customer',
+  'CustomerLoyaltyLedger',
+  'LoyaltyProgramConfig',
+  'Coupon',
+  'CouponRedemption',
+  'CustomerFeedback',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

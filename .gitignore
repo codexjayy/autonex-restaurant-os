@@ -3,6 +3,11 @@ node_modules/
 dist/
 build/
 coverage/
+.turbo/
+*.tsbuildinfo
+uploads/
+test-results/
+playwright-report/
 .env
 .env.local
 .env.*.local

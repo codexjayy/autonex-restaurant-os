@@ -34,12 +34,14 @@ interface NormalizedModifierGroup {
   minSelect: number;
   maxSelect: number;
   sortOrder: number;
+  translationsJson?: Prisma.InputJsonValue;
   options: Array<{
     name: string;
     priceDeltaPaise: number;
     inStock: boolean;
     isDefault: boolean;
     sortOrder: number;
+    translationsJson?: Prisma.InputJsonValue;
   }>;
 }
 
@@ -122,6 +124,7 @@ export class MenusService {
           inStock: opt.inStock ?? true,
           isDefault: opt.isDefault ?? false,
           sortOrder: opt.sortOrder ?? optIdx,
+          translationsJson: opt.translationsJson as Prisma.InputJsonValue | undefined,
         };
       });
 
@@ -132,6 +135,7 @@ export class MenusService {
         minSelect,
         maxSelect,
         sortOrder: group.sortOrder ?? groupIdx,
+        translationsJson: group.translationsJson as Prisma.InputJsonValue | undefined,
         options: normalizedOptions,
       };
     });
@@ -149,6 +153,7 @@ export class MenusService {
       minSelect: group.minSelect,
       maxSelect: group.maxSelect,
       sortOrder: group.sortOrder,
+      ...(group.translationsJson !== undefined ? { translationsJson: group.translationsJson } : {}),
       options: {
         create: group.options.map((opt) => ({
           tenantId,
@@ -157,6 +162,7 @@ export class MenusService {
           inStock: opt.inStock,
           isDefault: opt.isDefault,
           sortOrder: opt.sortOrder,
+          ...(opt.translationsJson !== undefined ? { translationsJson: opt.translationsJson } : {}),
         })),
       },
     }));
@@ -213,8 +219,10 @@ export class MenusService {
             tenantId: ctx.tenantId,
             outletId: ctx.outletId,
             name: dto.name.trim(),
+            description: dto.description?.trim() || null,
             sortOrder: dto.sortOrder ?? 0,
             isActive: dto.isActive ?? true,
+            ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
           },
         });
 
@@ -273,8 +281,10 @@ export class MenusService {
           where: { id: existing.id },
           data: {
             ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+            ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
             ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+            ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
           },
         });
       } catch (err) {
@@ -384,6 +394,13 @@ export class MenusService {
           inStock: dto.inStock ?? true,
           isActive: dto.isActive ?? true,
           sortOrder: dto.sortOrder ?? 0,
+          originalPricePaise: dto.originalPricePaise ?? null,
+          isBestseller: dto.isBestseller ?? false,
+          isChefSpecial: dto.isChefSpecial ?? false,
+          isRecommended: dto.isRecommended ?? false,
+          isTodaySpecial: dto.isTodaySpecial ?? false,
+          allergens: dto.allergens?.trim() || null,
+          ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
           ...(normalizedGroups.length > 0
             ? {
                 modifierGroups: {
@@ -520,6 +537,13 @@ export class MenusService {
           ...(dto.inStock !== undefined ? { inStock: dto.inStock } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+          ...(dto.originalPricePaise !== undefined ? { originalPricePaise: dto.originalPricePaise } : {}),
+          ...(dto.isBestseller !== undefined ? { isBestseller: dto.isBestseller } : {}),
+          ...(dto.isChefSpecial !== undefined ? { isChefSpecial: dto.isChefSpecial } : {}),
+          ...(dto.isRecommended !== undefined ? { isRecommended: dto.isRecommended } : {}),
+          ...(dto.isTodaySpecial !== undefined ? { isTodaySpecial: dto.isTodaySpecial } : {}),
+          ...(dto.allergens !== undefined ? { allergens: dto.allergens?.trim() || null } : {}),
+          ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
           ...(dto.modifierGroups !== undefined && normalizedGroups.length > 0
             ? {
                 modifierGroups: {

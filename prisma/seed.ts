@@ -211,6 +211,85 @@ async function main(): Promise<void> {
       },
     });
 
+    // 4. Idempotently ensure local development restaurant owner credentials if configured
+    const devOwnerEmail = process.env.DEV_OWNER_EMAIL?.trim().toLowerCase();
+    const devOwnerPhone = process.env.DEV_OWNER_PHONE?.trim();
+    const devOwnerName = process.env.DEV_OWNER_NAME ?? 'Rohan Patel';
+    const devOwnerPassword = process.env.DEV_OWNER_PASSWORD;
+
+    if (devOwnerEmail && devOwnerPassword) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('Refusing to seed development owner credentials in production.');
+      }
+
+      const lookupConditions: Array<{ email?: string; phone?: string }> = [{ email: devOwnerEmail }];
+      if (devOwnerPhone) {
+        lookupConditions.push({ phone: devOwnerPhone });
+      }
+
+      const existingOwner = await prisma.user.findFirst({
+        where: {
+          OR: lookupConditions,
+        },
+        include: {
+          memberships: {
+            include: { tenant: true, outlet: true },
+          },
+        },
+      });
+
+      if (existingOwner) {
+        await prisma.user.update({
+          where: { id: existingOwner.id },
+          data: {
+            passwordHash: hashSecret(devOwnerPassword),
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+            isActive: true,
+            deletedAt: null,
+          },
+        });
+        console.log(`Synchronized development owner account for ${existingOwner.email ?? existingOwner.phone} (lockout cleared).`);
+      } else {
+        const defaultTenant = await prisma.tenant.findFirst({
+          where: { deletedAt: null },
+          include: { outlets: { where: { deletedAt: null } } },
+        });
+
+        if (defaultTenant && defaultTenant.outlets.length > 0) {
+          const ownerRole = await prisma.role.findFirst({
+            where: { tenantId: null, code: 'OWNER' },
+          });
+
+          const newOwner = await prisma.user.create({
+            data: {
+              name: devOwnerName,
+              email: devOwnerEmail,
+              phone: devOwnerPhone ?? '+919876543210',
+              passwordHash: hashSecret(devOwnerPassword),
+              isActive: true,
+              isSuperAdmin: false,
+              failedLoginAttempts: 0,
+              lockedUntil: null,
+            },
+          });
+
+          await prisma.membership.create({
+            data: {
+              tenantId: defaultTenant.id,
+              outletId: defaultTenant.outlets[0].id,
+              userId: newOwner.id,
+              role: 'OWNER',
+              ...(ownerRole ? { roleId: ownerRole.id } : {}),
+              staffPinHash: hashSecret('1234'),
+              isActive: true,
+            },
+          });
+          console.log(`Provisioned new development owner account for ${devOwnerEmail} under tenant ${defaultTenant.name}.`);
+        }
+      }
+    }
+
     console.log('Seeded system RBAC permissions/roles, Super Admin bootstrap, and SaaS subscription plans (zero dummy restaurants).');
   } finally {
     await prisma.$disconnect();

@@ -311,7 +311,7 @@ export class AuthController {
   }
 
   @AllowPendingTenant()
-  @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER)
   @RequirePermissions(Permissions.STAFF_READ)
   @Get('staff')
   listStaff(@CurrentUser() principal: AuthenticatedPrincipal) {

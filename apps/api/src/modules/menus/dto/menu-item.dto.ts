@@ -53,6 +53,9 @@ export class ModifierOptionInputDto {
   @Min(0)
   @Max(1000)
   sortOrder?: number;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
 }
 
 export class ModifierGroupInputDto {
@@ -92,6 +95,9 @@ export class ModifierGroupInputDto {
   @Min(0)
   @Max(1000)
   sortOrder?: number;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
 
   @IsArray()
   @ArrayMinSize(1)
@@ -163,6 +169,37 @@ export class CreateMenuItemDto {
   isActive?: boolean;
 
   @IsOptional()
+  @Transform(toOptionalNullableInt)
+  @IsInt()
+  @Min(0)
+  @Max(10000000)
+  originalPricePaise?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isBestseller?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isChefSpecial?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isRecommended?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isTodaySpecial?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  allergens?: string | null;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -210,6 +247,13 @@ export class UpdateMenuItemDto {
   @IsOptional()
   @Transform(toOptionalNullableInt)
   @IsInt()
+  @Min(0)
+  @Max(10000000)
+  originalPricePaise?: number | null;
+
+  @IsOptional()
+  @Transform(toOptionalNullableInt)
+  @IsInt()
   @Min(1)
   @Max(240)
   prepTimeMinutes?: number | null;
@@ -240,6 +284,30 @@ export class UpdateMenuItemDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isBestseller?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isChefSpecial?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isRecommended?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isTodaySpecial?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  allergens?: string | null;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
 
   @IsOptional()
   @Type(() => Number)

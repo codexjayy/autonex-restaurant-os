@@ -372,6 +372,12 @@ export interface BillSummaryDto {
   tableNumber: string;
   tableLabel: string | null;
   voidReason: string | null;
+  customerId?: string | null;
+  couponId?: string | null;
+  loyaltyPointsEarned?: number;
+  loyaltyPointsRedeemed?: number;
+  loyaltyDiscountPaise?: number;
+  couponDiscountPaise?: number;
   finalizedAt: string;
   paidAt: string | null;
   createdAt: string;

@@ -72,6 +72,18 @@ export class UpdateOutletDto {
   isActive?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  qrOrderingEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  serviceRequestsEnabled?: boolean;
+
+  @IsOptional()
+  @IsIn(['en', 'gu', 'hi'])
+  defaultLanguage?: 'en' | 'gu' | 'hi';
+
+  @IsOptional()
   @IsIn(['en', 'gu', 'hi'])
   kdsLanguage?: 'en' | 'gu' | 'hi';
 
@@ -79,5 +91,32 @@ export class UpdateOutletDto {
   @IsString()
   @MaxLength(240)
   receiptFooter?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  coverImageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  openingHours?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPureVeg?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  themeColor?: string;
+
+  @IsOptional()
+  socialLinksJson?: Record<string, any>;
 }
 

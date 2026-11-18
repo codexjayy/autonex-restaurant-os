@@ -98,7 +98,16 @@ export class QrPdfService {
         .fillColor('#111827')
         .font('Helvetica-Bold')
         .fontSize(13)
-        .text('Scan QR to view menu', cardX + 20, qrY + qrSize + 22, {
+        .text('Scan to View Menu & Order', cardX + 20, qrY + qrSize + 16, {
+          width: cardWidth - 40,
+          align: 'center',
+        });
+
+      doc
+        .fillColor('#64748B')
+        .font('Helvetica')
+        .fontSize(10)
+        .text('No App Required • Smart Digital Menu', cardX + 20, qrY + qrSize + 34, {
           width: cardWidth - 40,
           align: 'center',
         });
@@ -202,7 +211,7 @@ export class QrPdfService {
           .fillColor('#1F2937')
           .font('Helvetica-Bold')
           .fontSize(10)
-          .text('Scan to view menu', x + 10, qrY + qrSize + 8, {
+          .text('Scan to View Menu & Order', x + 10, qrY + qrSize + 8, {
             width: cardWidth - 20,
             align: 'center',
           });

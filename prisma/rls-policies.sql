@@ -56,6 +56,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_active_bill_per_session
   ON bills (tenant_id, session_id)
   WHERE status <> 'VOID';
 
+-- Enforce only one active drawer session per outlet
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_drawer_session_per_outlet
+  ON cash_drawer_sessions (tenant_id, outlet_id)
+  WHERE status = 'OPEN';
+
 -- Partial index for pending gateway payment reconciliation
 CREATE INDEX IF NOT EXISTS idx_payment_attempts_pending
   ON payment_attempts (created_at)
@@ -98,7 +103,27 @@ DECLARE
     'subscriptions',
     'subscription_invoices',
     'support_cases',
-    'support_case_notes'
+    'support_case_notes',
+    'cash_drawer_sessions',
+    'cash_movements',
+    'z_reports',
+    'inventory_categories',
+    'inventory_items',
+    'outlet_stocks',
+    'stock_movements',
+    'stock_transfers',
+    'stock_transfer_items',
+    'recipes',
+    'recipe_items',
+    'recipe_histories',
+    'order_stock_deductions',
+    'service_requests',
+    'customers',
+    'customer_loyalty_ledgers',
+    'loyalty_program_configs',
+    'coupons',
+    'coupon_redemptions',
+    'customer_feedbacks'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

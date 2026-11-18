@@ -177,6 +177,18 @@ export class KitchenGateway implements OnGatewayConnection, OnGatewayDisconnect 
   }
 
   /**
+   * Emits a service request (Call Waiter / Water / Bill / etc.) event to authenticated front-of-house staff.
+   */
+  emitServiceRequestEvent(
+    envelope: Record<string, unknown> & { tenantId: string; outletId: string },
+  ): void {
+    if (!this.server) return;
+    const room = kdsStaffRoom(envelope.tenantId, envelope.outletId);
+    this.server.to(room).emit('floor.event', envelope);
+    this.server.to(room).emit('service_request.event', envelope);
+  }
+
+  /**
    * Emits a committed billing/payment outbox event to authenticated front-of-house/cashier staff.
    */
   emitBillingEvent(

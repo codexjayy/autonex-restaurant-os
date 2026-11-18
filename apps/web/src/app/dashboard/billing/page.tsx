@@ -1,11 +1,14 @@
 'use client';
 
 import {
+  BillLineType,
   calculateBillTotalsPaise,
   formatInrFromPaise,
+  PaymentProvider,
   StaffRole,
 } from '@autonex/shared';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import QRCode from 'qrcode';
 import { io, Socket } from 'socket.io-client';
 import {
@@ -32,11 +35,13 @@ import {
   Smartphone,
   Trash2,
   UtensilsCrossed,
+  Wallet,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard-shell';
+import { ThermalReceiptModal } from '@/components/thermal-receipt-modal';
 import {
   ApiError,
   apiRequest,
@@ -52,6 +57,7 @@ import {
   generateSessionBill,
   getBillAuditLogs,
   getBillingAnalytics,
+  getCurrentDrawerSession,
   getStoredSession,
   MenuCategoryDto,
   MenuItemDto,
@@ -143,6 +149,7 @@ export default function BillingAndPaymentsPage() {
     null,
   );
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
 
   // Revenue reports panel state
   const [reportsOpen, setReportsOpen] = useState(false);
@@ -216,7 +223,7 @@ export default function BillingAndPaymentsPage() {
         stored?.user?.role === StaffRole.MANAGER ||
         stored?.user?.role === StaffRole.CASHIER;
 
-      const [billList, floorTables, outlets, analyticsData, menuData] = await Promise.all([
+      const [billList, floorTables, outlets, analyticsData, menuData, drawerState] = await Promise.all([
         apiRequest<BillSummaryDto[]>('/billing/bills?limit=100'),
         apiRequest<FloorSessionTableDto[]>('/sessions'),
         apiRequest<OutletRecordDto[]>('/outlets').catch(() => [] as OutletRecordDto[]),
@@ -226,12 +233,14 @@ export default function BillingAndPaymentsPage() {
         apiRequest<{ categories: MenuCategoryDto[] }>('/menus').catch(() => ({
           categories: [] as MenuCategoryDto[],
         })),
+        getCurrentDrawerSession().catch(() => ({ active: false, session: null })),
       ]);
 
       setBills(billList);
       setTables(floorTables);
       setAnalytics(analyticsData);
       setMenuCategories(menuData.categories);
+      setDrawerOpen(drawerState.active);
 
       const currentOutlet =
         outlets.find((o) => o.id === stored?.user?.outletId) ?? outlets[0] ?? null;
@@ -1091,10 +1100,90 @@ export default function BillingAndPaymentsPage() {
     }
   };
 
-  const handlePrintReceipt = () => {
-    if (typeof window !== 'undefined') {
+  const [thermalReceiptBill, setThermalReceiptBill] = useState<BillSummaryDto | null>(null);
+
+  const handlePrintReceipt = (billToPrint?: BillSummaryDto) => {
+    const target = billToPrint ?? selectedBill;
+    if (target) {
+      setThermalReceiptBill(target);
+    } else if (typeof window !== 'undefined') {
       window.print();
     }
+  };
+
+  const handleTestPrint = () => {
+    const sampleBill: BillSummaryDto = {
+      id: 'sample-test-receipt',
+      sessionId: 'sample-session',
+      billNumber: 'SAMPLE-001',
+      status: BillStatus.PAID,
+      subtotalPaise: 45000,
+      discountPaise: 5000,
+      discountReason: 'Test Promo 10%',
+      taxMode: TaxMode.EXCLUSIVE,
+      gstRateBps: 500,
+      cgstPaise: 1000,
+      sgstPaise: 1000,
+      roundOffPaise: 0,
+      totalPaise: 42000,
+      paidPaise: 42000,
+      refundedPaise: 0,
+      netPaidPaise: 42000,
+      duePaise: 0,
+      gstinSnapshot: '27AABCU9603R1ZM',
+      outletNameSnapshot: 'AutoNex Test Kitchen',
+      outletAddressSnapshot: 'Main Market, City Center',
+      receiptFooter: 'TEST PRINT SUCCESSFUL! Hardware is ready.',
+      tableNumber: 'T-01',
+      tableLabel: 'Corner Booth',
+      voidReason: null,
+      customerId: null,
+      loyaltyPointsEarned: 42,
+      finalizedAt: new Date().toISOString(),
+      paidAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      lines: [
+        {
+          id: 'sample-line-1',
+          orderItemId: null,
+          lineType: BillLineType.ITEM,
+          description: 'Paneer Butter Masala',
+          quantity: 1,
+          unitAmountPaise: 28000,
+          lineAmountPaise: 28000,
+        },
+        {
+          id: 'sample-line-2',
+          orderItemId: null,
+          lineType: BillLineType.ITEM,
+          description: 'Butter Naan (2 pcs)',
+          quantity: 2,
+          unitAmountPaise: 8500,
+          lineAmountPaise: 17000,
+        },
+      ],
+      paymentAttempts: [
+        {
+          id: 'sample-pay-1',
+          billId: 'sample-test-receipt',
+          method: PaymentMethod.UPI_MANUAL,
+          provider: PaymentProvider.MANUAL,
+          amountPaise: 42000,
+          status: PaymentStatus.SUCCEEDED,
+          gatewayOrderId: null,
+          gatewayPaymentId: null,
+          qrPayloadUrl: null,
+          receiptRef: 'UPI/SAMPLE/12345',
+          failureReason: null,
+          reconcileAttempts: 0,
+          lastReconciledAt: null,
+          completedAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      refunds: [],
+    };
+    setThermalReceiptBill(sampleBill);
   };
 
   const activeReportBuckets: BillingPeriodBucketDto[] = useMemo(() => {
@@ -1131,6 +1220,18 @@ export default function BillingAndPaymentsPage() {
             {wsConnected ? 'Billing Live' : 'Reconnecting'}
           </span>
 
+          <Link
+            href="/dashboard/drawer"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 transition hover:opacity-90 ${
+              drawerOpen
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                : 'bg-amber-50 text-amber-800 ring-amber-200'
+            }`}
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            {drawerOpen ? 'Cash Drawer Open' : 'Cash Drawer Closed'}
+          </Link>
+
           <button
             type="button"
             onClick={() => openBillComposer()}
@@ -1138,6 +1239,16 @@ export default function BillingAndPaymentsPage() {
           >
             <Plus className="h-4 w-4" />
             Generate New Bill
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTestPrint}
+            title="Test 58mm/80mm thermal receipt printing"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Test Thermal Print
           </button>
 
           {canHandleMoney && (
@@ -1205,6 +1316,29 @@ export default function BillingAndPaymentsPage() {
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {!drawerOpen && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 print:hidden">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-amber-800">
+                Cash Drawer is Closed
+              </p>
+              <p className="text-xs text-amber-700">
+                Physical counter cash payments are locked until a shift float is opened. UPI and Card payments remain active.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/dashboard/drawer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition shrink-0"
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            Open Cash Drawer
+          </Link>
         </div>
       )}
 
@@ -1761,7 +1895,7 @@ export default function BillingAndPaymentsPage() {
 
                     <button
                       type="button"
-                      onClick={handlePrintReceipt}
+                      onClick={() => handlePrintReceipt(selectedBill)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Printer className="h-3.5 w-3.5" />
@@ -3074,6 +3208,13 @@ export default function BillingAndPaymentsPage() {
             </div>
           </form>
         </div>
+      )}
+
+      {thermalReceiptBill && (
+        <ThermalReceiptModal
+          bill={thermalReceiptBill}
+          onClose={() => setThermalReceiptBill(null)}
+        />
       )}
     </DashboardShell>
   );

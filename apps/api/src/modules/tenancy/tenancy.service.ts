@@ -9,6 +9,7 @@ import {
   StaffRole as PrismaStaffRole,
   TableStatus as PrismaTableStatus,
   TaxMode as PrismaTaxMode,
+  Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../../common/context/tenant-context.service';
 import { AuthenticatedPrincipal } from '../../common/decorators/current-user.decorator';
@@ -33,6 +34,7 @@ export class TenancyService {
       });
       const outlet = await tx.outlet.findFirst({
         where: { id: principal.outletId },
+        include: { settings: true },
       });
 
       if (!tenant || !outlet) {
@@ -77,6 +79,73 @@ export class TenancyService {
           ...(dto.tablePinEnabled !== undefined ? { tablePinEnabled: dto.tablePinEnabled } : {}),
         },
       });
+
+      if (
+        dto.qrOrderingEnabled !== undefined ||
+        dto.serviceRequestsEnabled !== undefined ||
+        dto.defaultLanguage !== undefined ||
+        dto.kdsLanguage !== undefined ||
+        dto.receiptFooter !== undefined ||
+        dto.gstRateBps !== undefined ||
+        dto.taxMode !== undefined ||
+        dto.roundOffEnabled !== undefined ||
+        dto.requireWaiterApproval !== undefined ||
+        dto.tablePinEnabled !== undefined ||
+        dto.coverImageUrl !== undefined ||
+        dto.description !== undefined ||
+        dto.openingHours !== undefined ||
+        dto.isPureVeg !== undefined ||
+        dto.themeColor !== undefined ||
+        dto.socialLinksJson !== undefined
+      ) {
+        await tx.outletSettings?.upsert?.({
+          where: { outletId: existing.id },
+          create: {
+            tenantId: principal.tenantId!,
+            outletId: existing.id,
+            qrOrderingEnabled: dto.qrOrderingEnabled ?? true,
+            serviceRequestsEnabled: dto.serviceRequestsEnabled ?? true,
+            defaultLanguage: dto.defaultLanguage ?? 'en',
+            kdsLanguage: dto.kdsLanguage ?? 'en',
+            receiptFooter: dto.receiptFooter ?? null,
+            gstRateBps: dto.gstRateBps ?? existing.gstRateBps,
+            taxMode: (dto.taxMode ?? existing.taxMode) as PrismaTaxMode,
+            roundOffEnabled: dto.roundOffEnabled ?? existing.roundOffEnabled,
+            requireWaiterApproval: dto.requireWaiterApproval ?? existing.requireWaiterApproval,
+            tablePinEnabled: dto.tablePinEnabled ?? existing.tablePinEnabled,
+            coverImageUrl: dto.coverImageUrl ?? null,
+            description: dto.description ?? null,
+            openingHours: dto.openingHours ?? null,
+            isPureVeg: dto.isPureVeg ?? false,
+            themeColor: dto.themeColor ?? null,
+            socialLinksJson: dto.socialLinksJson ? (dto.socialLinksJson as Prisma.InputJsonValue) : Prisma.JsonNull,
+          },
+          update: {
+            ...(dto.qrOrderingEnabled !== undefined ? { qrOrderingEnabled: dto.qrOrderingEnabled } : {}),
+            ...(dto.serviceRequestsEnabled !== undefined ? { serviceRequestsEnabled: dto.serviceRequestsEnabled } : {}),
+            ...(dto.defaultLanguage !== undefined ? { defaultLanguage: dto.defaultLanguage } : {}),
+            ...(dto.kdsLanguage !== undefined ? { kdsLanguage: dto.kdsLanguage } : {}),
+            ...(dto.receiptFooter !== undefined ? { receiptFooter: dto.receiptFooter } : {}),
+            ...(dto.gstRateBps !== undefined ? { gstRateBps: dto.gstRateBps } : {}),
+            ...(dto.taxMode !== undefined ? { taxMode: dto.taxMode as PrismaTaxMode } : {}),
+            ...(dto.roundOffEnabled !== undefined ? { roundOffEnabled: dto.roundOffEnabled } : {}),
+            ...(dto.requireWaiterApproval !== undefined ? { requireWaiterApproval: dto.requireWaiterApproval } : {}),
+            ...(dto.tablePinEnabled !== undefined ? { tablePinEnabled: dto.tablePinEnabled } : {}),
+            ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl } : {}),
+            ...(dto.description !== undefined ? { description: dto.description } : {}),
+            ...(dto.openingHours !== undefined ? { openingHours: dto.openingHours } : {}),
+            ...(dto.isPureVeg !== undefined ? { isPureVeg: dto.isPureVeg } : {}),
+            ...(dto.themeColor !== undefined ? { themeColor: dto.themeColor } : {}),
+            ...(dto.socialLinksJson !== undefined
+              ? {
+                  socialLinksJson: dto.socialLinksJson
+                    ? (dto.socialLinksJson as Prisma.InputJsonValue)
+                    : Prisma.JsonNull,
+                }
+              : {}),
+          },
+        });
+      }
 
       await tx.auditLog.create({
         data: {
@@ -485,6 +554,15 @@ export class TenancyService {
           tablePinEnabled: updated.tablePinEnabled,
           kdsLanguage: dto.kdsLanguage ?? 'en',
           receiptFooter: dto.receiptFooter?.trim() ?? null,
+          qrOrderingEnabled: dto.qrOrderingEnabled ?? true,
+          serviceRequestsEnabled: dto.serviceRequestsEnabled ?? true,
+          defaultLanguage: dto.defaultLanguage ?? 'en',
+          coverImageUrl: dto.coverImageUrl ?? null,
+          description: dto.description ?? null,
+          openingHours: dto.openingHours ?? null,
+          isPureVeg: dto.isPureVeg ?? false,
+          themeColor: dto.themeColor ?? null,
+          socialLinksJson: dto.socialLinksJson ? (dto.socialLinksJson as Prisma.InputJsonValue) : Prisma.JsonNull,
         },
         update: {
           taxMode: updated.taxMode,
@@ -495,6 +573,21 @@ export class TenancyService {
           ...(dto.kdsLanguage !== undefined ? { kdsLanguage: dto.kdsLanguage } : {}),
           ...(dto.receiptFooter !== undefined
             ? { receiptFooter: dto.receiptFooter.trim() }
+            : {}),
+          ...(dto.qrOrderingEnabled !== undefined ? { qrOrderingEnabled: dto.qrOrderingEnabled } : {}),
+          ...(dto.serviceRequestsEnabled !== undefined ? { serviceRequestsEnabled: dto.serviceRequestsEnabled } : {}),
+          ...(dto.defaultLanguage !== undefined ? { defaultLanguage: dto.defaultLanguage } : {}),
+          ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl } : {}),
+          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.openingHours !== undefined ? { openingHours: dto.openingHours } : {}),
+          ...(dto.isPureVeg !== undefined ? { isPureVeg: dto.isPureVeg } : {}),
+          ...(dto.themeColor !== undefined ? { themeColor: dto.themeColor } : {}),
+          ...(dto.socialLinksJson !== undefined
+            ? {
+                socialLinksJson: dto.socialLinksJson
+                  ? (dto.socialLinksJson as Prisma.InputJsonValue)
+                  : Prisma.JsonNull,
+              }
             : {}),
         },
       });

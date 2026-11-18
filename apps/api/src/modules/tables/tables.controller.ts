@@ -14,7 +14,7 @@ import type { Response } from 'express';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
 import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { CreateTableDto, UpdateTableDto } from './dto/table.dto';
+import { AssignWaiterDto, CreateTableDto, UpdateTableDto } from './dto/table.dto';
 import { TablesService } from './tables.service';
 
 @AllowPendingTenant()
@@ -58,6 +58,16 @@ export class TablesController {
     @Body() dto: UpdateTableDto,
   ) {
     return this.tablesService.updateTable(principal, id, dto);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER)
+  @Patch(':id/assign-waiter')
+  assignWaiter(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignWaiterDto,
+  ) {
+    return this.tablesService.assignWaiter(principal, id, dto.waiterMembershipId);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)

@@ -17,6 +17,12 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { DrawerModule } from './modules/drawer/drawer.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { RecipesModule } from './modules/recipes/recipes.module';
+import { ServiceRequestsModule } from './modules/service-requests/service-requests.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { KitchenModule } from './modules/kitchen/kitchen.module';
 import { MenusModule } from './modules/menus/menus.module';
 import { OrderingModule } from './modules/ordering/ordering.module';
@@ -57,6 +63,12 @@ import { TenancyModule } from './modules/tenancy/tenancy.module';
     KitchenModule,
     BillingModule,
     PaymentsModule,
+    DrawerModule,
+    InventoryModule,
+    RecipesModule,
+    ServiceRequestsModule,
+    CustomersModule,
+    ReportsModule,
   ],
   providers: [
     StructuredLoggerService,

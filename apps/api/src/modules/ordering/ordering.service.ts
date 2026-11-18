@@ -510,6 +510,12 @@ export class OrderingService {
         where: { outletId: ctx.outletId, isActive: true },
         orderBy: { tableNumber: 'asc' },
         include: {
+          assignedWaiter: {
+            select: {
+              id: true,
+              user: { select: { name: true, phone: true } },
+            },
+          },
           diningSessions: {
             where: { status: { not: PrismaDiningSessionStatus.CLOSED } },
             take: 1,
@@ -621,6 +627,13 @@ export class OrderingService {
           floorSection: table.floorSection ?? null,
           capacity: table.capacity,
           tableStatus: table.status,
+          assignedWaiter: table.assignedWaiter
+            ? {
+                id: table.assignedWaiter.id,
+                name: table.assignedWaiter.user?.name ?? 'Waiter',
+                phone: table.assignedWaiter.user?.phone ?? null,
+              }
+            : null,
           lifecycleStage,
           activeSession: activeSession
             ? {
@@ -1240,25 +1253,40 @@ export class OrderingService {
 
   async placeCustomerOrder(
     rawToken: string,
-    rawGuestToken: string | undefined,
+    rawGuestTokenInput: string | undefined,
     dto: PlaceCustomerOrderDto,
     rawIdempotencyKey?: string,
   ) {
-    if (!rawGuestToken || rawGuestToken.trim().length < 20) {
-      throw new UnauthorizedException({
-        code: ErrorCode.GUEST_NOT_APPROVED,
-        message: 'Join the table session before placing an order.',
-      });
+    let rawGuestToken = rawGuestTokenInput?.trim();
+    const resolved = await this.tablesService.verifyQrTokenAndGetTable(rawToken);
+    this.assertResolvedQrOrderingAllowed(resolved.tenant_status);
+
+    if (!rawGuestToken || rawGuestToken.length < 20) {
+      if (resolved.require_waiter_approval !== false || resolved.table_pin_enabled === true) {
+        throw new UnauthorizedException({
+          code: ErrorCode.GUEST_NOT_APPROVED,
+          message: 'Join the table session before placing an order.',
+        });
+      }
+      rawGuestToken = generateOpaqueToken(32);
     }
 
     const idempotencyKey = this.assertIdempotencyKey(rawIdempotencyKey);
-    const resolved = await this.tablesService.verifyQrTokenAndGetTable(rawToken);
-    this.assertResolvedQrOrderingAllowed(resolved.tenant_status);
-    const guestHash = sha256Hex(rawGuestToken.trim());
+    const guestHash = sha256Hex(rawGuestToken);
 
     try {
       return await this.prisma.runInTenantTx(async (tx) => {
-        const session = await tx.diningSession.findFirst({
+        const outletSettings = await tx.outletSettings?.findUnique?.({
+          where: { outletId: resolved.outlet_id },
+        });
+        if (outletSettings && outletSettings.qrOrderingEnabled === false) {
+          throw new BadRequestException({
+            code: ErrorCode.QR_ORDERING_DISABLED,
+            message: 'Digital QR ordering is currently disabled for this outlet.',
+          });
+        }
+
+        let session = await tx.diningSession.findFirst({
           where: {
             tableId: resolved.table_id,
             status: PrismaDiningSessionStatus.ACTIVE,
@@ -1266,35 +1294,83 @@ export class OrderingService {
         });
 
         if (!session) {
-          throw new ConflictException({
-            code: ErrorCode.SESSION_NOT_ACTIVE,
-            message: 'This table does not have an active dining session for ordering.',
+          if (resolved.require_waiter_approval !== false) {
+            throw new ConflictException({
+              code: ErrorCode.SESSION_NOT_ACTIVE,
+              message: 'This table does not have an active dining session for ordering.',
+            });
+          }
+
+          // Frictionless: auto-open dining session on first customer order
+          session = await tx.diningSession.create({
+            data: {
+              tenantId: resolved.tenant_id,
+              outletId: resolved.outlet_id,
+              tableId: resolved.table_id,
+              status: PrismaDiningSessionStatus.ACTIVE,
+            },
+          });
+          await tx.restaurantTable.update({
+            where: { id: resolved.table_id },
+            data: { status: PrismaTableStatus.OCCUPIED },
           });
         }
 
-        const guest = await tx.sessionGuest.findFirst({
+        let guest = await tx.sessionGuest.findFirst({
           where: {
             sessionId: session.id,
             guestTokenHash: guestHash,
           },
         });
 
-        if (!guest || guest.status !== PrismaGuestJoinStatus.APPROVED) {
+        if (!guest) {
+          if (resolved.require_waiter_approval !== false) {
+            throw new ForbiddenException({
+              code: ErrorCode.GUEST_NOT_APPROVED,
+              message: 'Join the table session before placing an order.',
+            });
+          }
+          const existingCount = await tx.sessionGuest.count({
+            where: { sessionId: session.id },
+          });
+          guest = await tx.sessionGuest.create({
+            data: {
+              tenantId: resolved.tenant_id,
+              sessionId: session.id,
+              guestTokenHash: guestHash,
+              displayLabel: `Guest ${existingCount + 1}`,
+              status: PrismaGuestJoinStatus.APPROVED,
+              approvedAt: new Date(),
+            },
+          });
+        } else if (guest.status === PrismaGuestJoinStatus.PENDING_APPROVAL) {
+          if (resolved.require_waiter_approval !== false) {
+            throw new ForbiddenException({
+              code: ErrorCode.GUEST_NOT_APPROVED,
+              message: 'Waiting for waiter approval before ordering.',
+            });
+          }
+          guest = await tx.sessionGuest.update({
+            where: { id: guest.id },
+            data: {
+              status: PrismaGuestJoinStatus.APPROVED,
+              approvedAt: new Date(),
+              lastSeenAt: new Date(),
+            },
+          });
+        } else if (guest.status !== PrismaGuestJoinStatus.APPROVED) {
           throw new ForbiddenException({
             code: ErrorCode.GUEST_NOT_APPROVED,
-            message:
-              guest?.status === PrismaGuestJoinStatus.PENDING_APPROVAL
-                ? 'Waiting for waiter approval before ordering.'
-                : 'Your guest access is not active for this table.',
+            message: 'Your guest access is not active for this table.',
+          });
+        } else {
+          await tx.sessionGuest.update({
+            where: { id: guest.id },
+            data: { lastSeenAt: new Date() },
           });
         }
 
-        await tx.sessionGuest.update({
-          where: { id: guest.id },
-          data: { lastSeenAt: new Date() },
-        });
-
-        return this.executePlaceOrderTx({
+        const placed = await this.executePlaceOrderTx({
           tx,
           tenantId: resolved.tenant_id,
           outletId: resolved.outlet_id,
@@ -1311,6 +1387,13 @@ export class OrderingService {
             actorId: guest.id,
           },
         });
+
+        return {
+          ...placed,
+          guestToken: rawGuestToken,
+          guestId: guest.id,
+          sessionId: session.id,
+        };
       }, resolved.tenant_id);
     } catch (err) {
       if ((err as { code?: string })?.code === 'P2002') {

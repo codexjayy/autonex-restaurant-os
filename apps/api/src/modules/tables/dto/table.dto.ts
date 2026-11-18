@@ -75,5 +75,15 @@ export class UpdateTableDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsString()
+  assignedWaiterId?: string | null;
+}
+
+export class AssignWaiterDto {
+  @IsOptional()
+  @IsString()
+  waiterMembershipId?: string | null;
 }
 

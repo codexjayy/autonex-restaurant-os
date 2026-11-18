@@ -16,6 +16,8 @@ import {
   BillSummaryDto,
   BillingOutboxTopic,
   calculateBillTotalsPaise,
+  calculateCouponDiscount,
+  calculateLoyaltyPointsRedemption,
   computeBillPaymentProgress,
   computeItemWiseGstBreakdown,
   ErrorCode,
@@ -56,6 +58,7 @@ import {
   VoidBillDto,
 } from './dto/billing.dto';
 import { ReceiptPdfService } from './receipt-pdf.service';
+import { CustomersService } from '../customers/customers.service';
 
 const FINANCIAL_STAFF_ROLES = new Set<string>([
   StaffRole.OWNER,
@@ -136,6 +139,12 @@ export function serializeBillSummary(bill: BillWithRelations): BillSummaryDto {
     tableNumber: bill.session.table.tableNumber,
     tableLabel: bill.session.table.label,
     voidReason: bill.voidReason,
+    customerId: bill.customerId ?? null,
+    couponId: bill.couponId ?? null,
+    loyaltyPointsEarned: bill.loyaltyPointsEarned,
+    loyaltyPointsRedeemed: bill.loyaltyPointsRedeemed,
+    loyaltyDiscountPaise: bill.loyaltyDiscountPaise,
+    couponDiscountPaise: bill.couponDiscountPaise,
     finalizedAt: bill.finalizedAt.toISOString(),
     paidAt: bill.paidAt ? bill.paidAt.toISOString() : null,
     createdAt: bill.createdAt.toISOString(),
@@ -179,6 +188,7 @@ export class BillingService {
     private readonly tenantContext: TenantContextService,
     private readonly tablesService: TablesService,
     private readonly receiptPdfService: ReceiptPdfService,
+    private readonly customersService?: CustomersService,
   ) {}
 
   private async emitBillingOutbox(
@@ -311,6 +321,9 @@ export class BillingService {
       discountPaise?: number;
       discountPercentBps?: number;
       discountReason?: string;
+      customerId?: string;
+      couponCode?: string;
+      redeemLoyaltyPoints?: number;
       refresh?: boolean;
       ipAddress: string | null;
     },
@@ -523,9 +536,99 @@ export class BillingService {
       }
     }
 
+    const customerId = params.customerId ?? session.customerId ?? null;
+    if (params.customerId && session.customerId !== params.customerId) {
+      await tx.diningSession.update({
+        where: { id: session.id },
+        data: { customerId: params.customerId },
+      });
+    }
+
+    let couponId: string | null = null;
+    let couponDiscountPaise = 0;
+    let couponTitle = '';
+    if (params.couponCode) {
+      const coupon = await tx.coupon.findUnique({
+        where: {
+          tenantId_code: {
+            tenantId: params.tenantId,
+            code: params.couponCode.trim().toUpperCase(),
+          },
+        },
+      });
+      if (coupon && coupon.isActive) {
+        let customerVisits = 0;
+        if (customerId) {
+          const cust = await tx.customer.findUnique({ where: { id: customerId } });
+          if (cust) customerVisits = cust.totalVisits;
+        }
+        try {
+          const res = calculateCouponDiscount({
+            coupon,
+            subtotalPaise: itemsSubtotalPaise,
+            customerId,
+            customerTotalVisits: customerVisits,
+          });
+          couponId = coupon.id;
+          couponDiscountPaise = res.discountPaise;
+          couponTitle = `Coupon ${coupon.code}`;
+        } catch (err) {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: (err as Error).message || 'Invalid coupon',
+          });
+        }
+      } else {
+        throw new NotFoundException({
+          code: ErrorCode.COUPON_NOT_FOUND,
+          message: `Coupon '${params.couponCode.trim().toUpperCase()}' not found or inactive`,
+        });
+      }
+    }
+
+    let loyaltyPointsRedeemed = 0;
+    let loyaltyDiscountPaise = 0;
+    if (params.redeemLoyaltyPoints && params.redeemLoyaltyPoints > 0) {
+      if (!customerId) {
+        throw new BadRequestException({
+          code: ErrorCode.VALIDATION_ERROR,
+          message: 'Customer profile required to redeem loyalty points',
+        });
+      }
+      const config = await tx.loyaltyProgramConfig.findUnique({
+        where: { tenantId: params.tenantId },
+      });
+      const cust = await tx.customer.findUnique({ where: { id: customerId } });
+      if (!cust) {
+        throw new NotFoundException({
+          code: ErrorCode.CUSTOMER_NOT_FOUND,
+          message: 'Customer not found',
+        });
+      }
+      const res = calculateLoyaltyPointsRedemption({
+        pointsToRedeem: params.redeemLoyaltyPoints,
+        availablePoints: cust.loyaltyPointsBalance,
+        subtotalPaise: itemsSubtotalPaise,
+        config,
+      });
+      loyaltyPointsRedeemed = res.pointsRedeemed;
+      loyaltyDiscountPaise = res.discountPaise;
+    }
+
+    const totalDiscountPaise = Math.min(
+      itemsSubtotalPaise,
+      discountPaise + couponDiscountPaise + loyaltyDiscountPaise,
+    );
+
+    const discountReasons: string[] = [];
+    if (discountPaise > 0 && params.discountReason) discountReasons.push(params.discountReason.trim());
+    if (couponDiscountPaise > 0) discountReasons.push(couponTitle || 'Coupon Discount');
+    if (loyaltyDiscountPaise > 0) discountReasons.push(`Loyalty Points (${loyaltyPointsRedeemed} pts)`);
+    const combinedDiscountReason = discountReasons.length > 0 ? discountReasons.join(' + ') : null;
+
     const calc = calculateBillTotalsPaise({
       itemsSubtotalPaise,
-      discountPaise,
+      discountPaise: totalDiscountPaise,
       gstRateBps: session.outlet.gstRateBps,
       taxMode: session.outlet.taxMode as unknown as TaxMode,
       roundOffEnabled: session.outlet.roundOffEnabled,
@@ -558,11 +661,17 @@ export class BillingService {
         tenantId: params.tenantId,
         outletId: params.outletId,
         sessionId: session.id,
+        customerId,
+        couponId,
+        loyaltyPointsEarned: 0,
+        loyaltyPointsRedeemed,
+        loyaltyDiscountPaise,
+        couponDiscountPaise,
         billNumber,
         status: billStatus,
         subtotalPaise: calc.itemsSubtotalPaise,
         discountPaise: calc.discountPaise,
-        discountReason: discountPaise > 0 ? params.discountReason?.trim() ?? null : null,
+        discountReason: combinedDiscountReason,
         taxMode: calc.taxMode as unknown as PrismaTaxMode,
         gstRateBps: calc.gstRateBps,
         cgstPaise: calc.cgstPaise,
@@ -664,6 +773,9 @@ export class BillingService {
             discountPaise: dto.discountPaise,
             discountPercentBps: dto.discountPercentBps,
             discountReason: dto.discountReason,
+            customerId: dto.customerId,
+            couponCode: dto.couponCode,
+            redeemLoyaltyPoints: dto.redeemLoyaltyPoints,
             refresh: dto.refresh,
             ipAddress,
           }),
@@ -1061,6 +1173,10 @@ export class BillingService {
           voidedAt: now,
         },
       });
+
+      if (this.customersService) {
+        await this.customersService.processBillLoyaltyReversal(tx, ctx.tenantId, bill.id);
+      }
 
       await tx.auditLog.create({
         data: {

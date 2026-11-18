@@ -15,6 +15,7 @@ import { io, Socket } from 'socket.io-client';
 import {
   AlertTriangle,
   Ban,
+  Bell,
   BookmarkCheck,
   Check,
   CheckCircle2,
@@ -51,11 +52,21 @@ import {
   ensureFreshAccessToken,
   getStoredSession,
   subscribeWorkspaceSync,
+  listStaffServiceRequests,
+  acceptStaffServiceRequest,
+  updateStaffServiceRequestStatus,
+  ServiceRequestDto,
+  ServiceRequestType,
+  ServiceRequestStatus,
+  SERVICE_REQUEST_CATALOG,
 } from '@/lib/api-client';
 
 interface OutletPolicyState {
   tablePinEnabled: boolean;
   requireWaiterApproval: boolean;
+  qrOrderingEnabled: boolean;
+  serviceRequestsEnabled: boolean;
+  defaultLanguage: string;
 }
 
 interface ItemEditTarget {
@@ -223,10 +234,80 @@ export default function LiveFloorPage() {
 
   const socketRef = useRef<Socket | null>(null);
 
+  // Service Requests state
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequestDto[]>([]);
+  const [serviceDrawerOpen, setServiceDrawerOpen] = useState(false);
+  const [updatingRequestId, setUpdatingRequestId] = useState<string | null>(null);
+  const [serviceRequestFilter, setServiceRequestFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ACTIVE');
+
+  const loadServiceRequests = useCallback(async () => {
+    try {
+      const res = await listStaffServiceRequests({ limit: 50 });
+      setServiceRequests(res.items);
+    } catch {
+      // non-blocking
+    }
+  }, []);
+
+  const handleAcceptRequest = async (id: string) => {
+    setUpdatingRequestId(id);
+    try {
+      await acceptStaffServiceRequest(id);
+      await loadServiceRequests();
+      setFeedback({ type: 'success', text: 'Service request accepted. Attending to table.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Could not accept request',
+      });
+    } finally {
+      setUpdatingRequestId(null);
+    }
+  };
+
+  const handleCompleteRequest = async (id: string) => {
+    setUpdatingRequestId(id);
+    try {
+      await updateStaffServiceRequestStatus(id, ServiceRequestStatus.COMPLETED);
+      await loadServiceRequests();
+      setFeedback({ type: 'success', text: 'Service request marked as completed.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Could not complete request',
+      });
+    } finally {
+      setUpdatingRequestId(null);
+    }
+  };
+
+  const pendingServiceRequestsCount = useMemo(() => {
+    return serviceRequests.filter(
+      (r) => r.status === ServiceRequestStatus.NEW || r.status === ServiceRequestStatus.ACCEPTED,
+    ).length;
+  }, [serviceRequests]);
+
+  const activeRequestsByTableId = useMemo(() => {
+    const map = new Map<string, ServiceRequestDto[]>();
+    for (const r of serviceRequests) {
+      if (
+        r.status === ServiceRequestStatus.NEW ||
+        r.status === ServiceRequestStatus.ACCEPTED ||
+        r.status === ServiceRequestStatus.IN_PROGRESS
+      ) {
+        const list = map.get(r.tableId) || [];
+        list.push(r);
+        map.set(r.tableId, list);
+      }
+    }
+    return map;
+  }, [serviceRequests]);
+
   const loadFloor = useCallback(async () => {
     try {
       const data = await apiRequest<FloorSessionTableDto[]>('/sessions');
       setTables(data);
+      void loadServiceRequests();
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -235,7 +316,7 @@ export default function LiveFloorPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadServiceRequests]);
 
   const loadPolicyIfPermitted = useCallback(async (role: string) => {
     if (![StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER].includes(role as StaffRole)) {
@@ -243,11 +324,22 @@ export default function LiveFloorPage() {
     }
     try {
       const res = await apiRequest<{
-        outlet?: { tablePinEnabled?: boolean; requireWaiterApproval?: boolean };
+        outlet?: {
+          tablePinEnabled?: boolean;
+          requireWaiterApproval?: boolean;
+          settings?: {
+            qrOrderingEnabled?: boolean;
+            serviceRequestsEnabled?: boolean;
+            defaultLanguage?: string;
+          };
+        };
       }>('/outlet/profile');
       setPolicy({
-        tablePinEnabled: res.outlet?.tablePinEnabled ?? true,
-        requireWaiterApproval: res.outlet?.requireWaiterApproval ?? true,
+        tablePinEnabled: res.outlet?.tablePinEnabled ?? false,
+        requireWaiterApproval: res.outlet?.requireWaiterApproval ?? false,
+        qrOrderingEnabled: res.outlet?.settings?.qrOrderingEnabled ?? true,
+        serviceRequestsEnabled: res.outlet?.settings?.serviceRequestsEnabled ?? true,
+        defaultLanguage: res.outlet?.settings?.defaultLanguage ?? 'en',
       });
     } catch {
       // Non-blocking
@@ -296,6 +388,13 @@ export default function LiveFloorPage() {
 
       socket.on('floor.event', () => {
         if (active) void loadFloor();
+      });
+
+      socket.on('service_request.event', () => {
+        if (active) {
+          void loadFloor();
+          void loadServiceRequests();
+        }
       });
 
       socket.on('billing.event', () => {
@@ -401,9 +500,9 @@ export default function LiveFloorPage() {
     }
   };
 
-  const toggleOutletPolicy = async (field: keyof OutletPolicyState) => {
+  const toggleOutletPolicy = async (field: keyof OutletPolicyState, explicitValue?: unknown) => {
     if (!policy || !isOwner) return;
-    const nextValue = !policy[field];
+    const nextValue = explicitValue !== undefined ? explicitValue : !policy[field];
     await runAction(`policy-${field}`, async () => {
       await apiRequest('/outlet/profile', {
         method: 'PATCH',
@@ -412,7 +511,7 @@ export default function LiveFloorPage() {
       setPolicy((prev) => (prev ? { ...prev, [field]: nextValue } : prev));
       setFeedback({
         type: 'success',
-        text: `Updated outlet QR join policy (${field === 'tablePinEnabled' ? 'Table PIN' : 'Waiter Approval'} ${nextValue ? 'enabled' : 'disabled'}).`,
+        text: `Updated outlet policy: ${field} set to ${nextValue}.`,
       });
     });
   };
@@ -672,6 +771,22 @@ export default function LiveFloorPage() {
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </button>
 
+            {/* Service Requests Button with Counter Badge */}
+            <button
+              type="button"
+              data-testid="floor-service-requests-btn"
+              onClick={() => setServiceDrawerOpen(true)}
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 shadow-xs active:scale-95"
+            >
+              <Bell className="h-4 w-4 text-brand-600" />
+              <span>Requests</span>
+              {pendingServiceRequestsCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white animate-pulse">
+                  {pendingServiceRequestsCount}
+                </span>
+              )}
+            </button>
+
             {canManageTables && (
               <button
                 type="button"
@@ -763,26 +878,74 @@ export default function LiveFloorPage() {
               type="button"
               disabled={busyKey === 'policy-tablePinEnabled'}
               onClick={() => void toggleOutletPolicy('tablePinEnabled')}
-              className={`rounded-lg border px-3 py-1 font-semibold ${
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
                 policy.tablePinEnabled
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                   : 'border-slate-300 bg-white text-slate-600'
               }`}
             >
-              4-Digit Table PIN: {policy.tablePinEnabled ? 'ON' : 'OFF'}
+              Table PIN: {policy.tablePinEnabled ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
               disabled={busyKey === 'policy-requireWaiterApproval'}
               onClick={() => void toggleOutletPolicy('requireWaiterApproval')}
-              className={`rounded-lg border px-3 py-1 font-semibold ${
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
                 policy.requireWaiterApproval
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                   : 'border-slate-300 bg-white text-slate-600'
               }`}
             >
-              Waiter Approval Option: {policy.requireWaiterApproval ? 'ON' : 'OFF'}
+              Waiter Approval: {policy.requireWaiterApproval ? 'ON' : 'OFF'}
             </button>
+            <button
+              type="button"
+              disabled={busyKey === 'policy-qrOrderingEnabled'}
+              onClick={() => void toggleOutletPolicy('qrOrderingEnabled')}
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                policy.qrOrderingEnabled
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-rose-300 bg-rose-50 text-rose-800'
+              }`}
+            >
+              QR Ordering: {policy.qrOrderingEnabled ? 'ON' : 'PAUSED'}
+            </button>
+            <button
+              type="button"
+              disabled={busyKey === 'policy-serviceRequestsEnabled'}
+              onClick={() => void toggleOutletPolicy('serviceRequestsEnabled')}
+              className={`rounded-lg border px-2.5 py-1 font-semibold ${
+                policy.serviceRequestsEnabled
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-rose-300 bg-rose-50 text-rose-800'
+              }`}
+            >
+              Service Requests: {policy.serviceRequestsEnabled ? 'ON' : 'OFF'}
+            </button>
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5 text-[11px] font-bold">
+              <span className="px-1.5 text-slate-400">Lang:</span>
+              <button
+                type="button"
+                onClick={() => void toggleOutletPolicy('defaultLanguage', 'en')}
+                className={`rounded px-1.5 py-0.5 ${policy.defaultLanguage === 'en' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleOutletPolicy('defaultLanguage', 'hi')}
+                className={`rounded px-1.5 py-0.5 ${policy.defaultLanguage === 'hi' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}
+              >
+                HI
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleOutletPolicy('defaultLanguage', 'gu')}
+                className={`rounded px-1.5 py-0.5 ${policy.defaultLanguage === 'gu' ? 'bg-brand-600 text-white' : 'text-slate-600'}`}
+              >
+                GU
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -913,6 +1076,8 @@ export default function LiveFloorPage() {
                   const visualKey = getCardVisualKey(table, stage);
                   const visualStyle = FLOOR_STATUS_STYLE[visualKey];
                   const activeOrdersCount = session?.balance?.activeOrdersCount ?? 0;
+                  const tableRequests = activeRequestsByTableId.get(table.id) || [];
+                  const primaryRequest = tableRequests[0];
 
                   return (
                     <article
@@ -924,6 +1089,48 @@ export default function LiveFloorPage() {
                         className={`absolute inset-x-0 top-0 h-1 ${visualStyle.barClass}`}
                         aria-hidden="true"
                       />
+
+                      {/* Active Service Request Alert Banner on Table Card */}
+                      {primaryRequest && (
+                        <div className="mb-2.5 mt-0.5 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 shadow-xs">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-extrabold flex items-center gap-1.5 text-xs text-amber-900">
+                              <Bell className="h-3.5 w-3.5 text-amber-600 animate-bounce" />
+                              {SERVICE_REQUEST_CATALOG[primaryRequest.type]?.labelEn || primaryRequest.type}
+                            </span>
+                            {primaryRequest.status === ServiceRequestStatus.NEW ? (
+                              <button
+                                type="button"
+                                disabled={updatingRequestId === primaryRequest.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleAcceptRequest(primaryRequest.id);
+                                }}
+                                className="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+                              >
+                                Attend
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={updatingRequestId === primaryRequest.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleCompleteRequest(primaryRequest.id);
+                                }}
+                                className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                Done
+                              </button>
+                            )}
+                          </div>
+                          {primaryRequest.customMessage && (
+                            <p className="mt-1 text-[11px] text-amber-800 italic truncate font-medium">
+                              &quot;{primaryRequest.customMessage}&quot;
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       <div>
                         {/* Card Header */}
@@ -1821,6 +2028,212 @@ export default function LiveFloorPage() {
               >
                 {deletingTable ? 'Deleting...' : 'Delete Table'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Service Requests Live Staff Drawer */}
+      {serviceDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="rounded-xl bg-orange-100 p-2 text-brand-600">
+                  <Bell className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">Table Service Requests</h3>
+                  <p className="text-xs text-slate-500">
+                    Live Call Waiter, Water, Bill & Guest Assistance
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setServiceDrawerOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Filter Tabs */}
+            <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50/80 px-5 py-2.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setServiceRequestFilter('ACTIVE')}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  serviceRequestFilter === 'ACTIVE'
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                Active ({pendingServiceRequestsCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setServiceRequestFilter('COMPLETED')}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  serviceRequestFilter === 'COMPLETED'
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                Completed
+              </button>
+              <button
+                type="button"
+                onClick={() => setServiceRequestFilter('ALL')}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  serviceRequestFilter === 'ALL'
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All ({serviceRequests.length})
+              </button>
+            </div>
+
+            {/* Requests List */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {(() => {
+                const filtered = serviceRequests.filter((r) => {
+                  if (serviceRequestFilter === 'ACTIVE') {
+                    return (
+                      r.status === ServiceRequestStatus.NEW ||
+                      r.status === ServiceRequestStatus.ACCEPTED ||
+                      r.status === ServiceRequestStatus.IN_PROGRESS
+                    );
+                  }
+                  if (serviceRequestFilter === 'COMPLETED') {
+                    return (
+                      r.status === ServiceRequestStatus.COMPLETED ||
+                      r.status === ServiceRequestStatus.CANCELLED
+                    );
+                  }
+                  return true;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-xs text-slate-500">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-2">
+                        <UserCheck className="h-5 w-5" />
+                      </div>
+                      <p className="font-semibold text-slate-700">No requests found</p>
+                      <p className="mt-1">All table service calls are up to date.</p>
+                    </div>
+                  );
+                }
+
+                return filtered.map((req) => {
+                  const info = SERVICE_REQUEST_CATALOG[req.type];
+                  const isNew = req.status === ServiceRequestStatus.NEW;
+                  const isAccepted = req.status === ServiceRequestStatus.ACCEPTED;
+                  const isCompleted = req.status === ServiceRequestStatus.COMPLETED;
+
+                  return (
+                    <div
+                      key={req.id}
+                      className={`rounded-2xl border p-4 shadow-xs transition ${
+                        isNew
+                          ? 'border-amber-300 bg-amber-50/50'
+                          : isAccepted
+                            ? 'border-sky-200 bg-sky-50/40'
+                            : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="rounded-lg bg-slate-900 px-2 py-0.5 text-xs font-extrabold text-white">
+                              Table {req.tableNumber}
+                            </span>
+                            {req.floorSection && (
+                              <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
+                                {req.floorSection}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                isNew
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : isAccepted
+                                    ? 'bg-sky-100 text-sky-800'
+                                    : isCompleted
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </div>
+
+                          <div className="mt-2 flex items-center gap-1.5 font-bold text-sm text-slate-900">
+                            <span>
+                              {req.type === ServiceRequestType.CALL_WAITER && '🛎️'}
+                              {req.type === ServiceRequestType.WATER && '💧'}
+                              {req.type === ServiceRequestType.BILL && '🧾'}
+                              {req.type === ServiceRequestType.EXTRA_PLATES && '🍽️'}
+                              {req.type === ServiceRequestType.EXTRA_CUTLERY && '🍴'}
+                              {req.type === ServiceRequestType.NAPKINS && '🧻'}
+                              {req.type === ServiceRequestType.CLEANING && '✨'}
+                              {req.type === ServiceRequestType.OTHER && '❓'}
+                            </span>
+                            <span>{info?.labelEn || req.type}</span>
+                          </div>
+
+                          {req.customMessage && (
+                            <p className="mt-1 rounded-lg bg-white/80 p-2 text-xs text-slate-700 italic border border-slate-100">
+                              &quot;{req.customMessage}&quot;
+                            </p>
+                          )}
+
+                          <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500">
+                            <span>{new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            {req.assignedStaffName && (
+                              <span>&bull; Attending: <strong className="text-slate-700">{req.assignedStaffName}</strong></span>
+                            )}
+                            {req.resolvedStaffName && (
+                              <span>&bull; Done by: <strong className="text-slate-700">{req.resolvedStaffName}</strong></span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Action buttons */}
+                        <div className="flex flex-col gap-1.5 shrink-0">
+                          {isNew && (
+                            <button
+                              type="button"
+                              disabled={updatingRequestId === req.id}
+                              onClick={() => void handleAcceptRequest(req.id)}
+                              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+                            >
+                              Accept
+                            </button>
+                          )}
+                          {(isNew || isAccepted) && (
+                            <button
+                              type="button"
+                              disabled={updatingRequestId === req.id}
+                              onClick={() => void handleCompleteRequest(req.id)}
+                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              Complete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
             </div>
           </div>
         </div>

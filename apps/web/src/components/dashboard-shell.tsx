@@ -10,20 +10,28 @@ import {
   Separator,
   cn,
 } from '@autonex/ui';
+import { StaffRole } from '@autonex/shared';
 import {
+  BarChart3,
+  Boxes,
   Building2,
   ChefHat,
+  ChevronDown,
+  ConciergeBell,
   CreditCard,
+  HeartHandshake,
   LayoutDashboard,
   LogOut,
   Menu,
   QrCode,
   ReceiptIndianRupee,
+  ScrollText,
   Settings,
   ShieldCheck,
   Store,
   Users,
   UtensilsCrossed,
+  Wallet,
   X,
 } from 'lucide-react';
 import { SubscriptionBanner } from '@/components/subscription-banner';
@@ -49,22 +57,156 @@ interface NavItem {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  roles?: StaffRole[];
 }
 
-const WORKSPACE_NAV: NavItem[] = [
-  { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Outlets', href: '/dashboard/outlets', icon: Store },
-  { label: 'Team & Roles', href: '/dashboard/team', icon: Users },
-  { label: 'Settings', href: '/dashboard/settings', icon: Settings },
-];
+interface NavGroup {
+  id: string;
+  label: string;
+  items: NavItem[];
+}
 
-const OPERATIONS_NAV: NavItem[] = [
-  { label: 'Menu Editor', href: '/dashboard/menu', icon: UtensilsCrossed },
-  { label: 'Tables & QR', href: '/dashboard/tables', icon: QrCode },
-  { label: 'Dining Floor', href: '/dashboard/floor', icon: Building2 },
-  { label: 'Kitchen KDS', href: '/dashboard/kds', icon: ChefHat },
-  { label: 'Billing & Payments', href: '/dashboard/billing', icon: ReceiptIndianRupee },
-  { label: 'Plan & Support', href: '/dashboard/plan', icon: CreditCard },
+const ALL_MANAGERS: StaffRole[] = [StaffRole.OWNER, StaffRole.MANAGER];
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      {
+        label: 'Overview',
+        href: '/dashboard',
+        icon: LayoutDashboard,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+    ],
+  },
+  {
+    id: 'restaurant_floor',
+    label: 'Restaurant Floor',
+    items: [
+      {
+        label: 'Dining Floor',
+        href: '/dashboard/floor',
+        icon: Building2,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
+      },
+      {
+        label: 'Tables & QR',
+        href: '/dashboard/tables',
+        icon: QrCode,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+      {
+        label: 'Waiter Station',
+        href: '/dashboard/waiter',
+        icon: ConciergeBell,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER],
+      },
+      {
+        label: 'Quick Order',
+        href: '/dashboard/staff-order',
+        icon: UtensilsCrossed,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER],
+      },
+      {
+        label: 'Kitchen KDS',
+        href: '/dashboard/kds',
+        icon: ChefHat,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN],
+      },
+    ],
+  },
+  {
+    id: 'orders_billing',
+    label: 'Orders & Billing',
+    items: [
+      {
+        label: 'Billing & Payments',
+        href: '/dashboard/billing',
+        icon: ReceiptIndianRupee,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+      {
+        label: 'Cash Drawer',
+        href: '/dashboard/drawer',
+        icon: Wallet,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+    ],
+  },
+  {
+    id: 'menu_inventory',
+    label: 'Menu & Inventory',
+    items: [
+      {
+        label: 'Menu Editor',
+        href: '/dashboard/menu',
+        icon: UtensilsCrossed,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+      {
+        label: 'Inventory & Stock',
+        href: '/dashboard/inventory',
+        icon: Boxes,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Recipes & Costing',
+        href: '/dashboard/recipes',
+        icon: ScrollText,
+        roles: ALL_MANAGERS,
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    items: [
+      {
+        label: 'Analytics & Reports',
+        href: '/dashboard/reports',
+        icon: BarChart3,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Customers & Loyalty',
+        href: '/dashboard/customers',
+        icon: HeartHandshake,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
+      },
+    ],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    items: [
+      {
+        label: 'Outlets',
+        href: '/dashboard/outlets',
+        icon: Store,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Team & Roles',
+        href: '/dashboard/team',
+        icon: Users,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Settings',
+        href: '/dashboard/settings',
+        icon: Settings,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Plan & Support',
+        href: '/dashboard/plan',
+        icon: CreditCard,
+        roles: ALL_MANAGERS,
+      },
+    ],
+  },
 ];
 
 function statusVariant(status?: string) {
@@ -126,6 +268,70 @@ export function DashboardShell({
   const [activeOutletId, setActiveOutletId] = useState<string>('');
   const [switchingOutlet, setSwitchingOutlet] = useState(false);
 
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    overview: true,
+    restaurant_floor: true,
+    orders_billing: true,
+    menu_inventory: true,
+    reports: true,
+    settings: true,
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('autonex_sidebar_groups');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed === 'object' && parsed !== null) {
+          setExpandedGroups((prev) => ({ ...prev, ...parsed }));
+        }
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+  }, []);
+
+  useEffect(() => {
+    for (const group of NAV_GROUPS) {
+      const hasActive = group.items.some((item) =>
+        item.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(item.href),
+      );
+      if (hasActive) {
+        setExpandedGroups((prev) => {
+          if (prev[group.id]) return prev;
+          const next = { ...prev, [group.id]: true };
+          try {
+            localStorage.setItem('autonex_sidebar_groups', JSON.stringify(next));
+          } catch {
+            // ignore storage write error
+          }
+          return next;
+        });
+        break;
+      }
+    }
+  }, [pathname]);
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = { ...prev, [groupId]: !prev[groupId] };
+      try {
+        localStorage.setItem('autonex_sidebar_groups', JSON.stringify(next));
+      } catch {
+        // ignore storage write error
+      }
+      return next;
+    });
+  };
+
+  const userRole = me?.role ?? getStoredSession('tenant')?.user?.role;
+
+  const isItemAllowed = (item: NavItem) => {
+    if (!userRole) return true;
+    if (!item.roles || item.roles.length === 0) return true;
+    return item.roles.includes(userRole as StaffRole);
+  };
+
   const loadWorkspaceContext = useCallback(async () => {
     let stored = getStoredSession('tenant');
     if (!stored?.accessToken) {
@@ -185,7 +391,41 @@ export function DashboardShell({
       setTenant(tenantRes.value);
     }
     if (outletsRes.status === 'fulfilled') {
-      setOutlets(outletsRes.value);
+      const fetchedOutlets = outletsRes.value;
+      setOutlets(fetchedOutlets);
+
+      if (fetchedOutlets.length > 0) {
+        const candidateId =
+          activeOutletId ||
+          stored.user.outletId ||
+          (meRes.status === 'fulfilled' ? meRes.value.outletId : '') ||
+          '';
+        const validMatch =
+          fetchedOutlets.find((o) => o.id === candidateId && o.isActive) ??
+          fetchedOutlets.find((o) => o.id === candidateId) ??
+          fetchedOutlets.find((o) => o.isActive) ??
+          fetchedOutlets[0];
+
+        if (validMatch && validMatch.id !== activeOutletId) {
+          setActiveOutletId(validMatch.id);
+        }
+
+        if (validMatch && stored.user.outletId !== validMatch.id) {
+          stored = {
+            ...stored,
+            user: {
+              ...stored.user,
+              outletId: validMatch.id,
+            },
+            outlet: {
+              id: validMatch.id,
+              name: validMatch.name,
+              timezone: validMatch.timezone,
+            },
+          };
+          setStoredSession(stored, 'tenant');
+        }
+      }
     }
 
     const liveStatus =
@@ -290,7 +530,10 @@ export function DashboardShell({
       await switchOutlet(nextOutletId);
       setActiveOutletId(nextOutletId);
       onOutletChanged?.(nextOutletId);
+      broadcastWorkspaceSync();
       router.refresh();
+    } catch (err) {
+      console.error('Failed to switch outlet:', err);
     } finally {
       setSwitchingOutlet(false);
     }
@@ -301,36 +544,68 @@ export function DashboardShell({
     router.replace('/login');
   };
 
-  const renderNavSection = (label: string, items: NavItem[]) => (
-    <div className="space-y-1">
-      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active =
-          item.href === '/dashboard'
-            ? pathname === '/dashboard'
-            : pathname.startsWith(item.href);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setMobileOpen(false)}
+  const renderNavGroup = (group: NavGroup) => {
+    const visibleItems = group.items.filter(isItemAllowed);
+    if (visibleItems.length === 0) return null;
+
+    const isExpanded = expandedGroups[group.id] ?? true;
+    const hasActiveItem = visibleItems.some((item) =>
+      item.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(item.href),
+    );
+
+    return (
+      <div key={group.id} className="space-y-1" data-testid={`nav-group-${group.id}`}>
+        <button
+          type="button"
+          onClick={() => toggleGroup(group.id)}
+          aria-expanded={isExpanded}
+          className={cn(
+            'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors',
+            hasActiveItem
+              ? 'text-primary font-bold'
+              : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+          )}
+        >
+          <span className="truncate">{group.label}</span>
+          <ChevronDown
             className={cn(
-              'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-              active
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-foreground/80 hover:bg-secondary hover:text-foreground',
+              'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200',
+              !isExpanded && '-rotate-90',
             )}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
-    </div>
-  );
+          />
+        </button>
+
+        {isExpanded && (
+          <div className="space-y-0.5 pt-0.5">
+            {visibleItems.map((item) => {
+              const Icon = item.icon;
+              const active =
+                item.href === '/dashboard'
+                  ? pathname === '/dashboard'
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  data-testid={`nav-item-${group.id}-${item.href.replace('/dashboard', '').replace('/', '') || 'root'}`}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+                      : 'text-foreground/80 hover:bg-secondary hover:text-foreground',
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-card">
@@ -380,17 +655,16 @@ export function DashboardShell({
 
       <Separator />
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {renderNavSection('Workspace', WORKSPACE_NAV)}
-        {renderNavSection('Operations', OPERATIONS_NAV)}
+      <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+        {NAV_GROUPS.map((group) => renderNavGroup(group))}
         {me?.isSuperAdmin && (
-          <div className="space-y-1">
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="space-y-1 pt-2 border-t border-border/50">
+            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Platform
             </p>
             <Link
               href="/super-admin"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-foreground/80 hover:bg-secondary"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-foreground/80 hover:bg-secondary"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Super Admin</span>

@@ -27,6 +27,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ import {
   PublicQrResponse,
   RazorpayOrderResponse,
   TaxMode,
+  submitPublicFeedback,
 } from '@/lib/api-client';
 import {
   CartLineItem,
@@ -122,6 +124,44 @@ export default function CustomerQrOrderingPage() {
   const [customerBill, setCustomerBill] = useState<BillSummaryDto | null>(null);
   const [onlinePayOrder, setOnlinePayOrder] = useState<RazorpayOrderResponse | null>(null);
   const [processingPayment, setProcessingPayment] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+  const [feedbackForm, setFeedbackForm] = useState({
+    overallRating: 5,
+    foodRating: 5,
+    serviceRating: 5,
+    ambienceRating: 5,
+    comments: '',
+    customerName: '',
+    customerPhone: '',
+  });
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    try {
+      await submitPublicFeedback(token, {
+        billId: customerBill?.id,
+        sessionId: sessionState?.sessionId,
+        overallRating: feedbackForm.overallRating,
+        foodRating: feedbackForm.foodRating,
+        serviceRating: feedbackForm.serviceRating,
+        ambienceRating: feedbackForm.ambienceRating,
+        comments: feedbackForm.comments.trim() || undefined,
+        customerName: feedbackForm.customerName.trim() || undefined,
+        customerPhone: feedbackForm.customerPhone.trim() || undefined,
+      });
+      setFeedbackSubmitted(true);
+      setBanner({
+        type: 'success',
+        text: 'Thank you for your review! It helps us serve you better.',
+      });
+    } catch (err: unknown) {
+      setBanner({
+        type: 'error',
+        text: (err as Error).message || 'Failed to submit review',
+      });
+    }
+  };
 
   const cartInitializedForTable = useRef<string | null>(null);
   const hadApprovedSessionRef = useRef(false);
@@ -1459,6 +1499,111 @@ export default function CustomerQrOrderingPage() {
                   </div>
                 </div>
               )
+            )}
+
+            {/* Customer Dining Experience Feedback */}
+            {customerBill && customerBill.status === BillStatus.PAID && !feedbackSubmitted && (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-slate-900">
+                <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
+                  <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
+                  Rate Your Dining Experience
+                </div>
+                <p className="mt-1 text-slate-600">
+                  How was your food and dining today? Your feedback helps us serve you better!
+                </p>
+
+                <form onSubmit={handleSubmitFeedback} className="mt-3 space-y-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Overall Rating</label>
+                    <div className="flex gap-1.5 text-amber-500">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setFeedbackForm({ ...feedbackForm, overallRating: star })}
+                          className="p-1 focus:outline-none"
+                        >
+                          <Star
+                            className={`h-6 w-6 ${
+                              star <= feedbackForm.overallRating
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-300'
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="font-medium text-[11px] text-slate-600">Food (1-5)</label>
+                      <select
+                        value={feedbackForm.foodRating}
+                        onChange={(e) =>
+                          setFeedbackForm({ ...feedbackForm, foodRating: Number(e.target.value) })
+                        }
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white p-1 text-xs"
+                      >
+                        {[5, 4, 3, 2, 1].map((r) => (
+                          <option key={r} value={r}>
+                            {r}★
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-medium text-[11px] text-slate-600">Service (1-5)</label>
+                      <select
+                        value={feedbackForm.serviceRating}
+                        onChange={(e) =>
+                          setFeedbackForm({ ...feedbackForm, serviceRating: Number(e.target.value) })
+                        }
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white p-1 text-xs"
+                      >
+                        {[5, 4, 3, 2, 1].map((r) => (
+                          <option key={r} value={r}>
+                            {r}★
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-medium text-[11px] text-slate-600">Ambience (1-5)</label>
+                      <select
+                        value={feedbackForm.ambienceRating}
+                        onChange={(e) =>
+                          setFeedbackForm({ ...feedbackForm, ambienceRating: Number(e.target.value) })
+                        }
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white p-1 text-xs"
+                      >
+                        {[5, 4, 3, 2, 1].map((r) => (
+                          <option key={r} value={r}>
+                            {r}★
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      placeholder="Comments or compliments (optional)"
+                      value={feedbackForm.comments}
+                      onChange={(e) => setFeedbackForm({ ...feedbackForm, comments: e.target.value })}
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full rounded-lg bg-amber-600 py-2 text-xs font-bold text-white hover:bg-amber-700"
+                  >
+                    Submit Dining Review
+                  </button>
+                </form>
+              </div>
             )}
 
             {/* Online Razorpay Payment Box when Customer Bill has Balance Due */}

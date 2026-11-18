@@ -1467,11 +1467,59 @@ export class AuthService implements OnModuleInit {
       }),
     );
 
+    let activeMembership = membership;
+    if (!activeMembership && principal.role === StaffRole.OWNER) {
+      const targetOutlet = await this.prisma.runAsSystemAdmin((db) =>
+        db.outlet.findFirst({
+          where: {
+            id: outletId,
+            tenantId: principal.tenantId,
+            deletedAt: null,
+          },
+          include: { tenant: true },
+        }),
+      );
+      if (targetOutlet) {
+        const ownerRole = await this.prisma.runAsSystemAdmin((db) =>
+          db.role?.findFirst?.({
+            where: { tenantId: null, code: PrismaStaffRole.OWNER },
+          }),
+        );
+        activeMembership = await this.prisma.runAsSystemAdmin((db) =>
+          db.membership.upsert({
+            where: {
+              tenantId_outletId_userId: {
+                tenantId: principal.tenantId!,
+                outletId: targetOutlet.id,
+                userId: principal.userId,
+              },
+            },
+            create: {
+              tenantId: principal.tenantId!,
+              outletId: targetOutlet.id,
+              userId: principal.userId,
+              role: PrismaStaffRole.OWNER,
+              ...(ownerRole ? { roleId: ownerRole.id } : {}),
+              staffPinHash: 'pin-reset-required',
+              isActive: true,
+            },
+            update: {
+              isActive: true,
+              deletedAt: null,
+            },
+            include: { tenant: true, outlet: true },
+          }),
+        );
+      }
+    }
+
     if (
-      !membership ||
-      membership.deletedAt ||
-      membership.outlet?.deletedAt ||
-      membership.tenant?.deletedAt
+      !activeMembership ||
+      activeMembership.deletedAt ||
+      !activeMembership.outlet ||
+      activeMembership.outlet.deletedAt ||
+      !activeMembership.tenant ||
+      activeMembership.tenant.deletedAt
     ) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
@@ -1479,14 +1527,14 @@ export class AuthService implements OnModuleInit {
       });
     }
 
-    if (membership.tenant.status === PrismaTenantStatus.REJECTED) {
+    if (activeMembership.tenant.status === PrismaTenantStatus.REJECTED) {
       throw new ForbiddenException({
         code: ErrorCode.TENANT_REJECTED,
         message: 'Your restaurant registration has been rejected by AutoNex admin.',
       });
     }
 
-    if (membership.tenant.status === PrismaTenantStatus.SUSPENDED) {
+    if (activeMembership.tenant.status === PrismaTenantStatus.SUSPENDED) {
       throw new ForbiddenException({
         code: ErrorCode.TENANT_SUSPENDED,
         message: 'Restaurant account is suspended.',
@@ -1495,12 +1543,12 @@ export class AuthService implements OnModuleInit {
 
     const tokens = await this.issueTokens({
       userId: principal.userId,
-      tenantId: membership.tenantId,
-      outletId: membership.outletId,
-      membershipId: membership.id,
-      role: membership.role as unknown as StaffRole,
+      tenantId: activeMembership.tenantId,
+      outletId: activeMembership.outletId,
+      membershipId: activeMembership.id,
+      role: activeMembership.role as unknown as StaffRole,
       isSuperAdmin: principal.isSuperAdmin,
-      tenantStatus: membership.tenant.status as unknown as TenantStatus,
+      tenantStatus: activeMembership.tenant.status as unknown as TenantStatus,
       ipAddress: meta?.ipAddress,
       userAgent: meta?.userAgent,
     });
@@ -1509,12 +1557,12 @@ export class AuthService implements OnModuleInit {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       outlet: {
-        id: membership.outlet.id,
-        name: membership.outlet.name,
-        timezone: membership.outlet.timezone,
+        id: activeMembership.outlet.id,
+        name: activeMembership.outlet.name,
+        timezone: activeMembership.outlet.timezone,
       },
-      role: membership.role,
-      permissions: getPermissionsForRole(membership.role as unknown as StaffRole),
+      role: activeMembership.role,
+      permissions: getPermissionsForRole(activeMembership.role as unknown as StaffRole),
     };
   }
 

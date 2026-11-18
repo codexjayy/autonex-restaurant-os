@@ -20,6 +20,11 @@ export class CreateCategoryDto {
   name!: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  description?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -29,6 +34,9 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
 }
 
 export class UpdateCategoryDto {
@@ -39,6 +47,11 @@ export class UpdateCategoryDto {
   name?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  description?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -48,6 +61,9 @@ export class UpdateCategoryDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  translationsJson?: Record<string, any> | null;
 }
 
 export class ReorderCategoriesDto {
