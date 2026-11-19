@@ -18,6 +18,7 @@ import {
 } from '@autonex/ui';
 import { loginSchema, staffPinLoginSchema } from '@autonex/validation';
 import { ApiError, apiRequest, setStoredSession } from '@/lib/api-client';
+import { BrandLogo } from '@/components/brand-logo';
 
 interface PasswordLoginResponse {
   accessToken: string;
@@ -159,8 +160,17 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-1">
-            <span className="text-3xl font-extrabold tracking-tight text-foreground">ORDINO</span>
+          <div className="flex items-center justify-center mb-2">
+            <BrandLogo
+              variant="primary-horizontal"
+              className="h-12 w-auto max-w-[220px] object-contain dark:hidden"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
+            <BrandLogo
+              variant="dark-background"
+              className="hidden h-12 w-auto max-w-[220px] object-contain dark:block"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
           </div>
           <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
             Powered by AutoNex Technologies

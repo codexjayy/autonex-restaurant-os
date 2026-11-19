@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { BrandLogo } from './brand-logo';
 import {
   Badge,
   Button,
@@ -611,13 +612,16 @@ export function DashboardShell({
     <div className="flex h-full flex-col bg-card">
       <div className="flex items-center justify-between px-4 py-4">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-            O
-          </div>
-          <div>
-            <div className="text-sm font-bold tracking-tight text-foreground">ORDINO</div>
-            <div className="text-[10px] text-muted-foreground font-medium leading-tight">By AutoNex Technologies</div>
-          </div>
+          <BrandLogo
+            variant="sidebar-light"
+            className="h-9 w-auto max-w-[130px] object-contain dark:hidden"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
+          <BrandLogo
+            variant="sidebar-dark"
+            className="hidden h-9 w-auto max-w-[130px] object-contain dark:block"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
         </Link>
         <button
           type="button"
@@ -723,6 +727,11 @@ export function DashboardShell({
               >
                 <Menu className="h-5 w-5" />
               </button>
+              <BrandLogo
+                variant="icon-only"
+                className="h-7 w-auto object-contain lg:hidden"
+                alt="ORDINO"
+              />
               <div>
                 <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
                   {title}

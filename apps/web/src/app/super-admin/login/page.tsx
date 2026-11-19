@@ -17,7 +17,7 @@ import {
   Label,
 } from '@autonex/ui';
 import { loginSchema } from '@autonex/validation';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, UserPlus } from 'lucide-react';
 import {
   ApiError,
   clearStoredSession,
@@ -28,6 +28,7 @@ import {
   superAdminLogin,
   SuperAdminSetupStatus,
 } from '@/lib/api-client';
+import { BrandLogo } from '@/components/brand-logo';
 
 function SuperAdminLoginContent() {
   const router = useRouter();
@@ -190,16 +191,17 @@ function SuperAdminLoginContent() {
         </div>
 
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-orange-600/20">
-            <ShieldCheck className="h-6 w-6" />
+          <div className="flex items-center justify-center mb-3">
+            <BrandLogo
+              variant="dark-background"
+              className="h-14 w-auto max-w-[240px] object-contain"
+              alt="ORDINO Super Admin — Powered by AutoNex Technologies"
+            />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-            ORDINO Super Admin
-          </h1>
           <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mt-1">
             Powered by AutoNex Technologies
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-slate-400">
             Restricted platform governance, restaurant approvals & revenue telemetry
           </p>
         </div>

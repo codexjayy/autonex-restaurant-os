@@ -1,20 +1,24 @@
 import Link from 'next/link';
 import { ArrowLeft, Shield } from 'lucide-react';
 import { Button } from '@autonex/ui';
+import { BrandLogo } from '@/components/brand-logo';
 
 export default function PrivacyPolicyPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/80 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-              OR
-            </div>
-            <div>
-              <div className="text-base font-bold tracking-tight">ORDINO</div>
-              <div className="text-xs text-muted-foreground">Powered by AutoNex Technologies</div>
-            </div>
+          <div className="flex items-center gap-2">
+            <BrandLogo
+              variant="primary-horizontal"
+              className="h-9 w-auto max-w-[170px] object-contain dark:hidden"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
+            <BrandLogo
+              variant="dark-background"
+              className="hidden h-9 w-auto max-w-[170px] object-contain dark:block"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
           </div>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/" className="gap-1.5">

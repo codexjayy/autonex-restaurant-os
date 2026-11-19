@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { DietaryBadge } from '@/components/dietary-badge';
 import { MenuItemCustomizerModal } from '@/components/menu-item-customizer-modal';
+import { BrandLogo } from '@/components/brand-logo';
 import {
   API_BASE_URL,
   ApiError,
@@ -771,13 +772,20 @@ export default function CustomerQrOrderingPage() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto max-w-2xl px-4 pb-3 pt-3.5">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
-                {qrData.restaurant.outletName}
-              </h1>
-              {qrData.restaurant.address && (
-                <p className="text-xs text-slate-500">{qrData.restaurant.address}</p>
-              )}
+            <div className="flex items-center gap-2.5">
+              <BrandLogo
+                variant="icon-only"
+                className="h-8 w-auto shrink-0 object-contain"
+                alt="ORDINO"
+              />
+              <div>
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+                  {qrData.restaurant.outletName}
+                </h1>
+                {qrData.restaurant.address && (
+                  <p className="text-xs text-slate-500">{qrData.restaurant.address}</p>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {isApproved && (
@@ -1057,12 +1065,17 @@ export default function CustomerQrOrderingPage() {
             })
         )}
 
-        <footer className="mt-12 mb-24 text-center text-xs text-slate-400">
-          <p className="font-bold tracking-wider text-slate-600 uppercase text-[11px]">
-            Powered by ORDINO
+        <footer className="mt-12 mb-24 flex flex-col items-center text-center text-xs text-slate-400">
+          <BrandLogo
+            variant="light-background"
+            className="h-8 w-auto max-w-[140px] object-contain opacity-90 mb-1.5"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
+          <p className="font-semibold tracking-wider text-slate-600 uppercase text-[10px]">
+            Powered by AutoNex Technologies
           </p>
           <p className="text-[10px] text-slate-400 mt-0.5">
-            AutoNex Technologies &bull; The Complete Restaurant Operating Platform
+            The Complete Restaurant Operating Platform &bull; Every Order. Every Operation. One Platform.
           </p>
         </footer>
       </div>

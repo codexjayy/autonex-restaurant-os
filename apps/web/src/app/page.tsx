@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from '@autonex/ui';
 import { Building2, LockKeyhole, QrCode, ShieldCheck, Store, Users } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 
 export default function HomePage() {
   const pillars = [
@@ -42,14 +43,17 @@ export default function HomePage() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-              OR
-            </div>
-            <div>
-              <div className="text-base font-bold tracking-tight">ORDINO</div>
-              <div className="text-xs text-muted-foreground">Powered by AutoNex Technologies</div>
-            </div>
+          <div className="flex items-center gap-2">
+            <BrandLogo
+              variant="primary-horizontal"
+              className="h-10 w-auto max-w-[190px] object-contain dark:hidden"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
+            <BrandLogo
+              variant="dark-background"
+              className="hidden h-10 w-auto max-w-[190px] object-contain dark:block"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
           </div>
 
           <div className="flex items-center gap-2.5">

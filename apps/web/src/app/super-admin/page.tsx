@@ -93,6 +93,7 @@ import {
 } from '@/lib/api-client';
 import { AnalyticsPanel } from '@/components/super-admin/analytics-panel';
 import { PendingApprovalsPanel } from '@/components/super-admin/pending-approvals-panel';
+import { BrandLogo } from '@/components/brand-logo';
 import {
   PaymentsRevenuePanel,
   TrialManagementPanel,
@@ -593,13 +594,15 @@ export default function SuperAdminDashboardPage() {
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
+            <BrandLogo
+              variant="dark-background"
+              className="h-9 w-auto max-w-[130px] object-contain"
+              alt="ORDINO Super Admin — Powered by AutoNex Technologies"
+            />
+            <div className="border-l border-slate-800 pl-3">
               <div className="flex items-center gap-2">
                 <span className="text-base font-bold tracking-tight">
-                  AutoNex Super Admin
+                  Super Admin Console
                 </span>
                 <Badge className="border-orange-500/40 bg-orange-500/20 text-[10px] text-orange-300">
                   SUPER_ADMIN

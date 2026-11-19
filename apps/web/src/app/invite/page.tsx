@@ -18,6 +18,7 @@ import {
 } from '@autonex/ui';
 import { acceptInvitationSchema } from '@autonex/validation';
 import { ApiError, apiRequest, setStoredSession } from '@/lib/api-client';
+import { BrandLogo } from '@/components/brand-logo';
 
 interface AcceptInvitationResponse {
   accessToken: string;
@@ -96,11 +97,17 @@ function AcceptInviteForm() {
   return (
     <Card className="w-full max-w-md border-border shadow-sm">
       <CardHeader className="space-y-2 text-center">
-        <div className="mx-auto flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-            A
-          </div>
-          <span className="text-lg font-bold tracking-tight">AutoNex Restaurant OS</span>
+        <div className="mx-auto flex items-center justify-center mb-1">
+          <BrandLogo
+            variant="primary-horizontal"
+            className="h-10 w-auto max-w-[190px] object-contain dark:hidden"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
+          <BrandLogo
+            variant="dark-background"
+            className="hidden h-10 w-auto max-w-[190px] object-contain dark:block"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
         </div>
         <div className="pt-1">
           <Badge variant="outline">Staff Onboarding</Badge>
