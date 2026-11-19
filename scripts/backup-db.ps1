@@ -1,8 +1,9 @@
-<#
+﻿<#
 .SYNOPSIS
-  AutoNex Restaurant OS — Automated Database Backup Script (PowerShell)
+  ORDINO (Powered by AutoNex Technologies) — Automated Database Backup Script (PowerShell)
 .DESCRIPTION
-  Safely dumps the PostgreSQL database into a timestamped, compressed backup file.
+  Safely dumps the PostgreSQL database into a timestamped, compressed custom archive format (-F c).
+  Computes SHA-256 checksum for tamper-evidence.
   Prunes backups older than the specified retention window (default 14 days).
 .PARAMETER BackupDir
   Directory to store database backups. Default is ./backups.
@@ -10,7 +11,7 @@
   Number of days to keep backups before pruning. Default is 14.
 .EXAMPLE
   .\scripts\backup-db.ps1
-  .\scripts\backup-db.ps1 -BackupDir "D:\Backups\AutoNex" -RetentionDays 30
+  .\scripts\backup-db.ps1 -BackupDir "backups" -RetentionDays 30
 #>
 
 [CmdletBinding()]
@@ -22,7 +23,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "==================================================" -ForegroundColor Cyan
-Write-Host " AutoNex Restaurant OS — Database Backup Utility " -ForegroundColor Cyan
+Write-Host " ORDINO — Database Backup Utility                " -ForegroundColor Cyan
+Write-Host " Brand: ORDINO — Powered by AutoNex Technologies  " -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 
 # Locate project root and .env
@@ -34,6 +36,7 @@ if (-not (Test-Path $EnvFile)) {
 }
 
 $DbUrl = $env:DATABASE_MIGRATION_URL
+if (-not $DbUrl) { $DbUrl = $env:DATABASE_ADMIN_URL }
 if (-not $DbUrl) { $DbUrl = $env:DATABASE_URL }
 
 if (-not $DbUrl -and (Test-Path $EnvFile)) {
@@ -45,6 +48,8 @@ if (-not $DbUrl -and (Test-Path $EnvFile)) {
       $val = $parts[1].Trim().Trim('"').Trim("'")
       if ($key -eq "DATABASE_MIGRATION_URL" -and -not $DbUrl) {
         $DbUrl = $val
+      } elseif ($key -eq "DATABASE_ADMIN_URL" -and -not $DbUrl) {
+        $DbUrl = $val
       } elseif ($key -eq "DATABASE_URL" -and -not $DbUrl) {
         $DbUrl = $val
       }
@@ -53,12 +58,12 @@ if (-not $DbUrl -and (Test-Path $EnvFile)) {
 }
 
 if (-not $DbUrl) {
-  Write-Error "Could not find DATABASE_MIGRATION_URL or DATABASE_URL in environment or .env file."
+  Write-Error "Could not find DATABASE_MIGRATION_URL, DATABASE_ADMIN_URL or DATABASE_URL in environment or .env file."
   exit 1
 }
 
-# Parse PostgreSQL URL: postgresql://user:pass@host:port/dbname?schema=public
-$UriPattern = "^postgresql:\/\/(?:([^:]+)(?::([^@]+))?@)?([^:\/]+)(?::(\d+))?\/([^?]+)"
+# Parse PostgreSQL URL using regex with single-quotes
+$UriPattern = '^postgresql:\/\/(?:([^:]+)(?::([^@]+))?@)?([^:\/]+)(?::(\d+))?\/([^?]+)'
 if ($DbUrl -match $UriPattern) {
   $DbUser = if ($Matches[1]) { $Matches[1] } else { "postgres" }
   $DbPass = if ($Matches[2]) { $Matches[2] } else { "" }
@@ -77,7 +82,7 @@ if (-not (Test-Path $TargetDir)) {
 }
 
 $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$BackupFileName = "autonex_${DbName}_${Timestamp}.dump"
+$BackupFileName = "ordino_${DbName}_${Timestamp}.dump"
 $BackupFilePath = Join-Path $TargetDir $BackupFileName
 
 Write-Host "Target Database : $DbName on ${DbHost}:${DbPort} (User: $DbUser)" -ForegroundColor Yellow
@@ -97,12 +102,19 @@ try {
     $found = Get-Item $commonPaths -ErrorAction SilentlyContinue | Select-Object -Last 1
     if ($found) {
       $pgDump = $found.FullName
-    } else {
-      Write-Warning "pg_dump was not found in PATH or standard installation folders."
-      Write-Host "Writing structured JSON / schema fallback data export..." -ForegroundColor Yellow
-      
-      # Node.js fallback exporter if pg_dump tool is not on Windows PATH
-      $fallbackScript = @"
+    }
+  }
+
+  $Success = $false
+  if ($pgDump) {
+    Write-Host "Executing pg_dump (Custom compressed archive format -Fc)..." -ForegroundColor Cyan
+    & $pgDump -h $DbHost -p $DbPort -U $DbUser -F c -b -v -f $BackupFilePath $DbName
+    $Success = ($LASTEXITCODE -eq 0)
+  } else {
+    Write-Warning "pg_dump was not found in PATH or standard installation folders."
+    Write-Host "Writing structured JSON fallback export..." -ForegroundColor Yellow
+    
+    $fallbackScript = @'
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 async function run() {
@@ -111,37 +123,30 @@ async function run() {
     timestamp: new Date().toISOString(),
     tenants: await prisma.tenant.findMany(),
     outlets: await prisma.outlet.findMany(),
-    tables: await prisma.diningTable.findMany(),
-    menuCategories: await prisma.menuCategory.findMany(),
+    tables: await prisma.restaurantTable.findMany(),
+    categories: await prisma.category.findMany(),
     menuItems: await prisma.menuItem.findMany(),
     bills: await prisma.bill.findMany({ include: { lines: true, paymentAttempts: true } }),
     drawerSessions: await prisma.cashDrawerSession.findMany(),
     inventoryItems: await prisma.inventoryItem.findMany()
   };
   fs.writeFileSync(process.argv[2], JSON.stringify(data, null, 2));
-  await prisma.\$disconnect();
+  await prisma.$disconnect();
 }
 run();
-"@
-      $fallbackJs = Join-Path $TargetDir "temp_exporter.js"
-      Set-Content -Path $fallbackJs -Value $fallbackScript
-      $jsonBackup = [System.IO.Path]::ChangeExtension($BackupFilePath, ".json")
-      node $fallbackJs $jsonBackup
-      Remove-Item -Path $fallbackJs -Force
-      $BackupFilePath = $jsonBackup
-      $Success = $true
-    }
-  }
-
-  if ($pgDump) {
-    Write-Host "Executing pg_dump (Custom compressed archive format -Fc)..." -ForegroundColor Cyan
-    & $pgDump -h $DbHost -p $DbPort -U $DbUser -F c -b -v -f $BackupFilePath $DbName
-    $Success = ($LASTEXITCODE -eq 0)
+'@
+    $fallbackJs = Join-Path $TargetDir "temp_exporter.js"
+    Set-Content -Path $fallbackJs -Value $fallbackScript
+    $jsonBackup = [System.IO.Path]::ChangeExtension($BackupFilePath, ".json")
+    node $fallbackJs $jsonBackup
+    Remove-Item -Path $fallbackJs -Force
+    $BackupFilePath = $jsonBackup
+    $Success = $true
   }
 
   if ($Success -and (Test-Path $BackupFilePath)) {
     $fileInfo = Get-Item $BackupFilePath
-    $sizeKb = [math]::Round($fileInfo.Length / 1KB, 2)
+    $sizeKb = [math]::Round($fileInfo.Length / 1024, 2)
     $sha256 = (Get-FileHash -Path $BackupFilePath -Algorithm SHA256).Hash
 
     Write-Host "`n✓ BACKUP COMPLETED SUCCESSFULLY!" -ForegroundColor Green

@@ -1,27 +1,30 @@
-<#
+﻿<#
 .SYNOPSIS
-  AutoNex Restaurant OS — Database Restore Utility (PowerShell)
+  ORDINO (Powered by AutoNex Technologies) — Database Restore Utility (PowerShell)
 .DESCRIPTION
-  Safely restores a PostgreSQL database backup created by backup-db.ps1.
+  Safely restores a PostgreSQL database backup created by backup-db.ps1 or backup-db.cjs.
 .PARAMETER BackupFile
   Path to the backup file (.dump or .json). If omitted, the latest backup in ./backups is chosen.
+.PARAMETER TargetDatabase
+  Optional name of the target database to restore into. Defaults to database specified in connection string.
 .PARAMETER Force
   Bypasses the confirmation prompt. Use with caution in automated scripts.
 .EXAMPLE
-  .\scripts\restore-db.ps1
-  .\scripts\restore-db.ps1 -BackupFile "backups\autonex_backup_20261119_010000.dump" -Force
+  .\scripts\restore-db.ps1 -BackupFile "backups\ordino_autonex_20261119_171354.dump" -TargetDatabase "ordino_restore_test" -Force
 #>
 
 [CmdletBinding()]
 param(
   [string]$BackupFile = "",
+  [string]$TargetDatabase = "",
   [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
 
 Write-Host "==================================================" -ForegroundColor Magenta
-Write-Host " AutoNex Restaurant OS — Database Restore Utility " -ForegroundColor Magenta
+Write-Host " ORDINO — Database Restore Utility               " -ForegroundColor Magenta
+Write-Host " Brand: ORDINO — Powered by AutoNex Technologies  " -ForegroundColor Magenta
 Write-Host "==================================================" -ForegroundColor Magenta
 
 $ProjectRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
@@ -32,6 +35,7 @@ if (-not (Test-Path $EnvFile)) {
 }
 
 $DbUrl = $env:DATABASE_MIGRATION_URL
+if (-not $DbUrl) { $DbUrl = $env:DATABASE_ADMIN_URL }
 if (-not $DbUrl) { $DbUrl = $env:DATABASE_URL }
 
 if (-not $DbUrl -and (Test-Path $EnvFile)) {
@@ -43,6 +47,8 @@ if (-not $DbUrl -and (Test-Path $EnvFile)) {
       $val = $parts[1].Trim().Trim('"').Trim("'")
       if ($key -eq "DATABASE_MIGRATION_URL" -and -not $DbUrl) {
         $DbUrl = $val
+      } elseif ($key -eq "DATABASE_ADMIN_URL" -and -not $DbUrl) {
+        $DbUrl = $val
       } elseif ($key -eq "DATABASE_URL" -and -not $DbUrl) {
         $DbUrl = $val
       }
@@ -51,12 +57,12 @@ if (-not $DbUrl -and (Test-Path $EnvFile)) {
 }
 
 if (-not $DbUrl) {
-  Write-Error "Could not find DATABASE_MIGRATION_URL or DATABASE_URL in environment or .env file."
+  Write-Error "Could not find DATABASE_MIGRATION_URL, DATABASE_ADMIN_URL or DATABASE_URL in environment or .env file."
   exit 1
 }
 
 # Parse PostgreSQL URL
-$UriPattern = "^postgresql:\/\/(?:([^:]+)(?::([^@]+))?@)?([^:\/]+)(?::(\d+))?\/([^?]+)"
+$UriPattern = '^postgresql:\/\/(?:([^:]+)(?::([^@]+))?@)?([^:\/]+)(?::(\d+))?\/([^?]+)'
 if ($DbUrl -match $UriPattern) {
   $DbUser = if ($Matches[1]) { $Matches[1] } else { "postgres" }
   $DbPass = if ($Matches[2]) { $Matches[2] } else { "" }
@@ -66,6 +72,11 @@ if ($DbUrl -match $UriPattern) {
 } else {
   Write-Error "Invalid PostgreSQL URL format: $DbUrl"
   exit 1
+}
+
+# Override database name if target specified
+if ($TargetDatabase) {
+  $DbName = $TargetDatabase
 }
 
 # Find backup file if not specified
@@ -89,8 +100,9 @@ if (-not $BackupFile -or -not (Test-Path $BackupFile)) {
 }
 
 $fileItem = Get-Item $BackupFile
+$sizeKb = [math]::Round($fileItem.Length / 1024, 2)
 Write-Host "Target Database : $DbName on ${DbHost}:${DbPort} (User: $DbUser)" -ForegroundColor Yellow
-Write-Host "Source Backup   : $($fileItem.FullName) ($([math]::Round($fileItem.Length / 1KB, 2)) KB)" -ForegroundColor Yellow
+Write-Host "Source Backup   : $($fileItem.FullName) ($sizeKb KB)" -ForegroundColor Yellow
 
 if (-not $Force) {
   Write-Host "`nWARNING: Restoring will overwrite existing data in the target database '$DbName'." -ForegroundColor Red
@@ -118,8 +130,8 @@ try {
 
   if ($fileItem.Extension -eq ".dump" -and $pgRestore) {
     Write-Host "Executing pg_restore into $DbName..." -ForegroundColor Cyan
-    # --clean drops objects before recreating; --if-exists avoids errors on missing objects
-    & $pgRestore -h $DbHost -p $DbPort -U $DbUser -d $DbName --clean --if-exists -v $fileItem.FullName
+    # --clean drops objects before recreating; --if-exists avoids errors on missing objects; --no-owner avoids role permission errors
+    & $pgRestore -h $DbHost -p $DbPort -U $DbUser -d $DbName --clean --if-exists --no-owner -v $fileItem.FullName
     Write-Host "`n✓ DATABASE RESTORE FINISHED SUCCESSFULLY!" -ForegroundColor Green
   } elseif ($fileItem.Extension -eq ".json") {
     Write-Host "Detected JSON structured dump. Please verify table state." -ForegroundColor Cyan
