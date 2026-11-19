@@ -1,18 +1,25 @@
-FROM node:20-alpine
-
-WORKDIR /app
+FROM node:20-alpine AS base
 RUN corepack enable && corepack prepare pnpm@12.9.1 --activate
+WORKDIR /app
 
-COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+# Copy root manifest and workspace configuration
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+
+# Copy all package manifests for deterministic dependency caching
 COPY packages/shared/package.json packages/shared/
 COPY packages/types/package.json packages/types/
 COPY packages/permissions/package.json packages/permissions/
 COPY packages/validation/package.json packages/validation/
+COPY packages/auth/package.json packages/auth/
+COPY packages/database/package.json packages/database/
 COPY packages/ui/package.json packages/ui/
+COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 
-RUN pnpm install --frozen-lockfile || pnpm install
+# Install dependencies using frozen lockfile
+RUN pnpm install --frozen-lockfile
 
+# Copy source trees and build
 COPY packages/ packages/
 COPY apps/web/ apps/web/
 
@@ -23,4 +30,3 @@ RUN pnpm --filter @autonex/web... build
 
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@autonex/web", "start"]
-

@@ -22,7 +22,8 @@
     "db:studio": "prisma studio --schema=prisma/schema.prisma",
     "db:backup": "node scripts/backup-db.cjs",
     "db:restore": "node scripts/restore-db.cjs",
-    "test:phase6": "node scripts/verify-phase6-backup-recovery.cjs"
+    "test:phase6": "node scripts/verify-phase6-backup-recovery.cjs",
+    "test:phase7": "node scripts/verify-phase7-production-readiness.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

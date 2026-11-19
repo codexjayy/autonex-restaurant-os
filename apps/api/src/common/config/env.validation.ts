@@ -63,6 +63,22 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     throw new Error('S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_STORAGE_DRIVER=s3');
   }
 
+  const jwtAccessSecret = requiredString('JWT_ACCESS_SECRET', 'test_access_secret_min_32_characters_long_001');
+  const jwtRefreshSecret = requiredString('JWT_REFRESH_SECRET', 'test_refresh_secret_min_32_characters_long_002');
+  const qrSigningSecret = requiredString('QR_SIGNING_SECRET', 'test_qr_signing_secret_min_32_characters_long_003');
+
+  if (nodeEnv === 'production') {
+    if (jwtAccessSecret.startsWith('dev_only_') || jwtAccessSecret.length < 32) {
+      throw new Error('JWT_ACCESS_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+    }
+    if (jwtRefreshSecret.startsWith('dev_only_') || jwtRefreshSecret.length < 32) {
+      throw new Error('JWT_REFRESH_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+    }
+    if (qrSigningSecret.startsWith('dev_only_') || qrSigningSecret.length < 32) {
+      throw new Error('QR_SIGNING_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+    }
+  }
+
   return {
     NODE_ENV: nodeEnv,
     API_PORT: Number(raw.API_PORT ?? 4000),
@@ -70,8 +86,8 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     APP_URL: String(raw.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     DATABASE_URL: dbUrl,
     DATABASE_ADMIN_URL: adminDbUrl,
-    JWT_ACCESS_SECRET: requiredString('JWT_ACCESS_SECRET', 'test_access_secret_min_32_characters_long_001'),
-    JWT_REFRESH_SECRET: requiredString('JWT_REFRESH_SECRET', 'test_refresh_secret_min_32_characters_long_002'),
+    JWT_ACCESS_SECRET: jwtAccessSecret,
+    JWT_REFRESH_SECRET: jwtRefreshSecret,
     JWT_ACCESS_TTL: String(raw.JWT_ACCESS_TTL ?? '15m'),
     JWT_REFRESH_TTL_DAYS: Number(raw.JWT_REFRESH_TTL_DAYS ?? 7),
     REDIS_URL: optionalString('REDIS_URL') ?? 'redis://127.0.0.1:6379',
@@ -79,10 +95,7 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
       raw.REDIS_ENABLED === 'true' ||
       (!isTest && raw.REDIS_ENABLED !== 'false' && raw.SKIP_REDIS_CONNECT !== 'true'),
     SKIP_REDIS_CONNECT: raw.SKIP_REDIS_CONNECT === 'true' || isTest,
-    QR_SIGNING_SECRET: requiredString(
-      'QR_SIGNING_SECRET',
-      'test_qr_signing_secret_min_32_characters_long_003',
-    ),
+    QR_SIGNING_SECRET: qrSigningSecret,
     RATE_LIMIT_TTL_SEC: Number(raw.RATE_LIMIT_TTL_SEC ?? 60),
     RATE_LIMIT_MAX_REQ: Number(raw.RATE_LIMIT_MAX_REQ ?? 60),
     S3_STORAGE_DRIVER: storageDriver,
