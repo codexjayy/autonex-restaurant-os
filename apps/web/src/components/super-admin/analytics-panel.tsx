@@ -150,7 +150,17 @@ export function AnalyticsPanel({ overviewData }: AnalyticsPanelProps) {
             <CardDescription>Trial, paid, grace, expired, and suspended plans.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            {(['TRIAL', 'ACTIVE', 'GRACE', 'EXPIRED', 'SUSPENDED'] as const).map((subStatus) => (
+            {(
+              [
+                'TRIAL',
+                'ACTIVE',
+                'GRACE',
+                'PAST_DUE',
+                'EXPIRED',
+                'CANCELLED',
+                'SUSPENDED',
+              ] as const
+            ).map((subStatus) => (
               <div
                 key={subStatus}
                 className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5"

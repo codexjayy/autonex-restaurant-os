@@ -279,3 +279,4 @@ server {
 3. Sign in to `https://ordino.autonextechnologies.in/login` &rarr; Verify JWT issue and dashboard load.
 4. Scan or open `https://menu.ordino.autonextechnologies.in/t/<table-token>` &rarr; Verify digital menu renders without login.
 5. Place a test QR order &rarr; Confirm ticket appears on KDS screen via WebSocket.
+

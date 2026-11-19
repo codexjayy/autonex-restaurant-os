@@ -43,9 +43,12 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
   AssignSubscriptionDto,
+  CancelSubscriptionDto,
+  ChangePlanDto,
   CreatePlanDto,
   UpdatePlanDto,
 } from './dto/subscriptions.dto';
+import { SubscriptionPaymentService } from './payment-provider/subscription-payment.service';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const SAAS_GST_RATE_BPS = 1800;
@@ -57,6 +60,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    @Optional() private readonly paymentService?: SubscriptionPaymentService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
@@ -1077,6 +1081,8 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         [SubscriptionStatus.GRACE]: 0,
         [SubscriptionStatus.EXPIRED]: 0,
         [SubscriptionStatus.SUSPENDED]: 0,
+        [SubscriptionStatus.PAST_DUE]: 0,
+        [SubscriptionStatus.CANCELLED]: 0,
       };
 
       const subByTenant = new Map<string, (typeof subscriptions)[number]>();
@@ -1479,5 +1485,385 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         return dto;
       }),
     );
+  }
+
+  async ownerChangePlan(principal: AuthenticatedPrincipal, dto: ChangePlanDto) {
+    const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    return this.prisma.runInTenantTx(async (tx) => {
+      const [tenant, targetPlan, currentSub, user] = await Promise.all([
+        tx.tenant.findUniqueOrThrow({ where: { id: ctx.tenantId } }),
+        tx.plan.findUnique({ where: { id: dto.planId } }),
+        tx.subscription.findUnique({
+          where: { tenantId: ctx.tenantId },
+          include: { plan: true },
+        }),
+        tx.user.findUnique({
+          where: { id: ctx.userId },
+          select: { email: true, phone: true },
+        }),
+      ]);
+
+      if (!targetPlan || !targetPlan.isActive) {
+        throw new NotFoundException({
+          code: ErrorCode.PLAN_NOT_FOUND,
+          message: 'Selected subscription plan is not available.',
+        });
+      }
+
+      if (!currentSub) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'No existing subscription record found.',
+        });
+      }
+
+      const now = new Date();
+      const billingCycle =
+        (dto.billingCycle as PrismaSubscriptionBillingCycle) ?? currentSub.billingCycle;
+
+      // In trial status: owners can freely switch between plans to test features
+      if (currentSub.status === PrismaSubscriptionStatus.TRIAL) {
+        await tx.subscription.update({
+          where: { id: currentSub.id },
+          data: {
+            planId: targetPlan.id,
+            billingCycle,
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: ctx.tenantId,
+            actorUserId: ctx.userId,
+            actorRole: ctx.role,
+            action: 'SUBSCRIPTION_PLAN_CHANGED',
+            entityType: 'Subscription',
+            entityId: currentSub.id,
+            beforeJson: { planCode: currentSub.plan.code, planName: currentSub.plan.name },
+            afterJson: { planCode: targetPlan.code, planName: targetPlan.name, status: 'TRIAL' },
+            ipAddress,
+          },
+        });
+
+        const evaluated = await this.evaluateAndSyncTenantSubscription(
+          tx,
+          ctx.tenantId,
+          { userId: ctx.userId, role: ctx.role },
+          now,
+        );
+
+        return {
+          success: true,
+          action: 'PLAN_SWITCHED',
+          message: `Switched trial to ${targetPlan.name} plan.`,
+          subscription: evaluated,
+        };
+      }
+
+      // For paid subscription upgrade/downgrade:
+      const invoiceCountBefore = await tx.subscriptionInvoice.count();
+      const basePaise =
+        billingCycle === PrismaSubscriptionBillingCycle.YEARLY
+          ? targetPlan.yearlyPricePaise
+          : targetPlan.monthlyPricePaise;
+      const taxPaise = Math.round((basePaise * SAAS_GST_RATE_BPS) / 10000);
+      const totalPaise = basePaise + taxPaise;
+
+      const invoiceNumber = formatSubscriptionInvoiceNumber(invoiceCountBefore + 1, now);
+      const periodEnd = new Date(now);
+      if (billingCycle === PrismaSubscriptionBillingCycle.YEARLY) {
+        periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+      } else {
+        periodEnd.setMonth(periodEnd.getMonth() + 1);
+      }
+
+      const invoice = await tx.subscriptionInvoice.create({
+        data: {
+          tenantId: ctx.tenantId,
+          subscriptionId: currentSub.id,
+          planId: targetPlan.id,
+          invoiceNumber,
+          billingCycle,
+          amountPaise: basePaise,
+          taxPaise,
+          totalPaise,
+          status: PrismaSubscriptionInvoiceStatus.PENDING,
+          periodStart: now,
+          periodEnd,
+          paidAt: null,
+          paymentRef: null,
+          notes: `Requested plan change to ${targetPlan.name} (${billingCycle})`,
+        },
+        include: { plan: { select: { name: true } } },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'SUBSCRIPTION_CHANGE_REQUESTED',
+          entityType: 'Subscription',
+          entityId: currentSub.id,
+          beforeJson: { planCode: currentSub.plan.code, billingCycle: currentSub.billingCycle },
+          afterJson: {
+            targetPlanCode: targetPlan.code,
+            targetBillingCycle: billingCycle,
+            pendingInvoiceId: invoice.id,
+          },
+          ipAddress,
+        },
+      });
+
+      let checkoutSession = null;
+      if (this.paymentService) {
+        try {
+          checkoutSession = await this.paymentService.createCheckout(
+            {
+              tenantId: ctx.tenantId,
+              planId: targetPlan.id,
+              planCode: targetPlan.code,
+              planName: targetPlan.name,
+              billingCycle: billingCycle as SubscriptionBillingCycle,
+              amountPaise: basePaise,
+              taxPaise,
+              totalPaise,
+              restaurantName: tenant.name,
+              contactEmail: user?.email,
+              contactPhone: user?.phone,
+            },
+            'razorpay',
+          );
+        } catch {
+          checkoutSession = {
+            provider: 'manual_admin',
+            isHosted: false,
+            message:
+              'Online automated mandate checkout is currently pending Razorpay merchant account activation. Your invoice has been generated (Status: PENDING). You can complete payment via NEFT/UPI or contact AutoNex Support for immediate administrative activation.',
+            invoiceNumber: invoice.invoiceNumber,
+            totalPaise,
+          };
+        }
+      }
+
+      return {
+        success: true,
+        action: 'INVOICE_GENERATED',
+        invoice: this.toInvoiceDto(invoice),
+        checkoutSession,
+      };
+    }, ctx.tenantId);
+  }
+
+  async ownerCancelSubscription(principal: AuthenticatedPrincipal, dto: CancelSubscriptionDto) {
+    const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    return this.prisma.runInTenantTx(async (tx) => {
+      const currentSub = await tx.subscription.findUnique({
+        where: { tenantId: ctx.tenantId },
+        include: { plan: true },
+      });
+      if (!currentSub) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Subscription record not found.',
+        });
+      }
+
+      const now = new Date();
+      const cancelImmediately = Boolean(dto.cancelImmediately);
+
+      const updated = await tx.subscription.update({
+        where: { id: currentSub.id },
+        data: {
+          autoRenew: false,
+          ...(cancelImmediately
+            ? {
+                status: PrismaSubscriptionStatus.CANCELLED,
+                suspendedAt: now,
+              }
+            : {}),
+        },
+        include: { plan: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: cancelImmediately ? 'SUBSCRIPTION_CANCELLED' : 'SUBSCRIPTION_AUTORENEW_DISABLED',
+          entityType: 'Subscription',
+          entityId: currentSub.id,
+          beforeJson: { autoRenew: currentSub.autoRenew, status: currentSub.status },
+          afterJson: {
+            autoRenew: updated.autoRenew,
+            status: updated.status,
+            reason: dto.reason ?? null,
+            cancelImmediately,
+          },
+          ipAddress,
+        },
+      });
+
+      const evaluated = await this.evaluateAndSyncTenantSubscription(
+        tx,
+        ctx.tenantId,
+        { userId: ctx.userId, role: ctx.role },
+        now,
+      );
+
+      return {
+        success: true,
+        cancelledImmediately: cancelImmediately,
+        autoRenew: updated.autoRenew,
+        subscription: evaluated,
+      };
+    }, ctx.tenantId);
+  }
+
+  async listOwnerInvoices(principal: AuthenticatedPrincipal) {
+    const ctx = requireOutletContext(principal);
+    return this.prisma.runInTenantTx(async (tx) => {
+      const invoices = await tx.subscriptionInvoice.findMany({
+        where: { tenantId: ctx.tenantId },
+        orderBy: { createdAt: 'desc' },
+        include: { plan: { select: { name: true } } },
+      });
+      return invoices.map((inv) => this.toInvoiceDto(inv));
+    }, ctx.tenantId);
+  }
+
+  async getOwnerInvoiceReceipt(principal: AuthenticatedPrincipal, invoiceId: string) {
+    const ctx = requireOutletContext(principal);
+    return this.prisma.runInTenantTx(async (tx) => {
+      const [invoice, tenant, outlet, user] = await Promise.all([
+        tx.subscriptionInvoice.findFirst({
+          where: { id: invoiceId, tenantId: ctx.tenantId },
+          include: { plan: true },
+        }),
+        tx.tenant.findUniqueOrThrow({
+          where: { id: ctx.tenantId },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        }),
+        tx.outlet.findFirst({
+          where: { tenantId: ctx.tenantId },
+          select: {
+            name: true,
+            address: true,
+            contactPhone: true,
+            gstin: true,
+          },
+        }),
+        tx.user.findUnique({
+          where: { id: ctx.userId },
+          select: { email: true, phone: true },
+        }),
+      ]);
+
+      if (!invoice) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Subscription invoice not found.',
+        });
+      }
+
+      return {
+        receiptNumber: invoice.invoiceNumber,
+        invoiceDate: invoice.createdAt.toISOString(),
+        status: invoice.status,
+        paidAt: invoice.paidAt?.toISOString() ?? null,
+        paymentRef: invoice.paymentRef,
+        hsnSacCode: '998313',
+        billingPeriod: {
+          start: invoice.periodStart.toISOString(),
+          end: invoice.periodEnd.toISOString(),
+          cycle: invoice.billingCycle,
+        },
+        issuer: {
+          company: 'AutoNex Technologies',
+          product: 'ORDINO — The Complete Restaurant Operating Platform',
+          address: 'Ahmedabad, Gujarat, India',
+          supportEmail: 'billing@autonextechnologies.in',
+        },
+        billTo: {
+          restaurantName: tenant.name,
+          gstin: outlet?.gstin ?? null,
+          address: outlet?.address ?? null,
+          phone: outlet?.contactPhone ?? user?.phone ?? null,
+          email: user?.email ?? null,
+        },
+        lineItems: [
+          {
+            description: `ORDINO ${invoice.plan.name} License (${invoice.billingCycle.toLowerCase()})`,
+            period: `${invoice.periodStart.toISOString().slice(0, 10)} to ${invoice.periodEnd.toISOString().slice(0, 10)}`,
+            amountPaise: invoice.amountPaise,
+            amountINR: invoice.amountPaise / 100,
+          },
+        ],
+        taxDetails: {
+          gstRatePercent: 18,
+          cgstPaise: Math.round(invoice.taxPaise / 2),
+          sgstPaise: Math.round(invoice.taxPaise / 2),
+          totalTaxPaise: invoice.taxPaise,
+          totalTaxINR: invoice.taxPaise / 100,
+        },
+        summary: {
+          subtotalPaise: invoice.amountPaise,
+          subtotalINR: invoice.amountPaise / 100,
+          totalPaise: invoice.totalPaise,
+          totalINR: invoice.totalPaise / 100,
+        },
+        notes: invoice.notes,
+      };
+    }, ctx.tenantId);
+  }
+
+  async processSubscriptionWebhook(
+    providerName: string,
+    rawBody: string | Buffer,
+    signature: string,
+    payload: unknown,
+  ) {
+    if (!this.paymentService) {
+      throw new BadRequestException('Payment service provider not configured.');
+    }
+
+    const result = await this.paymentService.handleWebhook(
+      providerName,
+      rawBody,
+      signature,
+      payload,
+    );
+
+    if (result.handled && result.tenantId && result.status === 'ACTIVE') {
+      await this.prisma.runAsSystemAdmin(async (db) => {
+        const sub = await db.subscription.findUnique({
+          where: { tenantId: result.tenantId! },
+        });
+        if (sub) {
+          const now = new Date();
+          const periodEnd = result.periodEnd ?? new Date(now.getTime() + 30 * MS_PER_DAY);
+          await db.subscription.update({
+            where: { id: sub.id },
+            data: {
+              status: PrismaSubscriptionStatus.ACTIVE,
+              currentPeriodStart: now,
+              currentPeriodEnd: periodEnd,
+              graceEndsAt: null,
+            },
+          });
+        }
+      });
+    }
+
+    return { received: true, event: result.eventType, handled: result.handled };
   }
 }

@@ -92,11 +92,15 @@ export function evaluateSubscriptionLifecycle(
 
   if (
     input.subscriptionStatus === SubscriptionStatus.SUSPENDED ||
+    input.subscriptionStatus === SubscriptionStatus.CANCELLED ||
     input.tenantStatus === TenantStatus.SUSPENDED
   ) {
     const midMealDrainAllowed = activeOpenSessionsCount > 0;
     return {
-      effectiveSubscriptionStatus: SubscriptionStatus.SUSPENDED,
+      effectiveSubscriptionStatus:
+        input.subscriptionStatus === SubscriptionStatus.CANCELLED
+          ? SubscriptionStatus.CANCELLED
+          : SubscriptionStatus.SUSPENDED,
       targetTenantStatus: midMealDrainAllowed ? TenantStatus.LOCKED : TenantStatus.SUSPENDED,
       daysRemaining: 0,
       graceDaysRemaining: 0,
@@ -105,6 +109,41 @@ export function evaluateSubscriptionLifecycle(
       orderingBlocked: true,
       canSettleExistingSessions: midMealDrainAllowed,
       computedGraceEndsAt: null,
+    };
+  }
+
+  if (input.subscriptionStatus === SubscriptionStatus.PAST_DUE) {
+    const derivedGraceEnds =
+      toDateOrNull(input.graceEndsAt) ??
+      (toDateOrNull(input.currentPeriodEnd)
+        ? new Date(toDateOrNull(input.currentPeriodEnd)!.getTime() + graceDays * MS_PER_DAY)
+        : new Date(now.getTime() + graceDays * MS_PER_DAY));
+
+    if (derivedGraceEnds > now) {
+      const gDays = ceilDaysRemaining(derivedGraceEnds, now);
+      return {
+        effectiveSubscriptionStatus: SubscriptionStatus.PAST_DUE,
+        targetTenantStatus: TenantStatus.GRACE,
+        daysRemaining: gDays,
+        graceDaysRemaining: gDays,
+        inGracePeriod: true,
+        isReadOnlyLocked: false,
+        orderingBlocked: false,
+        canSettleExistingSessions: true,
+        computedGraceEndsAt: derivedGraceEnds.toISOString(),
+      };
+    }
+
+    return {
+      effectiveSubscriptionStatus: SubscriptionStatus.PAST_DUE,
+      targetTenantStatus: TenantStatus.LOCKED,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      inGracePeriod: false,
+      isReadOnlyLocked: true,
+      orderingBlocked: true,
+      canSettleExistingSessions: true,
+      computedGraceEndsAt: derivedGraceEnds.toISOString(),
     };
   }
 

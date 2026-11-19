@@ -90,3 +90,67 @@ test('evaluateSubscriptionLifecycle protects live mid-meal service when suspensi
   );
 });
 
+test('evaluateSubscriptionLifecycle handles PAST_DUE state during grace and locked after grace', () => {
+  const baseNow = new Date('2026-11-15T12:00:00.000Z');
+
+  // PAST_DUE within grace period: active service, grace period active
+  const pastDueGrace = evaluateSubscriptionLifecycle({
+    subscriptionStatus: SubscriptionStatus.PAST_DUE,
+    tenantStatus: TenantStatus.ACTIVE,
+    trialEndsAt: null,
+    currentPeriodEnd: new Date(baseNow.getTime() - 1 * 24 * 60 * 60 * 1000), // expired yesterday
+    graceEndsAt: new Date(baseNow.getTime() + 2 * 24 * 60 * 60 * 1000), // 2 days left
+    graceDays: 3,
+    now: baseNow,
+  });
+  assert.equal(pastDueGrace.effectiveSubscriptionStatus, SubscriptionStatus.PAST_DUE);
+  assert.equal(pastDueGrace.targetTenantStatus, TenantStatus.GRACE);
+  assert.equal(pastDueGrace.inGracePeriod, true);
+  assert.equal(pastDueGrace.orderingBlocked, false);
+  assert.equal(pastDueGrace.canSettleExistingSessions, true);
+
+  // PAST_DUE after grace period: locked into read-only mode, settlement still enabled
+  const pastDueLocked = evaluateSubscriptionLifecycle({
+    subscriptionStatus: SubscriptionStatus.PAST_DUE,
+    tenantStatus: TenantStatus.GRACE,
+    trialEndsAt: null,
+    currentPeriodEnd: new Date(baseNow.getTime() - 5 * 24 * 60 * 60 * 1000), // expired 5 days ago
+    graceEndsAt: new Date(baseNow.getTime() - 2 * 24 * 60 * 60 * 1000), // grace ended 2 days ago
+    graceDays: 3,
+    now: baseNow,
+  });
+  assert.equal(pastDueLocked.effectiveSubscriptionStatus, SubscriptionStatus.PAST_DUE);
+  assert.equal(pastDueLocked.targetTenantStatus, TenantStatus.LOCKED);
+  assert.equal(pastDueLocked.isReadOnlyLocked, true);
+  assert.equal(pastDueLocked.orderingBlocked, true);
+  assert.equal(pastDueLocked.canSettleExistingSessions, true);
+});
+
+test('evaluateSubscriptionLifecycle handles CANCELLED state with mid-meal drain protection', () => {
+  const cancelledWithOpenMeals = evaluateSubscriptionLifecycle({
+    subscriptionStatus: SubscriptionStatus.CANCELLED,
+    tenantStatus: TenantStatus.ACTIVE,
+    trialEndsAt: null,
+    currentPeriodEnd: new Date('2026-11-01T00:00:00.000Z'),
+    graceEndsAt: null,
+    activeOpenSessionsCount: 2,
+  });
+  assert.equal(cancelledWithOpenMeals.effectiveSubscriptionStatus, SubscriptionStatus.CANCELLED);
+  assert.equal(cancelledWithOpenMeals.targetTenantStatus, TenantStatus.LOCKED);
+  assert.equal(cancelledWithOpenMeals.orderingBlocked, true);
+  assert.equal(cancelledWithOpenMeals.canSettleExistingSessions, true);
+
+  const cancelledDrained = evaluateSubscriptionLifecycle({
+    subscriptionStatus: SubscriptionStatus.CANCELLED,
+    tenantStatus: TenantStatus.LOCKED,
+    trialEndsAt: null,
+    currentPeriodEnd: new Date('2026-11-01T00:00:00.000Z'),
+    graceEndsAt: null,
+    activeOpenSessionsCount: 0,
+  });
+  assert.equal(cancelledDrained.effectiveSubscriptionStatus, SubscriptionStatus.CANCELLED);
+  assert.equal(cancelledDrained.targetTenantStatus, TenantStatus.SUSPENDED);
+  assert.equal(cancelledDrained.orderingBlocked, true);
+  assert.equal(cancelledDrained.canSettleExistingSessions, false);
+});
+

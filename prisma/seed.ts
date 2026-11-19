@@ -183,9 +183,9 @@ async function main(): Promise<void> {
     await prisma.plan.upsert({
       where: { code: 'PRO' },
       update: {
-        name: 'Multi-Floor Pro',
-        monthlyPricePaise: 349900,
-        yearlyPricePaise: 3499000,
+        name: 'Pro Multi-Floor',
+        monthlyPricePaise: 299900,
+        yearlyPricePaise: 2999000,
         maxOutlets: 3,
         maxTables: 100,
         maxStaff: 50,
@@ -196,10 +196,10 @@ async function main(): Promise<void> {
       },
       create: {
         code: 'PRO',
-        name: 'Multi-Floor Pro',
+        name: 'Pro Multi-Floor',
         description: 'High-volume dining halls, food courts & multi-outlet franchises.',
-        monthlyPricePaise: 349900,
-        yearlyPricePaise: 3499000,
+        monthlyPricePaise: 299900,
+        yearlyPricePaise: 2999000,
         maxOutlets: 3,
         maxTables: 100,
         maxStaff: 50,

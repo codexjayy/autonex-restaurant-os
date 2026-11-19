@@ -255,3 +255,24 @@ export class AddSupportNoteDto {
   @IsBoolean()
   isInternal?: boolean;
 }
+
+export class ChangePlanDto {
+  @IsUUID()
+  planId!: string;
+
+  @IsOptional()
+  @IsEnum(SubscriptionBillingCycle)
+  billingCycle?: SubscriptionBillingCycle;
+}
+
+export class CancelSubscriptionDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  cancelImmediately?: boolean;
+}
+

@@ -2,16 +2,24 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
 } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
 import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { AddSupportNoteDto, CreateSupportCaseDto } from './dto/subscriptions.dto';
+import {
+  AddSupportNoteDto,
+  CancelSubscriptionDto,
+  ChangePlanDto,
+  CreateSupportCaseDto,
+} from './dto/subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SupportCasesService } from './support-cases.service';
 
@@ -34,6 +42,58 @@ export class SubscriptionsController {
   @Get('plans')
   listAvailablePlans() {
     return this.subscriptionsService.listPlans(false);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @Post('change-plan')
+  changePlan(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: ChangePlanDto,
+  ) {
+    return this.subscriptionsService.ownerChangePlan(principal, dto);
+  }
+
+  @Roles(StaffRole.OWNER)
+  @Post('cancel')
+  cancelSubscription(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: CancelSubscriptionDto,
+  ) {
+    return this.subscriptionsService.ownerCancelSubscription(principal, dto);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @Get('invoices')
+  listInvoices(@CurrentUser() principal: AuthenticatedPrincipal) {
+    return this.subscriptionsService.listOwnerInvoices(principal);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @Get('invoices/:id/receipt')
+  getInvoiceReceipt(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) invoiceId: string,
+  ) {
+    return this.subscriptionsService.getOwnerInvoiceReceipt(principal, invoiceId);
+  }
+
+  @Public()
+  @Post('webhook/:provider')
+  processWebhook(
+    @Param('provider') provider: string,
+    @Headers('x-razorpay-signature') razorpaySig: string | undefined,
+    @Headers('x-webhook-signature') genericSig: string | undefined,
+    @Body() payload: unknown,
+    @Req() req: { rawBody?: Buffer | string },
+  ) {
+    const signature = razorpaySig || genericSig || '';
+    const rawBody = req.rawBody ?? JSON.stringify(payload);
+    return this.subscriptionsService.processSubscriptionWebhook(
+      provider,
+      rawBody,
+      signature,
+      payload,
+    );
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)

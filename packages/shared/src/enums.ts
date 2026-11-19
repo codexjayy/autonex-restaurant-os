@@ -190,6 +190,8 @@ export enum SubscriptionStatus {
   GRACE = 'GRACE',
   EXPIRED = 'EXPIRED',
   SUSPENDED = 'SUSPENDED',
+  PAST_DUE = 'PAST_DUE',
+  CANCELLED = 'CANCELLED',
 }
 
 export enum SubscriptionBillingCycle {

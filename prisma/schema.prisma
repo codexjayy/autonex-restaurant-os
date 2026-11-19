@@ -178,6 +178,8 @@ enum SubscriptionStatus {
   GRACE
   EXPIRED
   SUSPENDED
+  PAST_DUE
+  CANCELLED
 }
 
 enum SubscriptionBillingCycle {
