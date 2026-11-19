@@ -18,11 +18,13 @@ async function bootstrap(): Promise<void> {
   });
 
   const config = app.get(ConfigService);
-  const port = Number(config.get<number>('API_PORT') ?? 4000);
+  const port = Number(config.get<number>('PORT') ?? config.get<number>('API_PORT') ?? 4000);
   const corsOrigin = config.get<string>('CORS_ORIGIN') ?? 'http://localhost:3000';
   const storageDriver = config.get<'local' | 's3'>('S3_STORAGE_DRIVER') ?? 'local';
   const localUploadDir = path.resolve(config.get<string>('LOCAL_UPLOAD_DIR') ?? './uploads');
 
+  app.set('trust proxy', 1);
+  app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
   app.use(
     helmet({
@@ -49,8 +51,8 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // Listen dual-stack so both http://[::1]:4000 and http://127.0.0.1:4000 work cleanly for localhost clients
-  await app.listen(port);
+  // Bind to 0.0.0.0 so both containerized VPS ingress and localhost clients connect reliably
+  await app.listen(port, '0.0.0.0');
   logger.log(`AutoNex API listening on port ${port}`, 'Bootstrap');
 }
 

@@ -75,20 +75,26 @@ export class AuthController {
     const maxAge = days * 24 * 60 * 60 * 1000;
     const csrfToken = generateCsrfToken();
     const names = this.cookieNames(scope);
+    const domain = this.configService.get<string>('COOKIE_DOMAIN') || undefined;
+    const sameSite =
+      this.configService.get<'lax' | 'none' | 'strict'>('COOKIE_SAME_SITE') ??
+      (isProd ? 'none' : 'lax');
 
     res.cookie(names.refresh, refreshToken, {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'lax',
+      sameSite,
       path: '/api/v1/auth',
       maxAge,
+      ...(domain ? { domain } : {}),
     });
     res.cookie(names.csrf, csrfToken, {
       httpOnly: false,
       secure: isProd,
-      sameSite: 'lax',
+      sameSite,
       path: '/',
       maxAge,
+      ...(domain ? { domain } : {}),
     });
 
     return csrfToken;
@@ -96,8 +102,10 @@ export class AuthController {
 
   private clearSessionCookies(res: Response, scope: CookieScope = 'tenant'): void {
     const names = this.cookieNames(scope);
-    res.clearCookie(names.refresh, { path: '/api/v1/auth' });
-    res.clearCookie(names.csrf, { path: '/' });
+    const domain = this.configService.get<string>('COOKIE_DOMAIN') || undefined;
+    const domainOpt = domain ? { domain } : {};
+    res.clearCookie(names.refresh, { path: '/api/v1/auth', ...domainOpt });
+    res.clearCookie(names.csrf, { path: '/', ...domainOpt });
   }
 
   private assertCsrfIfCookieAuth(

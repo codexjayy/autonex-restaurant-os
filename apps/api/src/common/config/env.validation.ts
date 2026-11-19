@@ -3,6 +3,9 @@ export interface EnvConfig {
   API_PORT: number;
   CORS_ORIGIN: string;
   APP_URL: string;
+  MENU_APP_URL?: string;
+  COOKIE_DOMAIN?: string;
+  COOKIE_SAME_SITE?: 'lax' | 'none' | 'strict';
   DATABASE_URL: string;
   DATABASE_ADMIN_URL: string;
   JWT_ACCESS_SECRET: string;
@@ -84,6 +87,9 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     API_PORT: Number(raw.API_PORT ?? 4000),
     CORS_ORIGIN: String(raw.CORS_ORIGIN ?? 'http://localhost:3000'),
     APP_URL: String(raw.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
+    MENU_APP_URL: optionalString('MENU_APP_URL')?.replace(/\/+$/, ''),
+    COOKIE_DOMAIN: optionalString('COOKIE_DOMAIN'),
+    COOKIE_SAME_SITE: optionalString('COOKIE_SAME_SITE') as 'lax' | 'none' | 'strict' | undefined,
     DATABASE_URL: dbUrl,
     DATABASE_ADMIN_URL: adminDbUrl,
     JWT_ACCESS_SECRET: jwtAccessSecret,

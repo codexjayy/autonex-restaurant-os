@@ -67,10 +67,11 @@ export class TablesService {
   }
 
   private getAppUrl(): string {
-    return (this.configService.get<string>('APP_URL') ?? 'http://localhost:3000').replace(
-      /\/+$/,
-      '',
-    );
+    return (
+      this.configService.get<string>('MENU_APP_URL') ??
+      this.configService.get<string>('APP_URL') ??
+      'http://localhost:3000'
+    ).replace(/\/+$/, '');
   }
 
   private serializeTableWithQr<

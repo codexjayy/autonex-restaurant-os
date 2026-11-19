@@ -25,12 +25,14 @@ export class QueueModule {
           inject: [ConfigService],
           useFactory: (config: ConfigService) => {
             const url = new URL(config.get<string>('REDIS_URL') ?? 'redis://127.0.0.1:6379');
+            const isTls = url.protocol === 'rediss:';
             return {
               connection: {
                 host: url.hostname,
-                port: Number(url.port || 6379),
+                port: Number(url.port || (isTls ? 6380 : 6379)),
                 password: url.password ? decodeURIComponent(url.password) : undefined,
                 username: url.username ? decodeURIComponent(url.username) : undefined,
+                tls: isTls ? {} : undefined,
                 maxRetriesPerRequest: null,
                 enableReadyCheck: false,
                 retryStrategy: (times: number) => Math.min(times * 500, 10_000),
