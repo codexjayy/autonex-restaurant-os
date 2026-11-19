@@ -26,6 +26,7 @@ import {
   Plus,
   Printer,
   QrCode,
+  Receipt,
   RefreshCw,
   RotateCcw,
   Search,
@@ -903,7 +904,7 @@ export default function BillingAndPaymentsPage() {
       await loadData();
       setFeedback({
         type: 'success',
-        text: 'Razorpay payment verified via HMAC signature and allocated cleanly.',
+        text: 'Demo approval recorded (DEMO — NOT A REAL TRANSACTION). No actual money was charged.',
       });
     } catch (err) {
       setFeedback({
@@ -1131,9 +1132,9 @@ export default function BillingAndPaymentsPage() {
       netPaidPaise: 42000,
       duePaise: 0,
       gstinSnapshot: '27AABCU9603R1ZM',
-      outletNameSnapshot: 'AutoNex Test Kitchen',
+      outletNameSnapshot: 'ORDINO Demo Kitchen',
       outletAddressSnapshot: 'Main Market, City Center',
-      receiptFooter: 'TEST PRINT SUCCESSFUL! Hardware is ready.',
+      receiptFooter: 'DEMO HARDWARE TEST PRINT ONLY — NOT A FISCAL RECEIPT',
       tableNumber: 'T-01',
       tableLabel: 'Corner Booth',
       voidReason: null,
@@ -1173,7 +1174,7 @@ export default function BillingAndPaymentsPage() {
           gatewayOrderId: null,
           gatewayPaymentId: null,
           qrPayloadUrl: null,
-          receiptRef: 'UPI/SAMPLE/12345',
+          receiptRef: 'DEMO / HARDWARE TEST — NOT A REAL TRANSACTION',
           failureReason: null,
           reconcileAttempts: 0,
           lastReconciledAt: null,
@@ -2339,10 +2340,15 @@ export default function BillingAndPaymentsPage() {
 
                               {razorpayOrder.isMock && razorpayOrder.mockCheckoutHint ? (
                                 <div className="space-y-2 pt-1">
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                                    <ShieldCheck className="h-3.5 w-3.5" />
-                                    Razorpay Dev Sandbox Mode (Real HMAC Verification)
-                                  </span>
+                                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                                    <div className="flex items-center gap-1.5 font-bold text-amber-950">
+                                      <ShieldCheck className="h-4 w-4 text-amber-700" />
+                                      DEMO — NOT A REAL TRANSACTION
+                                    </div>
+                                    <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
+                                      Simulated Razorpay gateway environment for client demonstration. No real bank accounts or funds are involved.
+                                    </p>
+                                  </div>
                                   <div className="flex flex-wrap gap-2">
                                     <button
                                       type="button"
@@ -2353,7 +2359,7 @@ export default function BillingAndPaymentsPage() {
                                       className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                                     >
                                       <CheckCircle2 className="h-3.5 w-3.5" />
-                                      Verify Signed Dev Checkout
+                                      Simulate Demo Approval (NOT REAL MONEY)
                                     </button>
                                     <button
                                       type="button"
@@ -2395,9 +2401,13 @@ export default function BillingAndPaymentsPage() {
                 </h3>
 
                 {selectedBill.paymentAttempts.length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">
-                    No payment attempts recorded on this bill yet.
-                  </p>
+                  <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                    <Receipt className="mx-auto h-8 w-8 text-slate-300" />
+                    <p className="mt-2 text-xs font-semibold text-slate-700">No payment attempts recorded</p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      This bill is open and awaiting settlement via Cash, UPI Counter, or Card.
+                    </p>
+                  </div>
                 ) : (
                   <div className="mt-3 space-y-2.5">
                     {selectedBill.paymentAttempts.map((attempt) => (
@@ -2427,8 +2437,16 @@ export default function BillingAndPaymentsPage() {
                             {new Date(attempt.createdAt).toLocaleString('en-IN', {
                               timeZone: 'Asia/Kolkata',
                             })}
-                            {attempt.receiptRef ? ` • Ref: ${attempt.receiptRef}` : ''}
-                            {attempt.gatewayOrderId ? ` • GW: ${attempt.gatewayOrderId}` : ''}
+                            {attempt.receiptRef
+                              ? attempt.receiptRef.toLowerCase().includes('mock')
+                                ? ' • Ref: DEMO (Simulated)'
+                                : ` • Ref: ${attempt.receiptRef}`
+                              : ''}
+                            {attempt.gatewayOrderId
+                              ? attempt.gatewayOrderId.toLowerCase().includes('mock')
+                                ? ' • GW: DEMO Sandbox'
+                                : ` • GW: ${attempt.gatewayOrderId}`
+                              : ''}
                             {attempt.failureReason ? ` • ${attempt.failureReason}` : ''}
                           </div>
                         </div>

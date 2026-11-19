@@ -482,7 +482,7 @@ export default function CustomerQrOrderingPage() {
       ]);
       setBanner({
         type: 'success',
-        text: 'Payment successful! Your GST receipt is ready to download below.',
+        text: 'Demo payment recorded (DEMO — NOT A REAL TRANSACTION). Bill settled.',
       });
     } catch (err) {
       setBanner({
@@ -1618,31 +1618,47 @@ export default function CustomerQrOrderingPage() {
             {/* Online Razorpay Payment Box when Customer Bill has Balance Due */}
             {onlinePayOrder && customerBill && customerBill.duePaise > 0 && (
               <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-xs text-sky-900">
-                <p className="font-bold">
-                  Online Checkout Ready • {formatInrFromPaise(onlinePayOrder.amountPaise)}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold">
+                    Online Checkout • {formatInrFromPaise(onlinePayOrder.amountPaise)}
+                  </p>
+                  <span className="rounded bg-sky-200/70 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                    UPI / Card Gateway
+                  </span>
+                </div>
                 <p className="mt-0.5 font-mono text-[11px] text-sky-700">
-                  Order: {onlinePayOrder.gatewayOrderId}
+                  Order: {onlinePayOrder.isMock ? 'DEMO SIMULATION' : onlinePayOrder.gatewayOrderId}
                 </p>
                 {onlinePayOrder.isMock && onlinePayOrder.mockCheckoutHint ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={processingPayment}
-                      onClick={handleCompleteMockOnlinePayment}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                      Complete Test UPI / Card
-                    </button>
-                    <button
-                      type="button"
-                      disabled={processingPayment}
-                      onClick={handleSimulateFailedPayment}
-                      className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                    >
-                      Simulate Fail
-                    </button>
+                  <div className="mt-3 space-y-2">
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                      <div className="flex items-center gap-1 font-bold text-amber-950">
+                        <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
+                        DEMO — NOT A REAL TRANSACTION
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-amber-800">
+                        Simulated gateway environment for demonstration. No real bank accounts or funds are charged.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={processingPayment}
+                        onClick={handleCompleteMockOnlinePayment}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        Simulate Demo Approval (NOT REAL MONEY)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processingPayment}
+                        onClick={handleSimulateFailedPayment}
+                        className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        Simulate Fail
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   onlinePayOrder.qrPayloadUrl && (
