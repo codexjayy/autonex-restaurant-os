@@ -270,3 +270,4 @@ All core restaurant operations—QR customer self-ordering, kitchen KDS queue ma
 
 The system is certified as:  
 **READY FOR CONTROLLED DEPLOYMENT** *(with Razorpay pending)*.
+

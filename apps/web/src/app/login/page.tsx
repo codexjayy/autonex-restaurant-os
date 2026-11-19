@@ -364,6 +364,19 @@ export default function LoginPage() {
             </p>
           </CardContent>
         </Card>
+
+        <footer className="pt-4 text-center text-xs text-muted-foreground">
+          <p>© {new Date().getFullYear()} ORDINO — Powered by AutoNex Technologies.</p>
+          <div className="mt-2 flex items-center justify-center gap-4">
+            <Link href="/privacy" className="hover:underline">
+              Privacy Policy
+            </Link>
+            <span>•</span>
+            <Link href="/terms" className="hover:underline">
+              Terms of Service
+            </Link>
+          </div>
+        </footer>
       </div>
     </div>
   );

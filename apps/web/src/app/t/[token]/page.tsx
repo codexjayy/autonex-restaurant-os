@@ -8,6 +8,7 @@ import {
   KitchenStatus,
   formatInrFromPaise,
 } from '@autonex/shared';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -1077,6 +1078,15 @@ export default function CustomerQrOrderingPage() {
           <p className="text-[10px] text-slate-400 mt-0.5">
             The Complete Restaurant Operating Platform &bull; Every Order. Every Operation. One Platform.
           </p>
+          <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-slate-500">
+            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Privacy Policy
+            </Link>
+            <span>•</span>
+            <Link href="/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">
+              Terms of Service
+            </Link>
+          </div>
         </footer>
       </div>
 

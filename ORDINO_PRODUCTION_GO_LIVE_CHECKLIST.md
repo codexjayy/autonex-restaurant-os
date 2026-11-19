@@ -158,3 +158,4 @@ When the restaurant/merchant provides Razorpay KYC details:
 | Database Disaster Recovery Parity | Database Admin | **APPROVED** | 2026-11-19 |
 | Pilot Restaurant Onboarding | Operations Lead | Pending Client Date | - |
 | Razorpay Gateway Live Activation | Commercial / Finance | Pending Gateway KYC | - |
+
