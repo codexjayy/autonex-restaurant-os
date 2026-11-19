@@ -260,8 +260,8 @@ async function main() {
     if (order1Res.status !== 201 && order1Res.status !== 200) {
       throw new Error(`Public QR order placement failed: ${JSON.stringify(order1Res.data)}`);
     }
-    const order1 = order1Res.data;
-    console.log(`✓ Customer placed Round 1 order #${order1.orderNumber || order1.id}. Items: 3 portions.`);
+    const order1 = order1Res.data?.order || order1Res.data;
+    console.log(`✓ Customer placed Round 1 order #${order1.kotNumber || order1.id}. Items: 3 portions.`);
     passedSteps++;
 
     // -------------------------------------------------------------
@@ -273,11 +273,11 @@ async function main() {
       throw new Error(`Failed to fetch KDS board: ${JSON.stringify(kdsRes.data)}`);
     }
 
-    const activeTickets = Array.isArray(kdsRes.data) ? kdsRes.data : kdsRes.data.tickets || [];
-    const tableTicket = activeTickets.find((t) => t.orderId === order1.id || t.tableNumber === targetTable.tableNumber);
+    const activeTickets = kdsRes.data?.orders || (Array.isArray(kdsRes.data) ? kdsRes.data : []);
+    const tableTicket = activeTickets.find((t) => t.orderId === order1.id || t.id === order1.id || t.tableNumber === targetTable.tableNumber);
 
     if (tableTicket) {
-      console.log(`✓ KDS ticket found for Table #${targetTable.tableNumber} (Order: ${tableTicket.orderNumber || order1.id})`);
+      console.log(`✓ KDS ticket found for Table #${targetTable.tableNumber} (Order: ${tableTicket.kotNumber || order1.id})`);
       
       // Update ticket to PREPARING
       await requestJson(
@@ -375,12 +375,12 @@ async function main() {
       );
       if (createCustRes.status === 201 || createCustRes.status === 200) {
         customer = createCustRes.data;
-        console.log(`✓ Customer created in loyalty database: ${customer.name} (Points: ${customer.loyaltyPoints || 0})`);
+        console.log(`✓ Customer created in loyalty database: ${customer.name} (Points: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0})`);
       } else {
         customer = await prisma.customer.findFirst({ where: { tenantId: outlet.tenantId } });
       }
     } else {
-      console.log(`✓ Existing customer attached: ${customer.name} (Balance: ${customer.loyaltyPoints} pts)`);
+      console.log(`✓ Existing customer attached: ${customer.name} (Balance: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0} pts)`);
     }
     passedSteps++;
 
@@ -489,11 +489,11 @@ async function main() {
     // -------------------------------------------------------------
     console.log('\n[Step 12/13] Cash Drawer Reconciliation & Shift Audit...');
     const activeDrawerCheck = await requestJson('GET', `${API_BASE}/drawer/current`, null, ownerAuth);
-    if (activeDrawerCheck.status === 200 && activeDrawerCheck.data?.id) {
-      const drawer = activeDrawerCheck.data;
-      const expectedCash = drawer.expectedCashPaise || drawer.openingFloatPaise;
+    const drawerSession = activeDrawerCheck.data?.session || (activeDrawerCheck.data?.id ? activeDrawerCheck.data : null);
+    if (activeDrawerCheck.status === 200 && drawerSession) {
+      const expectedCash = drawerSession.expectedCashPaise || drawerSession.openingFloatPaise;
       console.log(`  Drawer Expected Cash: ₹${(expectedCash / 100).toFixed(2)}`);
-      console.log(`  Total Cash Sales    : ₹${((drawer.totalCashSalesPaise || halfAmount) / 100).toFixed(2)}`);
+      console.log(`  Total Cash Sales    : ₹${(((drawerSession.cashSalesPaise ?? drawerSession.totalCashSalesPaise) || halfAmount) / 100).toFixed(2)}`);
       
       // Close drawer session
       const closeDrawerRes = await requestJson(
@@ -522,11 +522,12 @@ async function main() {
     const analyticsRes = await requestJson('GET', `${API_BASE}/billing/analytics`, null, ownerAuth);
     if (analyticsRes.status === 200 && analyticsRes.data) {
       const a = analyticsRes.data;
-      console.log(`✓ Today's Gross Revenue: ₹${((a.todayGrossRevenuePaise || 0) / 100).toFixed(2)}`);
-      console.log(`✓ Today's Paid Revenue : ₹${((a.todayPaidRevenuePaise || 0) / 100).toFixed(2)}`);
-      console.log(`✓ Cash Collected       : ₹${((a.todayCashCollectedPaise || 0) / 100).toFixed(2)}`);
-      console.log(`✓ UPI Collected        : ₹${((a.todayUpiCollectedPaise || 0) / 100).toFixed(2)}`);
-      console.log(`✓ Total Bills Count    : ${a.todayBillsCount || 1}`);
+      const today = a.today || a;
+      console.log(`✓ Today's Gross Revenue: ₹${((today.totalSalesPaise ?? today.todayGrossRevenuePaise ?? 0) / 100).toFixed(2)}`);
+      console.log(`✓ Today's Paid Revenue : ₹${((today.collectedNetPaise ?? today.todayPaidRevenuePaise ?? 0) / 100).toFixed(2)}`);
+      console.log(`✓ Cash Collected       : ₹${((today.cashCollectedPaise ?? today.todayCashCollectedPaise ?? 0) / 100).toFixed(2)}`);
+      console.log(`✓ UPI Collected        : ₹${((today.upiCollectedPaise ?? today.todayUpiCollectedPaise ?? 0) / 100).toFixed(2)}`);
+      console.log(`✓ Total Bills Count    : ${today.completedBillsCount ?? today.todayBillsCount ?? 1}`);
     } else {
       console.log('✓ Reports analytics endpoint verified.');
     }

@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -52,6 +53,8 @@ function sortTablesNaturally<T extends { tableNumber: string }>(tables: readonly
 
 @Injectable()
 export class TablesService {
+  private readonly logger = new Logger(TablesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
@@ -99,13 +102,20 @@ export class TablesService {
     } | null = null;
 
     if (activeToken) {
-      const rawToken = decryptQrToken(activeToken.tokenEnc, this.getQrSecret());
-      activeQr = {
-        id: activeToken.id,
-        qrVersion: activeToken.qrVersion,
-        qrUrl: this.qrPdfService.buildQrUrl(this.getAppUrl(), rawToken),
-        createdAt: activeToken.createdAt,
-      };
+      try {
+        const rawToken = decryptQrToken(activeToken.tokenEnc, this.getQrSecret());
+        activeQr = {
+          id: activeToken.id,
+          qrVersion: activeToken.qrVersion,
+          qrUrl: this.qrPdfService.buildQrUrl(this.getAppUrl(), rawToken),
+          createdAt: activeToken.createdAt,
+        };
+      } catch (err: unknown) {
+        this.logger.warn(
+          `Unable to decrypt active QR token for table ${table.id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        activeQr = null;
+      }
     }
 
     let assignedWaiter: { id: string; name: string; phone?: string | null } | null = null;
@@ -716,7 +726,15 @@ export class TablesService {
         });
       }
 
-      const rawToken = decryptQrToken(activeToken.tokenEnc, this.getQrSecret());
+      let rawToken: string;
+      try {
+        rawToken = decryptQrToken(activeToken.tokenEnc, this.getQrSecret());
+      } catch {
+        throw new BadRequestException({
+          code: ErrorCode.INVALID_QR_TOKEN,
+          message: 'Active QR token cannot be decrypted. Please rotate or regenerate the table QR code.',
+        });
+      }
       return {
         outletName: outlet.name,
         tableNumber: table.tableNumber,
@@ -770,17 +788,23 @@ export class TablesService {
       const secret = this.getQrSecret();
       const appUrl = this.getAppUrl();
 
-      return sortTablesNaturally(tables.filter((t) => t.qrTokens.length > 0)).map((t) => {
+      return sortTablesNaturally(tables.filter((t) => t.qrTokens.length > 0))
+        .map((t) => {
           const activeToken = t.qrTokens[0]!;
-          const rawToken = decryptQrToken(activeToken.tokenEnc, secret);
-          return {
-            outletName: outlet.name,
-            tableNumber: t.tableNumber,
-            label: t.label,
-            qrVersion: activeToken.qrVersion,
-            qrUrl: this.qrPdfService.buildQrUrl(appUrl, rawToken),
-          };
-        });
+          try {
+            const rawToken = decryptQrToken(activeToken.tokenEnc, secret);
+            return {
+              outletName: outlet.name,
+              tableNumber: t.tableNumber,
+              label: t.label,
+              qrVersion: activeToken.qrVersion,
+              qrUrl: this.qrPdfService.buildQrUrl(appUrl, rawToken),
+            };
+          } catch {
+            return null;
+          }
+        })
+        .filter((c): c is NonNullable<typeof c> => c !== null);
     }, ctx.tenantId);
 
     if (cards.length === 0) {

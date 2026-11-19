@@ -1286,12 +1286,32 @@ export class OrderingService {
           });
         }
 
-        let session = await tx.diningSession.findFirst({
+        const existingSession = await tx.diningSession.findFirst({
           where: {
             tableId: resolved.table_id,
-            status: PrismaDiningSessionStatus.ACTIVE,
+            status: { not: PrismaDiningSessionStatus.CLOSED },
           },
         });
+
+        if (existingSession) {
+          if (
+            existingSession.status === PrismaDiningSessionStatus.BILL_REQUESTED ||
+            existingSession.status === PrismaDiningSessionStatus.SETTLED
+          ) {
+            throw new ConflictException({
+              code: ErrorCode.SESSION_NOT_ACTIVE,
+              message:
+                existingSession.status === PrismaDiningSessionStatus.SETTLED
+                  ? 'Table session is settled and awaiting reset before seating a new party.'
+                  : 'Table is awaiting checkout settlement and cannot accept new orders.',
+            });
+          }
+        }
+
+        let session =
+          existingSession && existingSession.status === PrismaDiningSessionStatus.ACTIVE
+            ? existingSession
+            : null;
 
         if (!session) {
           if (resolved.require_waiter_approval !== false) {

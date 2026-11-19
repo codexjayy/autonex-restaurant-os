@@ -89,6 +89,12 @@ async function main() {
   if (!table) throw new Error('Table T1 not found');
   console.log(`[PASS] Located active Table ${table.tableNumber} (${table.id}) at Outlet: ${table.outlet.name}`);
 
+  // Ensure clean table session state
+  await prisma.diningSession.updateMany({
+    where: { tableId: table.id, status: { not: 'CLOSED' } },
+    data: { status: 'CLOSED', closedAt: new Date() },
+  });
+
   // 2. Set rich restaurant branding
   console.log('\n--- 2. Configuring Outlet Branding Settings ---');
   await prisma.outletSettings.upsert({
