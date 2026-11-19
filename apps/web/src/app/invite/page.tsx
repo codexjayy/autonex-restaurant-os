@@ -125,11 +125,13 @@ function AcceptInviteForm() {
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate autoComplete="off">
           <div className="space-y-1.5">
             <Label htmlFor="invite-accept-token">Invitation Token</Label>
             <Input
               id="invite-accept-token"
+              name="token"
+              autoComplete="off"
               data-testid="invite-accept-token"
               value={token}
               onChange={(e) => setToken(e.target.value)}
@@ -145,10 +147,12 @@ function AcceptInviteForm() {
             <Label htmlFor="invite-accept-name">Display Name (optional)</Label>
             <Input
               id="invite-accept-name"
+              name="name"
+              autoComplete="name"
               data-testid="invite-accept-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Override invited display name if needed"
+              placeholder="Full display name"
             />
             {fieldErrors.name && (
               <p className="text-xs text-destructive">{fieldErrors.name}</p>
@@ -159,11 +163,13 @@ function AcceptInviteForm() {
             <Label htmlFor="invite-accept-password">Account Password (optional)</Label>
             <Input
               id="invite-accept-password"
-              data-testid="invite-accept-password"
+              name="new-password"
               type="password"
+              autoComplete="new-password"
+              data-testid="invite-accept-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="8+ chars for email/phone login"
+              placeholder="Create password (min 8 characters)"
             />
             {fieldErrors.password && (
               <p className="text-xs text-destructive">{fieldErrors.password}</p>
@@ -174,13 +180,16 @@ function AcceptInviteForm() {
             <Label htmlFor="invite-accept-pin">Staff Terminal PIN (4–6 digits)</Label>
             <Input
               id="invite-accept-pin"
-              data-testid="invite-accept-pin"
+              name="staff-pin"
               type="password"
               inputMode="numeric"
+              autoComplete="off"
+              data-lpignore="true"
               maxLength={6}
+              data-testid="invite-accept-pin"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              placeholder="e.g. 4321"
+              placeholder="4–6 digit counter PIN"
             />
             {fieldErrors.pin && (
               <p className="text-xs text-destructive">{fieldErrors.pin}</p>

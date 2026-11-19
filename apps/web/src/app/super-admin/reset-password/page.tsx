@@ -151,13 +151,15 @@ function ResetPasswordContent() {
             )}
 
             {step === 'REQUEST' ? (
-              <form onSubmit={handleRequestReset} className="space-y-4" noValidate>
+              <form onSubmit={handleRequestReset} className="space-y-4" noValidate autoComplete="on">
                 <div className="space-y-1.5">
                   <Label htmlFor="reset-identifier" className="text-slate-200">
                     Registered Admin Email or Phone
                   </Label>
                   <Input
                     id="reset-identifier"
+                    name="username"
+                    autoComplete="username"
                     data-testid="reset-identifier-input"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
@@ -182,13 +184,15 @@ function ResetPasswordContent() {
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleConfirmReset} className="space-y-4" noValidate>
+              <form onSubmit={handleConfirmReset} className="space-y-4" noValidate autoComplete="off">
                 <div className="space-y-1.5">
                   <Label htmlFor="reset-token" className="text-slate-200">
                     One-Time Reset Token
                   </Label>
                   <Input
                     id="reset-token"
+                    name="token"
+                    autoComplete="one-time-code"
                     data-testid="reset-token-input"
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
@@ -202,6 +206,8 @@ function ResetPasswordContent() {
                   </Label>
                   <Input
                     id="reset-new-password"
+                    name="new-password"
+                    autoComplete="new-password"
                     data-testid="reset-new-password-input"
                     type="password"
                     value={newPassword}
@@ -216,6 +222,8 @@ function ResetPasswordContent() {
                   </Label>
                   <Input
                     id="reset-confirm-password"
+                    name="confirm-password"
+                    autoComplete="new-password"
                     data-testid="reset-confirm-password-input"
                     type="password"
                     value={confirmPassword}

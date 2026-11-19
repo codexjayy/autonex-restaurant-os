@@ -240,15 +240,17 @@ export default function LoginPage() {
             )}
 
             {mode === 'password' ? (
-              <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate>
+              <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate autoComplete="on">
                 <div className="space-y-1.5">
                   <Label htmlFor="login-identifier">Email or Phone</Label>
                   <Input
                     id="login-identifier"
+                    name="username"
                     data-testid="login-identifier"
+                    type="text"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="owner@restaurant.in or +919825012345"
+                    placeholder="Email address or 10-digit mobile"
                     autoComplete="username"
                   />
                   {fieldErrors.identifier && (
@@ -260,6 +262,7 @@ export default function LoginPage() {
                   <Label htmlFor="login-password">Password</Label>
                   <Input
                     id="login-password"
+                    name="password"
                     data-testid="login-password"
                     type="password"
                     value={password}
@@ -282,15 +285,17 @@ export default function LoginPage() {
                 </Button>
               </form>
             ) : (
-              <form onSubmit={handlePinSubmit} className="space-y-4" noValidate>
+              <form onSubmit={handlePinSubmit} className="space-y-4" noValidate autoComplete="off">
                 <div className="space-y-1.5">
                   <Label htmlFor="pin-outlet-id">Outlet ID</Label>
                   <Input
                     id="pin-outlet-id"
+                    name="outletId"
                     data-testid="pin-outlet-id"
+                    autoComplete="off"
                     value={outletId}
                     onChange={(e) => setOutletId(e.target.value)}
-                    placeholder="UUID of your outlet"
+                    placeholder="Outlet identifier"
                   />
                   {fieldErrors.outletId && (
                     <p className="text-xs text-destructive">{fieldErrors.outletId}</p>
@@ -301,10 +306,13 @@ export default function LoginPage() {
                   <Label htmlFor="pin-phone">Phone Number</Label>
                   <Input
                     id="pin-phone"
+                    name="staffPhone"
                     data-testid="pin-phone"
+                    type="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+919825012345"
+                    placeholder="Registered mobile number"
                   />
                   {fieldErrors.phone && (
                     <p className="text-xs text-destructive">{fieldErrors.phone}</p>
@@ -315,12 +323,15 @@ export default function LoginPage() {
                   <Label htmlFor="pin-code">4–6 Digit PIN</Label>
                   <Input
                     id="pin-code"
+                    name="staffPin"
                     data-testid="pin-code"
                     type="password"
                     inputMode="numeric"
+                    autoComplete="off"
+                    data-lpignore="true"
                     value={pin}
                     onChange={(e) => setPin(e.target.value)}
-                    placeholder="1234"
+                    placeholder="Enter 4–6 digit counter PIN"
                   />
                   {fieldErrors.pin && <p className="text-xs text-destructive">{fieldErrors.pin}</p>}
                 </div>
@@ -337,7 +348,7 @@ export default function LoginPage() {
             )}
 
             <p className="pt-2 text-center text-xs text-muted-foreground">
-              New restaurant on AutoNex?{' '}
+              New restaurant on ORDINO?{' '}
               <Link href="/register" className="font-semibold text-primary hover:underline">
                 Register your restaurant
               </Link>

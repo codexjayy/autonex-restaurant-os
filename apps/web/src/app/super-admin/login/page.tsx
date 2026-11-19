@@ -244,16 +244,18 @@ function SuperAdminLoginContent() {
             )}
 
             {setupMode && setupStatus && !setupStatus.initialized ? (
-              <form onSubmit={handleSetupSubmit} className="space-y-3.5" noValidate>
+              <form onSubmit={handleSetupSubmit} className="space-y-3.5" noValidate autoComplete="off">
                 <div className="space-y-1.5">
                   <Label htmlFor="sa-setup-name" className="text-slate-200">
                     Full Name
                   </Label>
                   <Input
                     id="sa-setup-name"
+                    name="name"
+                    autoComplete="name"
                     value={setupName}
                     onChange={(e) => setSetupName(e.target.value)}
-                    placeholder="Platform Administrator"
+                    placeholder="Administrator full name"
                     className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
                   />
                 </div>
@@ -263,10 +265,12 @@ function SuperAdminLoginContent() {
                   </Label>
                   <Input
                     id="sa-setup-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     value={setupEmail}
                     onChange={(e) => setSetupEmail(e.target.value)}
-                    placeholder="Enter administrator email"
+                    placeholder="admin@company.com"
                     className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
                   />
                 </div>
@@ -276,9 +280,12 @@ function SuperAdminLoginContent() {
                   </Label>
                   <Input
                     id="sa-setup-phone"
+                    name="tel"
+                    type="tel"
+                    autoComplete="tel"
                     value={setupPhone}
                     onChange={(e) => setSetupPhone(e.target.value)}
-                    placeholder="+91XXXXXXXXXX"
+                    placeholder="+91 98765 43210"
                     className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
                   />
                 </div>
@@ -288,7 +295,9 @@ function SuperAdminLoginContent() {
                   </Label>
                   <Input
                     id="sa-setup-password"
+                    name="new-password"
                     type="password"
+                    autoComplete="new-password"
                     value={setupPassword}
                     onChange={(e) => setSetupPassword(e.target.value)}
                     placeholder="Create strong administrator password"
@@ -302,10 +311,12 @@ function SuperAdminLoginContent() {
                     </Label>
                     <Input
                       id="sa-setup-token"
+                      name="setupToken"
                       type="password"
+                      autoComplete="one-time-code"
                       value={setupToken}
                       onChange={(e) => setSetupToken(e.target.value)}
-                      placeholder="Enter server SUPER_ADMIN_SETUP_TOKEN"
+                      placeholder="Enter server setup token"
                       className="border-slate-700 bg-slate-950 text-white placeholder:text-slate-500"
                     />
                   </div>
@@ -322,13 +333,14 @@ function SuperAdminLoginContent() {
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
+              <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate autoComplete="on">
                 <div className="space-y-1.5">
                   <Label htmlFor="sa-identifier" className="text-slate-200">
                     Admin Email or Phone
                   </Label>
                   <Input
                     id="sa-identifier"
+                    name="username"
                     data-testid="super-admin-identifier"
                     type="text"
                     autoComplete="username"
@@ -359,6 +371,7 @@ function SuperAdminLoginContent() {
                   <div className="relative">
                     <Input
                       id="sa-password"
+                      name="password"
                       data-testid="super-admin-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"

@@ -779,32 +779,38 @@ export default function SuperAdminDashboardPage() {
               </Button>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleOnboardSubmit} className="grid gap-4 sm:grid-cols-3">
+              <form onSubmit={handleOnboardSubmit} className="grid gap-4 sm:grid-cols-3" autoComplete="off">
                 <div className="space-y-1.5">
                   <Label>Restaurant Name</Label>
                   <Input
                     required
+                    name="restaurantName"
+                    autoComplete="off"
                     value={obName}
                     onChange={(e) => setObName(e.target.value)}
-                    placeholder="Spice Courtyard"
+                    placeholder="Enter restaurant name"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Primary Outlet</Label>
                   <Input
                     required
+                    name="outletName"
+                    autoComplete="off"
                     value={obOutlet}
                     onChange={(e) => setObOutlet(e.target.value)}
-                    placeholder="Main Branch"
+                    placeholder="e.g. Main Branch"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Owner Full Name</Label>
                   <Input
                     required
+                    name="ownerName"
+                    autoComplete="name"
                     value={obOwnerName}
                     onChange={(e) => setObOwnerName(e.target.value)}
-                    placeholder="Aarav Mehta"
+                    placeholder="Owner full name"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -812,18 +818,23 @@ export default function SuperAdminDashboardPage() {
                   <Input
                     required
                     type="email"
+                    name="ownerEmail"
+                    autoComplete="email"
                     value={obEmail}
                     onChange={(e) => setObEmail(e.target.value)}
-                    placeholder="owner@restaurant.in"
+                    placeholder="owner@example.com"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Owner Phone</Label>
                   <Input
                     required
+                    type="tel"
+                    name="ownerPhone"
+                    autoComplete="tel"
                     value={obPhone}
                     onChange={(e) => setObPhone(e.target.value)}
-                    placeholder="+919825012345"
+                    placeholder="+91 98765 43210"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -831,10 +842,12 @@ export default function SuperAdminDashboardPage() {
                   <Input
                     required
                     type="password"
+                    name="new-password"
+                    autoComplete="new-password"
                     minLength={8}
                     value={obPassword}
                     onChange={(e) => setObPassword(e.target.value)}
-                    placeholder="Min 8 chars"
+                    placeholder="Set initial password (min 8 chars)"
                   />
                 </div>
                 <div className="space-y-1.5">

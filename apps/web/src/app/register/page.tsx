@@ -46,14 +46,14 @@ export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({
     restaurantName: '',
-    outletName: 'Main Branch',
+    outletName: '',
     ownerName: '',
     email: '',
     phone: '',
     password: '',
     pin: '',
     address: '',
-    timezone: 'Asia/Kolkata',
+    timezone: '',
     gstin: '',
   });
   const [loading, setLoading] = useState(false);
@@ -172,16 +172,18 @@ export default function RegisterPage() {
               </Alert>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate autoComplete="off">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="restaurantName">Restaurant Name</Label>
                   <Input
                     id="restaurantName"
+                    name="restaurantName"
                     data-testid="reg-restaurant-name"
+                    autoComplete="organization"
                     value={form.restaurantName}
                     onChange={(e) => updateField('restaurantName', e.target.value)}
-                    placeholder="Gujarat Spice Kitchen"
+                    placeholder="Enter restaurant name"
                   />
                   {fieldErrors.restaurantName && (
                     <p className="text-xs text-destructive">{fieldErrors.restaurantName}</p>
@@ -192,10 +194,12 @@ export default function RegisterPage() {
                   <Label htmlFor="outletName">Primary Outlet Name</Label>
                   <Input
                     id="outletName"
+                    name="outletName"
                     data-testid="reg-outlet-name"
+                    autoComplete="off"
                     value={form.outletName}
                     onChange={(e) => updateField('outletName', e.target.value)}
-                    placeholder="CG Road Branch"
+                    placeholder="e.g. Main Branch"
                   />
                   {fieldErrors.outletName && (
                     <p className="text-xs text-destructive">{fieldErrors.outletName}</p>
@@ -208,10 +212,12 @@ export default function RegisterPage() {
                   <Label htmlFor="ownerName">Owner Full Name</Label>
                   <Input
                     id="ownerName"
+                    name="name"
                     data-testid="reg-owner-name"
+                    autoComplete="name"
                     value={form.ownerName}
                     onChange={(e) => updateField('ownerName', e.target.value)}
-                    placeholder="Rohan Patel"
+                    placeholder="Full name of owner / manager"
                   />
                   {fieldErrors.ownerName && (
                     <p className="text-xs text-destructive">{fieldErrors.ownerName}</p>
@@ -222,10 +228,13 @@ export default function RegisterPage() {
                   <Label htmlFor="phone">Phone Number</Label>
                   <Input
                     id="phone"
+                    name="tel"
+                    type="tel"
                     data-testid="reg-phone"
+                    autoComplete="tel"
                     value={form.phone}
                     onChange={(e) => updateField('phone', e.target.value)}
-                    placeholder="+919825012345"
+                    placeholder="+91 98765 43210"
                   />
                   {fieldErrors.phone && (
                     <p className="text-xs text-destructive">{fieldErrors.phone}</p>
@@ -237,11 +246,13 @@ export default function RegisterPage() {
                 <Label htmlFor="email">Owner Email</Label>
                 <Input
                   id="email"
+                  name="email"
                   data-testid="reg-email"
                   type="email"
+                  autoComplete="email"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  placeholder="rohan@gujaratspice.in"
+                  placeholder="owner@example.com"
                 />
                 {fieldErrors.email && (
                   <p className="text-xs text-destructive">{fieldErrors.email}</p>
@@ -253,11 +264,13 @@ export default function RegisterPage() {
                   <Label htmlFor="password">Password (min 8 chars)</Label>
                   <Input
                     id="password"
+                    name="new-password"
                     data-testid="reg-password"
                     type="password"
+                    autoComplete="new-password"
                     value={form.password}
                     onChange={(e) => updateField('password', e.target.value)}
-                    placeholder="Create strong password"
+                    placeholder="Create strong password (min 8 chars)"
                   />
                   {fieldErrors.password && (
                     <p className="text-xs text-destructive">{fieldErrors.password}</p>
@@ -268,12 +281,15 @@ export default function RegisterPage() {
                   <Label htmlFor="pin">Staff Counter PIN (4–6 digits)</Label>
                   <Input
                     id="pin"
+                    name="staff-pin"
                     data-testid="reg-pin"
                     type="password"
                     inputMode="numeric"
+                    autoComplete="off"
+                    data-lpignore="true"
                     value={form.pin}
                     onChange={(e) => updateField('pin', e.target.value)}
-                    placeholder="1234"
+                    placeholder="4–6 digit counter PIN"
                   />
                   {fieldErrors.pin && <p className="text-xs text-destructive">{fieldErrors.pin}</p>}
                 </div>
@@ -283,10 +299,12 @@ export default function RegisterPage() {
                 <Label htmlFor="address">Outlet Address (optional)</Label>
                 <Input
                   id="address"
+                  name="street-address"
                   data-testid="reg-address"
+                  autoComplete="street-address"
                   value={form.address}
                   onChange={(e) => updateField('address', e.target.value)}
-                  placeholder="Shop 4, Navrangpura, Ahmedabad"
+                  placeholder="Premises, street, locality, city"
                 />
                 {fieldErrors.address && (
                   <p className="text-xs text-destructive">{fieldErrors.address}</p>
@@ -298,8 +316,11 @@ export default function RegisterPage() {
                   <Label htmlFor="timezone">Timezone</Label>
                   <Input
                     id="timezone"
+                    name="timezone"
+                    autoComplete="off"
                     value={form.timezone}
                     onChange={(e) => updateField('timezone', e.target.value)}
+                    placeholder="Asia/Kolkata"
                   />
                 </div>
 
@@ -307,9 +328,11 @@ export default function RegisterPage() {
                   <Label htmlFor="gstin">GSTIN (optional)</Label>
                   <Input
                     id="gstin"
+                    name="gstin"
+                    autoComplete="off"
                     value={form.gstin}
                     onChange={(e) => updateField('gstin', e.target.value)}
-                    placeholder="24ABCDE1234F1Z5"
+                    placeholder="15-character GSTIN (optional)"
                   />
                 </div>
               </div>
