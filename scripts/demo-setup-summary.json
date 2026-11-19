@@ -1,0 +1,102 @@
+{
+  "categories": [
+    "Soups",
+    "Starters",
+    "Paneer & Veg Main Course",
+    "Dal & Rice",
+    "Indian Breads",
+    "Chinese",
+    "Beverages",
+    "Desserts"
+  ],
+  "dishesCount": 42,
+  "tables": [
+    {
+      "tableNumber": "T01",
+      "tableId": "a5e289df-b545-4488-a0ce-a35b5aa16fc0",
+      "qrUrl": "http://localhost:3000/t/cNXiSJzcgSCyZ2zYGPICTwfC9JhDsMA_KZZhKB32RzY"
+    },
+    {
+      "tableNumber": "T02",
+      "tableId": "7073c682-3c00-43e9-a92c-efdfc21a4c67",
+      "qrUrl": "http://localhost:3000/t/C2tjf_sKEevduQ558beFuQPb8BdDd5LMFGBzVVHA4ps"
+    },
+    {
+      "tableNumber": "T03",
+      "tableId": "6d0a99c7-54b0-4bed-be0d-c5a6b2e35aa4",
+      "qrUrl": "http://localhost:3000/t/FFcdu7HtSr5RFkGkaTcO_V0Oz-90cMnGnuMWICbrFeA"
+    },
+    {
+      "tableNumber": "T04",
+      "tableId": "ba08d2d8-ae39-47ce-b117-b3ff7e2add73",
+      "qrUrl": "http://localhost:3000/t/3lB_LQDB3PJt4RT8MfaQTUGts60Pr7kCg7vZDjeWpmg"
+    },
+    {
+      "tableNumber": "T05",
+      "tableId": "28096a49-117c-45aa-9547-939a90acd88f",
+      "qrUrl": "http://localhost:3000/t/E4YjydnoeMOevQKgF3J82i8oTFl1tAWcDHcvI8JsffY"
+    },
+    {
+      "tableNumber": "T06",
+      "tableId": "94161cfb-c94b-488d-8970-a6ee7b18ddfc",
+      "qrUrl": "http://localhost:3000/t/_pHe6udqmMU90ahjbTgUgc2e4DU6jfqHyw5hI4hGADg"
+    },
+    {
+      "tableNumber": "T07",
+      "tableId": "4e7fe703-a494-4aa1-89d9-6315b350fc57",
+      "qrUrl": "http://localhost:3000/t/2PJtN4Hfr39PJYkTL5wUYH5UzftkTX2vmb2kAqQ3u10"
+    },
+    {
+      "tableNumber": "T08",
+      "tableId": "9d79cfeb-021b-49e8-b3fd-a84652478511",
+      "qrUrl": "http://localhost:3000/t/XJWzwox_GH007QKNVZQLMxPxgtR22euhYZZPnO7zfOE"
+    },
+    {
+      "tableNumber": "T09",
+      "tableId": "8bd4b3fa-69b1-4f52-9ee9-9622b042dbab",
+      "qrUrl": "http://localhost:3000/t/fhGpka1jTb_W1SN0bpS8NehTrggSZaJbDxDtH0UX5ys"
+    },
+    {
+      "tableNumber": "T10",
+      "tableId": "d1533a46-a2bd-4d8a-b1ed-6d659bb9b45b",
+      "qrUrl": "http://localhost:3000/t/YAc5Zx5FLsRs_uzTZ5Vn681fUGvmuxb-_DKDImD0XQQ"
+    }
+  ],
+  "waiters": [
+    {
+      "name": "Waiter 01",
+      "phone": "+919800000001",
+      "pin": "1001",
+      "membershipId": "05118cfb-aba0-4d5f-b60e-bc4eb0da5628",
+      "loginVerified": true
+    },
+    {
+      "name": "Waiter 02",
+      "phone": "+919800000002",
+      "pin": "1002",
+      "membershipId": "b0fbe5ae-dee1-4ec5-a361-ff21c1adcf1a",
+      "loginVerified": true
+    },
+    {
+      "name": "Waiter 03",
+      "phone": "+919800000003",
+      "pin": "1003",
+      "membershipId": "73ff9265-f4a0-4e99-856b-cf0502618f8d",
+      "loginVerified": true
+    },
+    {
+      "name": "Waiter 04",
+      "phone": "+919800000004",
+      "pin": "1004",
+      "membershipId": "59fda9b6-55a3-4060-ac87-584c997481fa",
+      "loginVerified": true
+    },
+    {
+      "name": "Waiter 05",
+      "phone": "+919800000005",
+      "pin": "1005",
+      "membershipId": "630090f9-9fb5-41e2-903b-5418da70d3d0",
+      "loginVerified": true
+    }
+  ]
+}
