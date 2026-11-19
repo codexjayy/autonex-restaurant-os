@@ -10,8 +10,8 @@ export class ZReportPdfService {
         size: [260, 850],
         margin: 16,
         info: {
-          Title: 'AutoNex Daily Z-Report',
-          Producer: 'AutoNex Restaurant OS',
+          Title: 'ORDINO Daily Z-Report',
+          Producer: 'ORDINO — Powered by AutoNex Technologies',
         },
       });
       const chunks: Buffer[] = [];

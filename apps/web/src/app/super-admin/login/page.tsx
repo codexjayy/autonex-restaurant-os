@@ -194,8 +194,11 @@ function SuperAdminLoginContent() {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-            AutoNex Super Admin
+            ORDINO Super Admin
           </h1>
+          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-widest mt-1">
+            Powered by AutoNex Technologies
+          </p>
           <p className="mt-1 text-sm text-slate-400">
             Restricted platform governance, restaurant approvals & revenue telemetry
           </p>

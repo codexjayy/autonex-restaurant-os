@@ -258,7 +258,7 @@ export default function DashboardOverviewPage() {
           href: '/dashboard/settings',
         },
         {
-          label: 'AutoNex platform approval',
+          label: 'ORDINO platform approval',
           done: checklist.steps.adminApproved,
           onClick: () => setStatusModalOpen(true),
         },
@@ -344,10 +344,10 @@ export default function DashboardOverviewPage() {
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
             <div>
               <p className="text-sm font-semibold">
-                Your restaurant registration is under AutoNex verification.
+                Your restaurant registration is under ORDINO verification.
               </p>
               <p className="text-xs text-amber-900/80">
-                You can configure outlets, menu items, tables, and staff while an AutoNex
+                You can configure outlets, menu items, tables, and staff while an ORDINO
                 platform administrator reviews your account. Status updates automatically upon
                 approval.
               </p>
@@ -379,7 +379,7 @@ export default function DashboardOverviewPage() {
               <p className="text-xs text-red-900/85">
                 {overview?.tenant?.rejectionReason ||
                   overview?.tenant?.suspensionReason ||
-                  'Access is currently restricted by AutoNex administration.'}
+                  'Access is currently restricted by ORDINO administration.'}
               </p>
             </div>
           </div>
@@ -808,8 +808,8 @@ export default function DashboardOverviewPage() {
               {liveTenantStatus === 'PENDING_APPROVAL' && (
                 <Alert className="border-amber-300 bg-amber-50 text-amber-950">
                   <AlertDescription className="text-xs">
-                    <strong>Your restaurant registration is under AutoNex verification.</strong>{' '}
-                    Only an authorized AutoNex Super Admin can approve your account. This dashboard
+                    <strong>Your restaurant registration is under ORDINO verification.</strong>{' '}
+                    Only an authorized ORDINO Super Admin can approve your account. This dashboard
                     refreshes automatically once verification completes.
                   </AlertDescription>
                 </Alert>

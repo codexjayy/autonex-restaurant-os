@@ -164,7 +164,7 @@ export default function OwnerPlanAndSupportPage() {
       });
       setSubject('');
       setDescription('');
-      setNotice('Support case submitted. AutoNex team will respond shortly.');
+      setNotice('Support case submitted. ORDINO support team (AutoNex Technologies) will respond shortly.');
       await loadAll();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create support case');
@@ -198,7 +198,7 @@ export default function OwnerPlanAndSupportPage() {
   return (
     <DashboardShell
       title="Subscription Plan, Export & Support"
-      subtitle="Track your trial/billing status, export today's settlement report anytime, and reach AutoNex support."
+      subtitle="Track your trial/billing status, export today's settlement report anytime, and reach ORDINO support."
     >
       {error && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -354,7 +354,7 @@ export default function OwnerPlanAndSupportPage() {
           {/* Available Plans & Invoices */}
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h3 className="text-base font-bold text-slate-900">Available AutoNex Plans</h3>
+              <h3 className="text-base font-bold text-slate-900">Available ORDINO Plans</h3>
               <p className="mt-0.5 text-xs text-slate-500">
                 Contact support via ticket below or your account manager to upgrade or renew.
               </p>

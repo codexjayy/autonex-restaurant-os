@@ -324,12 +324,12 @@ describe('Table QR Security, Resolution & Bulk PDF (Phase 2)', () => {
     mockTx.restaurantTable.findMany.mockResolvedValue(tables);
 
     const singlePdf = await tablesService.getSingleTableQrPdf(principal, 'table-1');
-    expect(singlePdf.filename).toBe('autonex-table-T1-qr.pdf');
+    expect(singlePdf.filename).toBe('ordino-table-T1-qr.pdf');
     expect(singlePdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(singlePdf.buffer.length).toBeGreaterThan(1000);
 
     const bulkPdf = await tablesService.getBulkTableQrPdf(principal);
-    expect(bulkPdf.filename).toBe('autonex-all-table-qr-codes.pdf');
+    expect(bulkPdf.filename).toBe('ordino-all-table-qr-codes.pdf');
     expect(bulkPdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(bulkPdf.buffer.length).toBeGreaterThan(singlePdf.buffer.length);
   }, 20000);

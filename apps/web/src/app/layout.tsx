@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AutoNex Restaurant OS',
-  description: 'Build • Order • Serve • Manage — Multi-tenant QR ordering and kitchen management',
+  title: 'ORDINO — Powered by AutoNex Technologies',
+  description: 'The Complete Restaurant Operating Platform. Every Order. Every Operation. One Platform.',
   manifest: '/manifest.json',
 };
 

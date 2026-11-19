@@ -218,7 +218,7 @@ export default function SettingsPage() {
                   <div>
                     <CardTitle>My Profile</CardTitle>
                     <CardDescription>
-                      Update your personal account display name and email used across AutoNex outlets.
+                      Update your personal account display name and email used across ORDINO outlets.
                     </CardDescription>
                   </div>
                   {userRole && <Badge variant="outline">{userRole}</Badge>}

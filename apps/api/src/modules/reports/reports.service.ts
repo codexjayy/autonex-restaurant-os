@@ -1173,7 +1173,7 @@ export class ReportsService {
       const buffer = await this.generateReportPdf(ctx, overview, sales, items, tax);
       return {
         buffer,
-        filename: `AutoNex_Report_${safeDate}.pdf`,
+        filename: `Ordino_Report_${safeDate}.pdf`,
         contentType: 'application/pdf',
       };
     }
@@ -1182,7 +1182,7 @@ export class ReportsService {
     const csvContent = this.generateReportCsv(ctx, overview, sales, items, tax);
     return {
       buffer: Buffer.from(csvContent, 'utf-8'),
-      filename: `AutoNex_Report_${safeDate}.csv`,
+      filename: `Ordino_Report_${safeDate}.csv`,
       contentType: 'text/csv; charset=utf-8',
     };
   }
@@ -1197,7 +1197,7 @@ export class ReportsService {
     const lines: string[] = [];
 
     // Header block
-    lines.push(`AutoNex Restaurant OS — Owner Business Analytics Report`);
+    lines.push(`ORDINO — Owner Business Analytics Report (Powered by AutoNex Technologies)`);
     lines.push(`Restaurant,${ctx.tenantName}`);
     lines.push(`Outlet,${ctx.outletName}`);
     lines.push(`Period,${ctx.period.preset} (${ctx.dateRange.fromStr} to ${ctx.dateRange.toStr})`);
@@ -1272,8 +1272,8 @@ export class ReportsService {
         size: 'A4',
         margin: 36,
         info: {
-          Title: `AutoNex Business Report — ${ctx.tenantName}`,
-          Author: 'AutoNex Restaurant OS',
+          Title: `ORDINO Business Report — ${ctx.tenantName}`,
+          Author: 'ORDINO — Powered by AutoNex Technologies',
         },
       });
 

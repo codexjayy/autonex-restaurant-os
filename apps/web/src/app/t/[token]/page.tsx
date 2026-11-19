@@ -1056,6 +1056,15 @@ export default function CustomerQrOrderingPage() {
               );
             })
         )}
+
+        <footer className="mt-12 mb-24 text-center text-xs text-slate-400">
+          <p className="font-bold tracking-wider text-slate-600 uppercase text-[11px]">
+            Powered by ORDINO
+          </p>
+          <p className="text-[10px] text-slate-400 mt-0.5">
+            AutoNex Technologies &bull; The Complete Restaurant Operating Platform
+          </p>
+        </footer>
       </div>
 
       {/* Persistent Bottom Cart Bar */}

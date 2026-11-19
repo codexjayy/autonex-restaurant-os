@@ -111,7 +111,7 @@ async function generateStickerPngDataUrl(
   ctx.fillStyle = '#0f172a';
   ctx.textAlign = 'center';
   ctx.font = 'bold 28px sans-serif';
-  ctx.fillText(outletName || 'AutoNex Restaurant', 300, 82, 500);
+  ctx.fillText(outletName || 'ORDINO Restaurant', 300, 82, 500);
 
   // Orange Table heading
   ctx.fillStyle = '#ea580c';
@@ -142,7 +142,7 @@ async function generateStickerPngDataUrl(
 
   ctx.fillStyle = '#64748b';
   ctx.font = '16px sans-serif';
-  ctx.fillText(`AutoNex Restaurant OS • QR v${table.activeQr.qrVersion}`, 300, 700);
+  ctx.fillText(`ORDINO — Powered by AutoNex Technologies • QR v${table.activeQr.qrVersion}`, 300, 700);
 
   return canvas.toDataURL('image/png');
 }
@@ -577,7 +577,7 @@ export default function TablesAndQrPage() {
         return;
       }
 
-      const safeOutlet = escapeHtml(activeOutletName || 'AutoNex Restaurant');
+      const safeOutlet = escapeHtml(activeOutletName || 'ORDINO Restaurant');
       const safeNum = escapeHtml(table.tableNumber);
       const safeLabel = table.label ? escapeHtml(table.label) : '';
       const safeVersion = escapeHtml(String(table.activeQr.qrVersion));
@@ -605,7 +605,7 @@ export default function TablesAndQrPage() {
       <p class="meta">${safeLabel ? `${safeLabel} &bull; ` : ''}${table.capacity} seats</p>
       <img class="qr" src="${qrDataUrl}" alt="Table ${safeNum} QR" />
       <p class="cta">Scan QR to View Menu &amp; Order</p>
-      <p class="ver">AutoNex Restaurant OS &bull; QR v${safeVersion}</p>
+      <p class="ver">ORDINO &bull; Powered by AutoNex Technologies &bull; QR v${safeVersion}</p>
     </div>
   </body>
 </html>`);

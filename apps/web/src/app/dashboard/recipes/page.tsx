@@ -1108,7 +1108,7 @@ export default function RecipesPage() {
             {/* Restaurant ERP Financial Principles Card */}
             <Card className="p-4 bg-neutral-50 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-800">
               <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-600 dark:text-neutral-400 mb-2">
-                Understanding Gross Profit vs Net Profit in AutoNex
+                Understanding Gross Profit vs Net Profit in ORDINO
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-neutral-600 dark:text-neutral-400">
                 <div>

@@ -159,12 +159,20 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
-          <Badge variant="default">AutoNex Restaurant OS</Badge>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <span className="text-3xl font-extrabold tracking-tight text-foreground">ORDINO</span>
+          </div>
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
+            Powered by AutoNex Technologies
+          </p>
+          <Badge variant="outline" className="text-xs font-medium">
+            The Complete Restaurant Operating Platform
+          </Badge>
+          <h1 className="mt-3 text-xl font-bold tracking-tight text-foreground">
             Welcome back to your workspace
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sign in with owner credentials or outlet staff PIN
+          <p className="mt-1 text-xs text-muted-foreground">
+            Every Order. Every Operation. One Platform.
           </p>
         </div>
 

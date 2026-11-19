@@ -130,12 +130,20 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-background px-4 py-10">
       <div className="mx-auto max-w-xl space-y-5">
         <div className="text-center">
-          <Badge variant="default">15-Minute Restaurant Setup</Badge>
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <span className="text-3xl font-extrabold tracking-tight text-foreground">ORDINO</span>
+          </div>
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
+            Powered by AutoNex Technologies
+          </p>
+          <Badge variant="outline" className="text-xs font-medium">
+            15-Minute Restaurant Setup
+          </Badge>
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Register your restaurant on AutoNex
+            Register your restaurant on ORDINO
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create your tenant workspace, flagship outlet, and owner account in one step.
+            The Complete Restaurant Operating Platform. Every Order. Every Operation. One Platform.
           </p>
         </div>
 

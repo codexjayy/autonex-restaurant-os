@@ -747,7 +747,7 @@ export class TablesService {
     const buffer = await this.qrPdfService.buildSingleTableQrPdf(card);
     const safeNum = card.tableNumber.replace(/[^a-zA-Z0-9_-]+/g, '-');
     return {
-      filename: `autonex-table-${safeNum}-qr.pdf`,
+      filename: `ordino-table-${safeNum}-qr.pdf`,
       buffer,
     };
   }
@@ -816,7 +816,7 @@ export class TablesService {
 
     const buffer = await this.qrPdfService.buildBulkTableQrPdf(cards);
     return {
-      filename: 'autonex-all-table-qr-codes.pdf',
+      filename: 'ordino-all-table-qr-codes.pdf',
       buffer,
     };
   }

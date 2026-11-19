@@ -612,11 +612,11 @@ export function DashboardShell({
       <div className="flex items-center justify-between px-4 py-4">
         <Link href="/dashboard" className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-            AN
+            O
           </div>
           <div>
-            <div className="text-sm font-bold tracking-tight text-foreground">AutoNex</div>
-            <div className="text-[11px] text-muted-foreground">Restaurant OS</div>
+            <div className="text-sm font-bold tracking-tight text-foreground">ORDINO</div>
+            <div className="text-[10px] text-muted-foreground font-medium leading-tight">By AutoNex Technologies</div>
           </div>
         </Link>
         <button

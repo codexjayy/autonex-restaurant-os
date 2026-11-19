@@ -31,8 +31,8 @@ export class QrPdfService {
         size: 'A4',
         margin: 36,
         info: {
-          Title: 'AutoNex Table QR Codes',
-          Producer: 'AutoNex Restaurant OS',
+          Title: 'ORDINO Table QR Codes',
+          Producer: 'ORDINO — Powered by AutoNex Technologies',
         },
       });
       const chunks: Buffer[] = [];
@@ -116,7 +116,7 @@ export class QrPdfService {
         .fillColor('#6B7280')
         .font('Helvetica')
         .fontSize(9)
-        .text(`AutoNex Restaurant OS • QR v${card.qrVersion}`, cardX + 20, cardY + cardHeight - 30, {
+        .text(`ORDINO — Powered by AutoNex Technologies • QR v${card.qrVersion}`, cardX + 20, cardY + cardHeight - 30, {
           width: cardWidth - 40,
           align: 'center',
         });

@@ -1094,7 +1094,8 @@ export default function CashDrawerPage() {
               {/* Thermal Tape View */}
               <div className="overflow-y-auto flex-1 my-4 p-4 bg-slate-50 border rounded-xl font-mono text-xs text-slate-800 space-y-3">
                 <div className="text-center">
-                  <p className="font-bold text-sm tracking-wider uppercase">AutoNex Restaurant OS</p>
+                  <p className="font-bold text-sm tracking-wider uppercase">ORDINO</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Powered by AutoNex Technologies</p>
                   <p className="text-[11px] text-slate-500">{viewZReport.outletName || 'Main Branch'}</p>
                   <p className="font-bold mt-1 text-slate-900">*** DAILY Z-REPORT ***</p>
                   <p className="text-[10px] text-slate-400">Report #{viewZReport.reportNumber}</p>

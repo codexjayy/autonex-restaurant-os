@@ -98,17 +98,22 @@ async function main() {
   console.log('  AUTONEX RESTAURANT OS — PHASE 4 SECURITY & FINANCIAL AUDIT   ');
   console.log('================================================================\n');
 
-  // Load primary tenant & outlet
-  const primaryTenant = await prisma.tenant.findFirst({
-    where: { slug: { startsWith: 'decent' } },
-    include: { outlets: true },
-  });
-  if (!primaryTenant || !primaryTenant.outlets.length) {
-    throw new Error('Primary test tenant not found');
+  // Load primary tenant & active outlet
+  const ownerUser = await prisma.user.findFirst({ where: { email: 'mrjackk26@gmail.com' } });
+  if (!ownerUser) {
+    throw new Error('Primary owner user not found');
   }
-  const tenantId = primaryTenant.id;
-  const outletId = primaryTenant.outlets[0].id;
-  const outletName = primaryTenant.outlets[0].name;
+  const ownerMembership = await prisma.membership.findFirst({
+    where: { userId: ownerUser.id, role: 'OWNER', isActive: true, deletedAt: null },
+    include: { tenant: true, outlet: true },
+  });
+  if (!ownerMembership) {
+    throw new Error('Active owner membership not found');
+  }
+
+  const tenantId = ownerMembership.tenantId;
+  const outletId = ownerMembership.outletId;
+  const outletName = ownerMembership.outlet?.name || 'Main Branch';
 
   // Find or create second tenant for cross-tenant isolation tests
   let secondTenant = await prisma.tenant.findFirst({
@@ -133,12 +138,6 @@ async function main() {
   }
   const tenantBId = secondTenant.id;
   const outletBId = secondTenant.outlets[0].id;
-
-  // Prepare staff users for RBAC testing
-  const ownerUser = await prisma.user.findFirst({ where: { email: 'mrjackk26@gmail.com' } });
-  const ownerMembership = await prisma.membership.findFirst({
-    where: { userId: ownerUser.id, outletId, role: 'OWNER' },
-  });
 
   // Ensure test users for MANAGER, CASHIER, WAITER, KITCHEN exist
   async function ensureTestStaff(role, email, name, pinCode, phone) {

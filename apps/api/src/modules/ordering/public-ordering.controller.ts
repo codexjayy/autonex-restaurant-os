@@ -25,7 +25,7 @@ export class PublicOrderingController {
     return this.orderingService.getCustomerSessionState(token, guestToken);
   }
 
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post(':token/orders')
   placeOrder(
     @Param('token') token: string,

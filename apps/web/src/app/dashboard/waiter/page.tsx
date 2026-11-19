@@ -648,7 +648,7 @@ export default function WaiterStaffMobilePage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                {currentUser?.memberships?.[0]?.outletName || 'Main Dining Hall'} • AutoNex Mobile Terminal
+                {currentUser?.memberships?.[0]?.outletName || 'Main Dining Hall'} • ORDINO Mobile Terminal
               </p>
             </div>
           </div>

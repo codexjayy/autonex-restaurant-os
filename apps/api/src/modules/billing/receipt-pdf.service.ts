@@ -15,8 +15,8 @@ export class ReceiptPdfService {
         size: [260, 720],
         margin: 16,
         info: {
-          Title: 'AutoNex Tax Invoice & Receipt',
-          Producer: 'AutoNex Restaurant OS',
+          Title: 'ORDINO Tax Invoice & Receipt',
+          Producer: 'ORDINO — Powered by AutoNex Technologies',
         },
       });
       const chunks: Buffer[] = [];
@@ -212,7 +212,7 @@ export class ReceiptPdfService {
         .font('Helvetica')
         .fontSize(7.5)
         .fillColor('#475569')
-        .text('Thank you for dining with us! Powered by AutoNex.', {
+        .text('Thank you for dining with us! Powered by ORDINO — AutoNex Technologies', {
           align: 'center',
           width,
         });
