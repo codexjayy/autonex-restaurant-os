@@ -41,7 +41,7 @@ Following safe remediation (cleanly stopping orphan Next.js processes, clearing 
      - `next@15.5.29_@babel+core@7...js`
    - All other vendor chunks (`lucide-react@0.475.0_react@19.3.1.js`, `tailwind-merge`, etc.) were missing from disk.
 
-3. **Bundle Reference Mismatch:**
+3. **Bundle Reference Mismatch & Underlying Engine Abort:**
    - The compiled `apps/web/.next/server/app/dashboard/page.js` had been emitted earlier and still contained:
      ```javascript
      __webpack_require__.X(0, [
@@ -52,6 +52,9 @@ Following safe remediation (cleanly stopping orphan Next.js processes, clearing 
      ]);
      ```
    - When `/dashboard` was requested, the old `next dev` process loaded `dashboard/page.js`, which attempted to `require()` the missing vendor chunk on disk, throwing `ENOENT: no such file or directory, open '.../vendor-chunks/lucide-react@0.475.0_react@19.3.1.js'`.
+   - **Deep V8 Engine Root Cause:** Under Node.js v25.8.2, Webpack's disk cache serialization (`SerializerMiddleware`) encountered a known upstream V8 engine abort:  
+     `abort: Lazy deopt after a fast API call with return value is unsupported` inside `node:buffer:byteLength`.  
+     When this engine abort occurred mid-serialization, the vendor chunks folder was left incomplete on disk, leaving route manifests pointing to unwritten chunk files. Passing `--no-turbo-fast-api-calls` or running Node LTS (v20/v22) completely mitigates this V8 assertion.
 
 ---
 
@@ -140,3 +143,4 @@ Running 1 test using 1 worker
 - **Dependency Integrity:** Lucide version remained locked at `0.475.0` without alteration.
 - **Data Integrity:** Database records, seed data, and configuration files were untouched.
 - **Build Status:** Clean TypeScript typecheck and Next.js 15 production build passing with 100% success.
+
