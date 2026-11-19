@@ -7,7 +7,8 @@ test.describe('Milestone 1 Foundation Browser Flows', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByText('AutoNex Restaurant OS')).toBeVisible();
+    await expect(page.getByText('ORDINO')).toBeVisible();
+    await expect(page.getByText('Powered by AutoNex Technologies')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Register Your Restaurant' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Sign In' }).first().click();

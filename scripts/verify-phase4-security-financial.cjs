@@ -425,7 +425,7 @@ async function main() {
   const billsA = await requestJson('GET', `${API_BASE}/billing/bills`, null, {
     Authorization: `Bearer ${ownerToken}`,
   });
-  const firstBillA = billsA.data?.bills?.[0];
+  const firstBillA = Array.isArray(billsA.data) ? billsA.data[0] : billsA.data?.bills?.[0];
   if (firstBillA) {
     const crossBillReq = await requestJson('GET', `${API_BASE}/billing/bills/${firstBillA.id}`, null, {
       Authorization: `Bearer ${tenantBToken}`,

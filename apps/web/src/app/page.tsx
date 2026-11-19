@@ -44,11 +44,11 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-              AN
+              OR
             </div>
             <div>
-              <div className="text-base font-bold tracking-tight">AutoNex Restaurant OS</div>
-              <div className="text-xs text-muted-foreground">Build • Order • Serve • Manage</div>
+              <div className="text-base font-bold tracking-tight">ORDINO</div>
+              <div className="text-xs text-muted-foreground">Powered by AutoNex Technologies</div>
             </div>
           </div>
 
@@ -114,6 +114,20 @@ export default function HomePage() {
           })}
         </section>
       </main>
+
+      <footer className="border-t border-border bg-card/50 py-8 text-center text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
+          <p>© {new Date().getFullYear()} ORDINO — Powered by AutoNex Technologies. All rights reserved.</p>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="hover:underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:underline">
+              Terms of Service
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

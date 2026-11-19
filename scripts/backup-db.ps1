@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   ORDINO (Powered by AutoNex Technologies) — Automated Database Backup Script (PowerShell)
 .DESCRIPTION

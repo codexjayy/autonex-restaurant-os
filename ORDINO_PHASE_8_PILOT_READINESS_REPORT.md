@@ -163,3 +163,4 @@ In strict accordance with project requirements, automated software simulation is
 
 *ORDINO — Powered by AutoNex Technologies*  
 *Every Order. Every Operation. One Platform.*
+

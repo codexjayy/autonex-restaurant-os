@@ -152,3 +152,4 @@ All 27 automated checks in `scripts/verify-phase7-production-readiness.cjs` pass
 
 *ORDINO — Powered by AutoNex Technologies*  
 *Every Order. Every Operation. One Platform.*
+

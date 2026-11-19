@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   ORDINO (Powered by AutoNex Technologies) — Database Restore Utility (PowerShell)
 .DESCRIPTION
