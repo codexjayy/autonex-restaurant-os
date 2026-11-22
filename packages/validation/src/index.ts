@@ -5,11 +5,18 @@ export const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 export const PIN_REGEX = /^\d{4,6}$/;
 
 export const registerRestaurantSchema = z.object({
-  restaurantName: z.string().trim().min(2, 'Restaurant name must be at least 2 characters').max(120),
+  restaurantName: z
+    .string()
+    .trim()
+    .min(2, 'Restaurant name must be at least 2 characters')
+    .max(120),
   outletName: z.string().trim().min(2, 'Outlet name must be at least 2 characters').max(120),
   ownerName: z.string().trim().min(2, 'Owner name must be at least 2 characters').max(100),
   email: z.string().trim().email('Enter a valid email address').max(160),
-  phone: z.string().trim().regex(PHONE_REGEX, 'Enter a valid 10-15 digit phone number (e.g. +919876543210)'),
+  phone: z
+    .string()
+    .trim()
+    .regex(PHONE_REGEX, 'Enter a valid 10-15 digit phone number (e.g. +919876543210)'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -93,4 +100,3 @@ export type CreateOutletInput = z.infer<typeof createOutletSchema>;
 export type UpdateOutletInput = z.infer<typeof updateOutletSchema>;
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
-

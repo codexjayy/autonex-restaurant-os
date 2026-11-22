@@ -13,4 +13,3 @@ import { UsersController } from './users.controller';
   exports: [AuthService, JwtModule, PassportModule, JwtStrategy],
 })
 export class AuthModule {}
-

@@ -270,7 +270,8 @@ export default function TeamPage() {
                   Invite Staff Member
                 </CardTitle>
                 <CardDescription>
-                  Generates a cryptographically random 7-day invitation token scoped to your active outlet.
+                  Generates a cryptographically random 7-day invitation token scoped to your active
+                  outlet.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -509,7 +510,8 @@ export default function TeamPage() {
               Role-Based Access Control (RBAC) Matrix
             </CardTitle>
             <CardDescription>
-              System roles enforced by NestJS PermissionsGuard and backed by PostgreSQL roles & permissions.
+              System roles enforced by NestJS PermissionsGuard and backed by PostgreSQL roles &
+              permissions.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -538,4 +540,3 @@ export default function TeamPage() {
     </DashboardShell>
   );
 }
-

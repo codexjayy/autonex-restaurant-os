@@ -20,6 +20,7 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
 ## 2. Complete Repository Inventory
 
 ### 2.1 Monorepo Workspaces & Root Configuration
+
 - **Workspace Manager:** `pnpm@12.9.1` (`package.json`, `pnpm-workspace.yaml` with `apps/*` and `packages/*`)
 - **Turborepo:** **MISSING** — No `turbo.json` or `turbo` dependency; root scripts use sequential `pnpm --filter` and `pnpm -r`.
 - **Root Documentation (currently ungrouped at root, no `docs/` tree):**
@@ -37,11 +38,13 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
   - `.env` and `.env.example` — present; must never be overwritten.
 
 ### 2.2 Existing Packages
+
 - `packages/shared/` (`@autonex/shared`):
   - `src/enums.ts`, `src/money.ts`, `src/kds.ts`, `src/kds-sync.ts`, `src/session.ts`, `src/billing.ts`, `src/subscriptions.ts`
   - **Missing Milestone 1 packages:** `packages/database`, `packages/auth`, `packages/permissions`, `packages/ui`, `packages/validation`, `packages/types`.
 
 ### 2.3 Backend (`apps/api`)
+
 - **Entry & App Module:** `apps/api/src/main.ts` (`helmet`, `cookie-parser`, CORS with `credentials: true`, `ValidationPipe` with `whitelist` & `forbidNonWhitelisted`, global prefix `api/v1`, `rawBody: true`), `apps/api/src/app.module.ts` (`ConfigModule`, `ThrottlerModule`, global `HttpExceptionFilter`, `ThrottlerGuard`, `JwtAuthGuard`, `RolesGuard`, `TenantStatusGuard`, `TenantContextMiddleware`).
 - **Common Infrastructure (`apps/api/src/common/`):**
   - `config/env.validation.ts` — validates DB, JWT, QR, S3, Razorpay vars. **Missing** Redis/BullMQ env vars.
@@ -54,17 +57,20 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
   - Future-milestone modules already present and preserved: `menus`, `tables`, `sessions`, `ordering`, `kitchen` (includes `KitchenGateway` Socket.IO `/kds` namespace & `OutboxRelayService`), `billing`, `payments`, `subscriptions`.
 
 ### 2.4 Database (`prisma/`)
+
 - `prisma/schema.prisma` (949 lines): defines enums and 24 models across Phases 1–7 (`Tenant`, `Outlet`, `User`, `Membership`, `RefreshToken`, `AuditLog`, `Category`, `MenuItem`, `ModifierGroup`, `ModifierOption`, `RestaurantTable`, `TableQrToken`, `DiningSession`, `SessionGuest`, `Order`, `OrderItem`, `OrderEvent`, `OutboxEvent`, `Bill`, `BillLine`, `PaymentAttempt`, `PaymentAllocation`, `Refund`, `WebhookEvent`, `Plan`, `Subscription`, `SubscriptionInvoice`, `SupportCase`, `SupportCaseNote`).
 - `prisma/migrations/`: 7 applied migration folders (`20261111000000_phase1_foundation` through `20261111000600_phase7_super_admin_and_subscriptions`).
 - `prisma/rls-policies.sql`: creates `autonex_app` (`NOSUPERUSER NOBYPASSRLS`) and `autonex_admin` (`BYPASSRLS`), grants permissions, defines partial unique/hot-path indexes, and enforces `ENABLE` + `FORCE ROW LEVEL SECURITY` on `tenants` and tenant-owned tables.
 - `prisma/seed.ts`: upserts Super Admin, demo tenant `"Spice Junction Family Restaurant"`, primary outlet, 4 staff users/memberships, categories/items/modifiers, 6 tables + encrypted QR tokens, 3 SaaS plans, subscription, invoice, and sample support case. Uses inline `scryptSync`.
 
 ### 2.5 Frontend (`apps/web`)
+
 - Next.js 15 App Router + React 19 + Tailwind CSS 3 + `lucide-react`.
 - **Routes (`apps/web/src/app/`):** `/`, `/login`, `/register`, `/admin`, `/t/[token]`, `/dashboard` (`menu`, `tables`, `floor`, `billing`, `staff-order`, `kds`, `plan`).
 - **Components & Libs (`apps/web/src/components/`, `apps/web/src/lib/`):** `DashboardShell`, `SubscriptionBanner`, `DietaryBadge`, `KotPrintModal`, `MenuItemCustomizerModal`, `api-client.ts`, `cart-storage.ts`, `kds-i18n.ts`, `kds-sync.ts`.
 
 ### 2.6 Existing Tests (`apps/api/test/` & `packages/shared/src/*.spec.ts`)
+
 - `@autonex/shared`: `billing.spec.ts`, `kds.spec.ts`, `money.spec.ts`, `session.spec.ts`, `subscriptions.spec.ts` (14 passing unit tests).
 - `apps/api/test/`: 12 unit suites (`74` passing mocked tests: `auth.service.spec.ts` [6], `tenant-isolation.spec.ts` [8], `admin-phase7.spec.ts` [3], plus Phases 2–7 suites [57]) and 1 live DB RLS suite (`rls-integration.rls-spec.ts` [3 tests], skipped unless `test:rls` is run against live Postgres).
 - **Playwright E2E tests:** **MISSING**.
@@ -74,6 +80,7 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
 ## 3. Critical Bugs, Security Gaps & Milestone 1 Discrepancies
 
 ### 3.1 Critical Security & Isolation Bugs Found
+
 1. **Incomplete `TENANT_SCOPED_MODELS` in `PrismaService` (`apps/api/src/common/prisma/prisma.service.ts:8-25`):**
    - `TENANT_SCOPED_MODELS` only lists 16 models (`Outlet` .. `OutboxEvent`). It omits 10 Phase 6/7 tenant-owned models (`Bill`, `BillLine`, `PaymentAttempt`, `PaymentAllocation`, `Refund`, `WebhookEvent`, `Subscription`, `SubscriptionInvoice`, `SupportCase`, `SupportCaseNote`).
    - While PostgreSQL RLS protects them at the DB layer, Layer 1 Prisma `$extends` fails to auto-inject `tenantId` or throw cross-tenant `ForbiddenException` on those models. Any new Milestone 1 tenant-owned models must also be included.
@@ -90,6 +97,7 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
    - Ensure `env.validation.ts` rejects missing secrets outside `test` mode (already enforced for JWT/QR), and avoid hardcoded secret literals in runtime production paths.
 
 ### 3.2 Missing Database & Schema Foundation
+
 1. **Missing Normalized Milestone 1 Tables in `prisma/schema.prisma`:**
    - `tenant_settings` (1:1 per tenant, `tenant_id` scoped)
    - `outlet_settings` (1:1 per outlet, `tenant_id` scoped)
@@ -101,6 +109,7 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
    - Must apply `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` + tenant isolation policies in migration SQL and `prisma/rls-policies.sql` for all new tenant-owned tables (`tenant_settings`, `outlet_settings`, `invitations`, `sessions`).
 
 ### 3.3 Missing Backend Infrastructure & API Contracts
+
 1. **Redis & BullMQ Foundation Absent (`docker-compose.yml`, `apps/api`):**
    - `redis` in `docker-compose.yml` is gated behind `profiles: ["scale"]`. `ioredis`, `bullmq`, and `@nestjs/bullmq` are not installed.
    - Fix: Enable `redis` in default `docker-compose.yml`, add `REDIS_URL` config validation, implement `RedisModule` + `QueueModule` (`BullModule`) with `onboarding-events` / `audit-events` foundation queues and graceful test/offline handling.
@@ -113,6 +122,7 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
    - Currently only role-based checks (`@Roles`) exist. Add granular permission decorator & `PermissionsGuard` backed by `@autonex/permissions`.
 
 ### 3.4 Frontend, Package Structure & Testing Gaps
+
 1. **No `shadcn/ui` or `@autonex/ui`:** Current frontend uses bespoke Tailwind markup with hardcoded colors (`bg-brand-600`). Must configure Tailwind CSS design tokens (CSS variables), `shadcn/ui` (`components.json`), and shared `@autonex/ui` primitives (`Button`, `Input`, `Label`, `Card`, `Badge`, `Alert`, `Select`, `Separator`).
 2. **No Shared Zod Validation (`@autonex/validation`):** Login and Registration pages rely on browser HTML attributes (`required`, `minLength`) without structured Zod schema validation or shared DTO parity.
 3. **Owner Dashboard Shell Scope (`apps/web/src/components/dashboard-shell.tsx`):**
@@ -136,12 +146,11 @@ Measured strictly against **Milestone 1 Foundation Requirements**, the repositor
 
 ## 5. Baseline Verification Snapshot (Pre-Change)
 
-| Check | Result | Notes |
-| :--- | :--- | :--- |
-| `pnpm db:validate` | PASS (`exit 0`) | `prisma/schema.prisma` valid |
-| `pnpm -r lint` | PASS (`exit 0`) | `shared`, `web`, `api` clean |
-| `pnpm -r typecheck` | PASS (`exit 0`) | `shared`, `web`, `api` clean |
-| `pnpm -r test` | PASS (`exit 0`) | `@autonex/shared`: 14/14; `@autonex/api`: 74/74 across 12 suites |
-| `pnpm --filter @autonex/api test:rls` | NOT EXECUTED | No local PostgreSQL running on `localhost:5432` |
-| Playwright E2E | MISSING | `@playwright/test` not yet installed |
-
+| Check                                 | Result          | Notes                                                            |
+| :------------------------------------ | :-------------- | :--------------------------------------------------------------- |
+| `pnpm db:validate`                    | PASS (`exit 0`) | `prisma/schema.prisma` valid                                     |
+| `pnpm -r lint`                        | PASS (`exit 0`) | `shared`, `web`, `api` clean                                     |
+| `pnpm -r typecheck`                   | PASS (`exit 0`) | `shared`, `web`, `api` clean                                     |
+| `pnpm -r test`                        | PASS (`exit 0`) | `@autonex/shared`: 14/14; `@autonex/api`: 74/74 across 12 suites |
+| `pnpm --filter @autonex/api test:rls` | NOT EXECUTED    | No local PostgreSQL running on `localhost:5432`                  |
+| Playwright E2E                        | MISSING         | `@playwright/test` not yet installed                             |

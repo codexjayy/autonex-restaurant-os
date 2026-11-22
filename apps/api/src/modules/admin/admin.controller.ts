@@ -1,15 +1,9 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { SYSTEM_ROLE_SUPER_ADMIN } from '@autonex/shared';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   AddSupportNoteDto,
@@ -54,10 +48,7 @@ export class AdminController {
   }
 
   @Post('security/change-password')
-  changePassword(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: ChangePasswordDto,
-  ) {
+  changePassword(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ChangePasswordDto) {
     return this.authService.changeSuperAdminPassword(principal, dto);
   }
 
@@ -135,10 +126,7 @@ export class AdminController {
   }
 
   @Post('plans')
-  createPlan(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CreatePlanDto,
-  ) {
+  createPlan(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreatePlanDto) {
     return this.subscriptionsService.createPlan(principal, dto);
   }
 

@@ -137,7 +137,13 @@ test.describe('Milestone 1 Foundation Browser Flows', () => {
             outletId: currentOutletId,
             role: 'OWNER',
             tenantStatus: 'ACTIVE',
-            permissions: ['tenant:read', 'tenant:update', 'outlet:create', 'outlet:read', 'outlet:update'],
+            permissions: [
+              'tenant:read',
+              'tenant:update',
+              'outlet:create',
+              'outlet:read',
+              'outlet:update',
+            ],
             memberships: outlets.map((o) => ({
               membershipId: `mem-${o.id}`,
               tenantId,
@@ -169,7 +175,13 @@ test.describe('Milestone 1 Foundation Browser Flows', () => {
             outletId: currentOutletId,
             role: 'OWNER',
             tenantStatus: 'ACTIVE',
-            permissions: ['tenant:read', 'tenant:update', 'outlet:create', 'outlet:read', 'outlet:update'],
+            permissions: [
+              'tenant:read',
+              'tenant:update',
+              'outlet:create',
+              'outlet:read',
+              'outlet:update',
+            ],
             memberships: outlets.map((o) => ({
               membershipId: `mem-${o.id}`,
               tenantId,
@@ -597,4 +609,3 @@ test.describe('Milestone 1 Foundation Browser Flows', () => {
     await expect(page.getByTestId('overview-tenant-name')).toHaveText('Gujarat Spice Kitchen');
   });
 });
-

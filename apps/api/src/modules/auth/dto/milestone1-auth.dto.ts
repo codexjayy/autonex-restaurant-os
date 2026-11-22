@@ -74,4 +74,3 @@ export class UpdateProfileDto {
   @MaxLength(160)
   email?: string;
 }
-

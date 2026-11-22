@@ -87,7 +87,9 @@ async function main() {
   });
 
   if (!table) throw new Error('Table T1 not found');
-  console.log(`[PASS] Located active Table ${table.tableNumber} (${table.id}) at Outlet: ${table.outlet.name}`);
+  console.log(
+    `[PASS] Located active Table ${table.tableNumber} (${table.id}) at Outlet: ${table.outlet.name}`,
+  );
 
   // Ensure clean table session state
   await prisma.diningSession.updateMany({
@@ -124,7 +126,9 @@ async function main() {
       },
     },
   });
-  console.log('[PASS] Outlet branding saved: Cover Banner, Description, Opening Hours, Pure Veg=true, Theme Color, Social Links');
+  console.log(
+    '[PASS] Outlet branding saved: Cover Banner, Description, Opening Hours, Pure Veg=true, Theme Color, Social Links',
+  );
 
   const rawToken = 'vU6yGPiHWJMk4cpOGCb_RuOowMyqoDAv22DSnqneByc';
 
@@ -174,7 +178,8 @@ async function main() {
         outletId: table.outletId,
         categoryId: category.id,
         name: 'Paneer Tikka Angara',
-        description: 'Cottage cheese cubes marinated in fiery tandoori masala and grilled on red-hot coals.',
+        description:
+          'Cottage cheese cubes marinated in fiery tandoori masala and grilled on red-hot coals.',
         dietaryType: 'VEG',
         basePricePaise: 26000, // ₹260
         originalPricePaise: 32000, // ₹320 (Save ₹60 strike-through discount!)
@@ -227,13 +232,17 @@ async function main() {
       },
     });
   }
-  console.log(`[PASS] Dish "${dish.name}" configured: Selling ₹${dish.basePricePaise / 100}, Original ₹${dish.originalPricePaise / 100}, Bestseller=true, ChefSpecial=true, Allergens="${dish.allergens}"`);
+  console.log(
+    `[PASS] Dish "${dish.name}" configured: Selling ₹${dish.basePricePaise / 100}, Original ₹${dish.originalPricePaise / 100}, Bestseller=true, ChefSpecial=true, Allergens="${dish.allergens}"`,
+  );
 
   // 5. Test Public QR Endpoint
   console.log('\n--- 5. Querying GET /api/v1/public/qr/:token ---');
   const qrRes = await getJson(`http://localhost:4000/api/v1/public/qr/${rawToken}`);
   if (qrRes.status !== 200) {
-    throw new Error(`Failed to resolve public QR menu: HTTP ${qrRes.status} ${JSON.stringify(qrRes.data)}`);
+    throw new Error(
+      `Failed to resolve public QR menu: HTTP ${qrRes.status} ${JSON.stringify(qrRes.data)}`,
+    );
   }
 
   const { restaurant, categories } = qrRes.data;
@@ -265,11 +274,19 @@ async function main() {
   console.log('\nValidating Dish Badges, Discounts & Translations:');
   console.log(`  - Dish Name: "${returnedDish.name}"`);
   console.log(`  - Selling Price: ₹${returnedDish.basePricePaise / 100}`);
-  console.log(`  - Original Price: ₹${returnedDish.originalPricePaise / 100} (Discount: Save ₹${(returnedDish.originalPricePaise - returnedDish.basePricePaise) / 100})`);
-  console.log(`  - Badges: Bestseller=${returnedDish.isBestseller}, ChefSpecial=${returnedDish.isChefSpecial}, Recommended=${returnedDish.isRecommended}`);
+  console.log(
+    `  - Original Price: ₹${returnedDish.originalPricePaise / 100} (Discount: Save ₹${(returnedDish.originalPricePaise - returnedDish.basePricePaise) / 100})`,
+  );
+  console.log(
+    `  - Badges: Bestseller=${returnedDish.isBestseller}, ChefSpecial=${returnedDish.isChefSpecial}, Recommended=${returnedDish.isRecommended}`,
+  );
   console.log(`  - Allergens: "${returnedDish.allergens}"`);
-  console.log(`  - Hindi Translation: "${returnedDish.translationsJson?.hi?.name}" - "${returnedDish.translationsJson?.hi?.description}"`);
-  console.log(`  - Gujarati Translation: "${returnedDish.translationsJson?.gu?.name}" - "${returnedDish.translationsJson?.gu?.description}"`);
+  console.log(
+    `  - Hindi Translation: "${returnedDish.translationsJson?.hi?.name}" - "${returnedDish.translationsJson?.hi?.description}"`,
+  );
+  console.log(
+    `  - Gujarati Translation: "${returnedDish.translationsJson?.gu?.name}" - "${returnedDish.translationsJson?.gu?.description}"`,
+  );
 
   if (returnedDish.originalPricePaise !== 32000) throw new Error('originalPricePaise mismatch');
   if (!returnedDish.isBestseller || !returnedDish.isChefSpecial || !returnedDish.isRecommended) {
@@ -293,8 +310,13 @@ async function main() {
     { 'Idempotency-Key': `test-stock-${Date.now()}` },
   );
 
-  console.log(`  - Order submission attempt: HTTP ${orderRes.status}, Code: "${orderRes.data?.code}", Message: "${orderRes.data?.message}"`);
-  if ((orderRes.status !== 400 && orderRes.status !== 409) || orderRes.data?.code !== 'OUT_OF_STOCK') {
+  console.log(
+    `  - Order submission attempt: HTTP ${orderRes.status}, Code: "${orderRes.data?.code}", Message: "${orderRes.data?.message}"`,
+  );
+  if (
+    (orderRes.status !== 400 && orderRes.status !== 409) ||
+    orderRes.data?.code !== 'OUT_OF_STOCK'
+  ) {
     throw new Error(`Expected OUT_OF_STOCK error, got: ${JSON.stringify(orderRes.data)}`);
   }
   console.log('[PASS] Out-of-stock item strictly rejected by order processing service.');
@@ -328,22 +350,24 @@ async function main() {
   const pdfRes = await new Promise((resolve, reject) => {
     const parsed = new URL(`http://localhost:4000/api/v1/tables/${table.id}/qr-pdf`);
     const headers = ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {};
-    http.get(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port,
-        path: parsed.pathname + parsed.search,
-        headers,
-      },
-      (res) => {
-        const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
-          const buf = Buffer.concat(chunks);
-          resolve({ status: res.statusCode, headers: res.headers, buffer: buf });
-        });
-      },
-    ).on('error', reject);
+    http
+      .get(
+        {
+          hostname: parsed.hostname,
+          port: parsed.port,
+          path: parsed.pathname + parsed.search,
+          headers,
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (c) => chunks.push(c));
+          res.on('end', () => {
+            const buf = Buffer.concat(chunks);
+            resolve({ status: res.statusCode, headers: res.headers, buffer: buf });
+          });
+        },
+      )
+      .on('error', reject);
   });
 
   console.log(`  - Status: HTTP ${pdfRes.status}`);

@@ -158,7 +158,9 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
     $transaction: jest.fn(async (cb: any) => cb(mockPrismaService)),
     outlet: {
       findFirst: jest.fn(async (args: any) => {
-        return outlets.find((o) => o.id === args.where.id && o.tenantId === args.where.tenantId) || null;
+        return (
+          outlets.find((o) => o.id === args.where.id && o.tenantId === args.where.tenantId) || null
+        );
       }),
     },
     menuItem: {
@@ -238,7 +240,11 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
     },
     stockMovement: {
       create: jest.fn(async (args: any) => {
-        const movement = { id: `mov-${Date.now()}-${Math.random()}`, ...args.data, createdAt: new Date() };
+        const movement = {
+          id: `mov-${Date.now()}-${Math.random()}`,
+          ...args.data,
+          createdAt: new Date(),
+        };
         stockMovements.push(movement);
         return movement;
       }),
@@ -249,7 +255,8 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
           if (args.where.id && rec.id !== args.where.id) return false;
           if (args.where.tenantId && rec.tenantId !== args.where.tenantId) return false;
           if (args.where.menuItemId && rec.menuItemId !== args.where.menuItemId) return false;
-          if (args.where.isSubRecipe !== undefined && rec.isSubRecipe !== args.where.isSubRecipe) return false;
+          if (args.where.isSubRecipe !== undefined && rec.isSubRecipe !== args.where.isSubRecipe)
+            return false;
           return true;
         });
         if (!r) return null;
@@ -284,8 +291,10 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
         return recipes
           .filter((rec) => {
             if (rec.tenantId !== args.where.tenantId) return false;
-            if (args.where.isSubRecipe !== undefined && rec.isSubRecipe !== args.where.isSubRecipe) return false;
-            if (args.where.isActive !== undefined && rec.isActive !== args.where.isActive) return false;
+            if (args.where.isSubRecipe !== undefined && rec.isSubRecipe !== args.where.isSubRecipe)
+              return false;
+            if (args.where.isActive !== undefined && rec.isActive !== args.where.isActive)
+              return false;
             return true;
           })
           .map((r) => ({
@@ -433,7 +442,8 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
                             .filter((ri) => ri.recipeId === r.id)
                             .map((ri) => ({
                               ...ri,
-                              inventoryItem: inventoryItems.find((ii) => ii.id === ri.inventoryItemId) || null,
+                              inventoryItem:
+                                inventoryItems.find((ii) => ii.id === ri.inventoryItemId) || null,
                               subRecipe: recipes.find((sub) => sub.id === ri.subRecipeId) || null,
                             })),
                         }
@@ -492,10 +502,7 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   beforeEach(async () => {
     resetMockDb();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        RecipesService,
-        { provide: PrismaService, useValue: mockPrismaService },
-      ],
+      providers: [RecipesService, { provide: PrismaService, useValue: mockPrismaService }],
     }).compile();
 
     service = module.get<RecipesService>(RecipesService);
@@ -506,33 +513,38 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   // ==========================================================================
   describe('Recipe Creation & Ingredient Costing', () => {
     it('1. Successfully creates a recipe for a menu item with multiple ingredients', async () => {
-      const res = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala Standard',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        servingSize: '1 Handi (350g)',
-        prepInstructions: 'Slow cook tomato gravy with butter and fresh paneer cubes.',
-        items: [
-          {
-            inventoryItemId: 'inv-paneer',
-            quantity: 200,
-            unit: InventoryUnit.GRAM, // Base unit is KG, conversion applies!
-            wastePercentage: 5, // 5% trimming waste
-          },
-          {
-            inventoryItemId: 'inv-butter',
-            quantity: 50,
-            unit: InventoryUnit.GRAM,
-            wastePercentage: 0,
-          },
-          {
-            inventoryItemId: 'inv-cream',
-            quantity: 30,
-            unit: InventoryUnit.ML,
-            wastePercentage: 0,
-          },
-        ],
-      }, mockMembershipId);
+      const res = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala Standard',
+          menuItemId: 'menu-item-paneer-butter-masala',
+          yieldServings: 1,
+          servingSize: '1 Handi (350g)',
+          prepInstructions: 'Slow cook tomato gravy with butter and fresh paneer cubes.',
+          items: [
+            {
+              inventoryItemId: 'inv-paneer',
+              quantity: 200,
+              unit: InventoryUnit.GRAM, // Base unit is KG, conversion applies!
+              wastePercentage: 5, // 5% trimming waste
+            },
+            {
+              inventoryItemId: 'inv-butter',
+              quantity: 50,
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+            {
+              inventoryItemId: 'inv-cream',
+              quantity: 30,
+              unit: InventoryUnit.ML,
+              wastePercentage: 0,
+            },
+          ],
+        },
+        mockMembershipId,
+      );
 
       expect(res).toBeDefined();
       expect(res.name).toBe('Paneer Butter Masala Standard');
@@ -548,23 +560,11 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
 
     it('2. Prevents creating a duplicate recipe for the same menu item', async () => {
       // First creation
-      await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala Standard',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        items: [
-          {
-            inventoryItemId: 'inv-paneer',
-            quantity: 200,
-            unit: InventoryUnit.GRAM,
-          },
-        ],
-      }, mockMembershipId);
-
-      // Attempt second creation for same menu item
-      await expect(
-        service.createRecipe(mockTenantId, mockOutletA, {
-          name: 'Another Paneer Recipe',
+      await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala Standard',
           menuItemId: 'menu-item-paneer-butter-masala',
           yieldServings: 1,
           items: [
@@ -574,29 +574,61 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
               unit: InventoryUnit.GRAM,
             },
           ],
-        }, mockMembershipId),
+        },
+        mockMembershipId,
+      );
+
+      // Attempt second creation for same menu item
+      await expect(
+        service.createRecipe(
+          mockTenantId,
+          mockOutletA,
+          {
+            name: 'Another Paneer Recipe',
+            menuItemId: 'menu-item-paneer-butter-masala',
+            yieldServings: 1,
+            items: [
+              {
+                inventoryItemId: 'inv-paneer',
+                quantity: 200,
+                unit: InventoryUnit.GRAM,
+              },
+            ],
+          },
+          mockMembershipId,
+        ),
       ).rejects.toThrow(ConflictException);
     });
 
     it('3. Rejects recipe creation with foreign/unauthorized tenant menu item or ingredient', async () => {
       // Foreign menu item
       await expect(
-        service.createRecipe(mockTenantId, mockOutletA, {
-          name: 'Hacked Recipe',
-          menuItemId: 'menu-item-foreign',
-          yieldServings: 1,
-          items: [{ inventoryItemId: 'inv-paneer', quantity: 100, unit: InventoryUnit.GRAM }],
-        }, mockMembershipId),
+        service.createRecipe(
+          mockTenantId,
+          mockOutletA,
+          {
+            name: 'Hacked Recipe',
+            menuItemId: 'menu-item-foreign',
+            yieldServings: 1,
+            items: [{ inventoryItemId: 'inv-paneer', quantity: 100, unit: InventoryUnit.GRAM }],
+          },
+          mockMembershipId,
+        ),
       ).rejects.toThrow(NotFoundException);
 
       // Foreign ingredient item
       await expect(
-        service.createRecipe(mockTenantId, mockOutletA, {
-          name: 'Hacked Recipe',
-          menuItemId: 'menu-item-dal-makhani',
-          yieldServings: 1,
-          items: [{ inventoryItemId: 'inv-foreign', quantity: 10, unit: InventoryUnit.GRAM }],
-        }, mockMembershipId),
+        service.createRecipe(
+          mockTenantId,
+          mockOutletA,
+          {
+            name: 'Hacked Recipe',
+            menuItemId: 'menu-item-dal-makhani',
+            yieldServings: 1,
+            items: [{ inventoryItemId: 'inv-foreign', quantity: 10, unit: InventoryUnit.GRAM }],
+          },
+          mockMembershipId,
+        ),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -606,27 +638,32 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   // ==========================================================================
   describe('Sub-Recipes (Prep Batches) & Circular Checks', () => {
     it('4. Successfully creates a sub-recipe (Tomato Makhani Gravy batch)', async () => {
-      const gravy = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Makhani Gravy Base 5L Batch',
-        isSubRecipe: true,
-        menuItemId: undefined,
-        yieldServings: 5,
-        servingSize: '1 Litre base batch',
-        items: [
-          {
-            inventoryItemId: 'inv-tomatoes',
-            quantity: 6, // 6 kg
-            unit: InventoryUnit.KG,
-            wastePercentage: 10, // 10% pulp waste
-          },
-          {
-            inventoryItemId: 'inv-butter',
-            quantity: 500, // 500 g
-            unit: InventoryUnit.GRAM,
-            wastePercentage: 0,
-          },
-        ],
-      }, mockMembershipId);
+      const gravy = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Makhani Gravy Base 5L Batch',
+          isSubRecipe: true,
+          menuItemId: undefined,
+          yieldServings: 5,
+          servingSize: '1 Litre base batch',
+          items: [
+            {
+              inventoryItemId: 'inv-tomatoes',
+              quantity: 6, // 6 kg
+              unit: InventoryUnit.KG,
+              wastePercentage: 10, // 10% pulp waste
+            },
+            {
+              inventoryItemId: 'inv-butter',
+              quantity: 500, // 500 g
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+          ],
+        },
+        mockMembershipId,
+      );
 
       expect(gravy.isSubRecipe).toBe(true);
       expect(gravy.menuItemId).toBeNull();
@@ -635,37 +672,57 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
 
     it('5. Allows parent recipe to use sub-recipe and computes nested cost accurately', async () => {
       // Create sub-recipe: 5L Gravy Batch
-      const gravy = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Makhani Gravy Base',
-        isSubRecipe: true,
-        yieldServings: 5,
-        items: [
-          { inventoryItemId: 'inv-tomatoes', quantity: 6, unit: InventoryUnit.KG, wastePercentage: 10 },
-          { inventoryItemId: 'inv-butter', quantity: 500, unit: InventoryUnit.GRAM, wastePercentage: 0 },
-        ],
-      }, mockMembershipId);
+      const gravy = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Makhani Gravy Base',
+          isSubRecipe: true,
+          yieldServings: 5,
+          items: [
+            {
+              inventoryItemId: 'inv-tomatoes',
+              quantity: 6,
+              unit: InventoryUnit.KG,
+              wastePercentage: 10,
+            },
+            {
+              inventoryItemId: 'inv-butter',
+              quantity: 500,
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+          ],
+        },
+        mockMembershipId,
+      );
 
       // Now create parent recipe using 250 ML of this gravy
-      const dish = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Dal Makhani with Gravy Base',
-        menuItemId: 'menu-item-dal-makhani',
-        yieldServings: 1,
-        servingSize: '1 Portion',
-        items: [
-          {
-            subRecipeId: gravy.id,
-            quantity: 250,
-            unit: InventoryUnit.ML,
-            wastePercentage: 0,
-          },
-          {
-            inventoryItemId: 'inv-butter',
-            quantity: 30,
-            unit: InventoryUnit.GRAM,
-            wastePercentage: 0,
-          },
-        ],
-      }, mockMembershipId);
+      const dish = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Dal Makhani with Gravy Base',
+          menuItemId: 'menu-item-dal-makhani',
+          yieldServings: 1,
+          servingSize: '1 Portion',
+          items: [
+            {
+              subRecipeId: gravy.id,
+              quantity: 250,
+              unit: InventoryUnit.ML,
+              wastePercentage: 0,
+            },
+            {
+              inventoryItemId: 'inv-butter',
+              quantity: 30,
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+          ],
+        },
+        mockMembershipId,
+      );
 
       expect(dish.items.length).toBe(2);
 
@@ -677,18 +734,29 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
     });
 
     it('6. Rejects circular dependencies between sub-recipes', async () => {
-      const subA = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Sub-Recipe A',
-        isSubRecipe: true,
-        yieldServings: 1,
-        items: [{ inventoryItemId: 'inv-butter', quantity: 100, unit: InventoryUnit.GRAM }],
-      }, mockMembershipId);
+      const subA = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Sub-Recipe A',
+          isSubRecipe: true,
+          yieldServings: 1,
+          items: [{ inventoryItemId: 'inv-butter', quantity: 100, unit: InventoryUnit.GRAM }],
+        },
+        mockMembershipId,
+      );
 
       // Attempt to link subA to itself
       await expect(
-        service.updateRecipe(mockTenantId, mockOutletA, subA.id, {
-          items: [{ subRecipeId: subA.id, quantity: 1, unit: InventoryUnit.KG }],
-        }, mockMembershipId),
+        service.updateRecipe(
+          mockTenantId,
+          mockOutletA,
+          subA.id,
+          {
+            items: [{ subRecipeId: subA.id, quantity: 1, unit: InventoryUnit.KG }],
+          },
+          mockMembershipId,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -698,22 +766,33 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   // ==========================================================================
   describe('Recipe Versioning & History', () => {
     it('7. Updating recipe items increments version number and saves historical snapshot', async () => {
-      const created = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        items: [{ inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM }],
-      }, mockMembershipId);
+      const created = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala',
+          menuItemId: 'menu-item-paneer-butter-masala',
+          yieldServings: 1,
+          items: [{ inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM }],
+        },
+        mockMembershipId,
+      );
       expect(created.version).toBe(1);
 
       // Update recipe with extra butter
-      const updated = await service.updateRecipe(mockTenantId, mockOutletA, created.id, {
-        items: [
-          { inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM },
-          { inventoryItemId: 'inv-butter', quantity: 50, unit: InventoryUnit.GRAM },
-        ],
-        changeReason: 'Added butter garnish as per chef review',
-      }, mockMembershipId);
+      const updated = await service.updateRecipe(
+        mockTenantId,
+        mockOutletA,
+        created.id,
+        {
+          items: [
+            { inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM },
+            { inventoryItemId: 'inv-butter', quantity: 50, unit: InventoryUnit.GRAM },
+          ],
+          changeReason: 'Added butter garnish as per chef review',
+        },
+        mockMembershipId,
+      );
 
       expect(updated.version).toBe(2);
       expect(updated.items.length).toBe(2);
@@ -727,16 +806,27 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
     });
 
     it('8. Toggling recipe active state preserves version if items do not change', async () => {
-      const created = await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        items: [{ inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM }],
-      }, mockMembershipId);
+      const created = await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala',
+          menuItemId: 'menu-item-paneer-butter-masala',
+          yieldServings: 1,
+          items: [{ inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM }],
+        },
+        mockMembershipId,
+      );
 
-      const updated = await service.updateRecipe(mockTenantId, mockOutletA, created.id, {
-        isActive: false,
-      }, mockMembershipId);
+      const updated = await service.updateRecipe(
+        mockTenantId,
+        mockOutletA,
+        created.id,
+        {
+          isActive: false,
+        },
+        mockMembershipId,
+      );
 
       expect(updated.isActive).toBe(false);
       expect(updated.version).toBe(1); // Not incremented because items didn't change
@@ -749,15 +839,30 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   describe('Order Consumption Preview & Controlled Stock Deduction', () => {
     beforeEach(async () => {
       // Create recipe for Paneer Butter Masala (200g paneer, 50g butter)
-      await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala Recipe',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        items: [
-          { inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM, wastePercentage: 0 },
-          { inventoryItemId: 'inv-butter', quantity: 50, unit: InventoryUnit.GRAM, wastePercentage: 0 },
-        ],
-      }, mockMembershipId);
+      await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala Recipe',
+          menuItemId: 'menu-item-paneer-butter-masala',
+          yieldServings: 1,
+          items: [
+            {
+              inventoryItemId: 'inv-paneer',
+              quantity: 200,
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+            {
+              inventoryItemId: 'inv-butter',
+              quantity: 50,
+              unit: InventoryUnit.GRAM,
+              wastePercentage: 0,
+            },
+          ],
+        },
+        mockMembershipId,
+      );
 
       // Mock an order with 2 portions of Paneer Butter Masala
       orders.push({
@@ -800,17 +905,30 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
     });
 
     it('10. Deducts inventory stock accurately with CONSUMPTION ledger movements', async () => {
-      const initialPaneerStock = outletStocks.find((s) => s.inventoryItemId === 'inv-paneer')?.currentQuantity;
-      const initialButterStock = outletStocks.find((s) => s.inventoryItemId === 'inv-butter')?.currentQuantity;
+      const initialPaneerStock = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-paneer',
+      )?.currentQuantity;
+      const initialButterStock = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-butter',
+      )?.currentQuantity;
 
-      const result = await service.deductOrderStock(mockTenantId, mockOutletA, 'order-101', mockMembershipId);
+      const result = await service.deductOrderStock(
+        mockTenantId,
+        mockOutletA,
+        'order-101',
+        mockMembershipId,
+      );
 
       expect(result.status).toBe(StockDeductionStatus.DEDUCTED);
       expect(result.itemCount).toBe(2);
 
       // Verify outlet stocks decremented
-      const updatedPaneerStock = outletStocks.find((s) => s.inventoryItemId === 'inv-paneer')?.currentQuantity;
-      const updatedButterStock = outletStocks.find((s) => s.inventoryItemId === 'inv-butter')?.currentQuantity;
+      const updatedPaneerStock = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-paneer',
+      )?.currentQuantity;
+      const updatedButterStock = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-butter',
+      )?.currentQuantity;
 
       expect(updatedPaneerStock).toBeCloseTo(initialPaneerStock - 0.4);
       expect(updatedButterStock).toBeCloseTo(initialButterStock - 100);
@@ -835,7 +953,9 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
       // First deduct
       await service.deductOrderStock(mockTenantId, mockOutletA, 'order-101', mockMembershipId);
 
-      const stockBeforeReversal = outletStocks.find((s) => s.inventoryItemId === 'inv-paneer')?.currentQuantity;
+      const stockBeforeReversal = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-paneer',
+      )?.currentQuantity;
 
       // Now reverse
       const reversal = await service.reverseOrderStockDeduction(
@@ -849,11 +969,15 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
       expect(reversal.status).toBe(StockDeductionStatus.REVERSED);
 
       // Verify stock restored
-      const stockAfterReversal = outletStocks.find((s) => s.inventoryItemId === 'inv-paneer')?.currentQuantity;
+      const stockAfterReversal = outletStocks.find(
+        (s) => s.inventoryItemId === 'inv-paneer',
+      )?.currentQuantity;
       expect(stockAfterReversal).toBeCloseTo(stockBeforeReversal + 0.4);
 
       // Verify reversal ADDITION movements
-      const additionMovements = stockMovements.filter((m) => m.movementType === StockMovementType.ADDITION);
+      const additionMovements = stockMovements.filter(
+        (m) => m.movementType === StockMovementType.ADDITION,
+      );
       expect(additionMovements.length).toBe(2);
       expect(additionMovements[0].reason).toContain('Customer cancelled order');
     });
@@ -899,25 +1023,35 @@ describe('Recipes & Food Costing Service (Phase 9)', () => {
   describe('Dashboard Metrics & Food Cost Analytics', () => {
     it('14. Computes comprehensive recipe dashboard metrics and identifies low margin dishes', async () => {
       // Create high-margin recipe (Paneer Butter Masala: Cost ~₹100, Selling ₹350 -> Food Cost ~28.5%, Margin ~71.5%)
-      await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Paneer Butter Masala',
-        menuItemId: 'menu-item-paneer-butter-masala',
-        yieldServings: 1,
-        items: [
-          { inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM },
-          { inventoryItemId: 'inv-butter', quantity: 50, unit: InventoryUnit.GRAM },
-        ],
-      }, mockMembershipId);
+      await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Paneer Butter Masala',
+          menuItemId: 'menu-item-paneer-butter-masala',
+          yieldServings: 1,
+          items: [
+            { inventoryItemId: 'inv-paneer', quantity: 200, unit: InventoryUnit.GRAM },
+            { inventoryItemId: 'inv-butter', quantity: 50, unit: InventoryUnit.GRAM },
+          ],
+        },
+        mockMembershipId,
+      );
 
       // Create low-margin recipe (Dal Makhani: Cost ₹220, Selling ₹280 -> Food Cost ~78.5%, Margin ~21.5% - Low margin warning!)
-      await service.createRecipe(mockTenantId, mockOutletA, {
-        name: 'Expensive Dal Makhani',
-        menuItemId: 'menu-item-dal-makhani',
-        yieldServings: 1,
-        items: [
-          { inventoryItemId: 'inv-butter', quantity: 400, unit: InventoryUnit.GRAM }, // 400g * 0.55 = ₹220
-        ],
-      }, mockMembershipId);
+      await service.createRecipe(
+        mockTenantId,
+        mockOutletA,
+        {
+          name: 'Expensive Dal Makhani',
+          menuItemId: 'menu-item-dal-makhani',
+          yieldServings: 1,
+          items: [
+            { inventoryItemId: 'inv-butter', quantity: 400, unit: InventoryUnit.GRAM }, // 400g * 0.55 = ₹220
+          ],
+        },
+        mockMembershipId,
+      );
 
       const overview = await service.getDashboardOverview(mockTenantId, mockOutletA);
 

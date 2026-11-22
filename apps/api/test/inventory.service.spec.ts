@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { InventoryUnit, StockMovementType, StockTransferStatus } from '@autonex/shared';
 import { PrismaService } from '../src/common/prisma/prisma.service';
@@ -48,7 +53,11 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
           categories.find((c) => {
             if (args.where.id && c.id !== args.where.id) return false;
             if (args.where.tenantId && c.tenantId !== args.where.tenantId) return false;
-            if (args.where.name?.equals && c.name.toLowerCase() !== args.where.name.equals.toLowerCase()) return false;
+            if (
+              args.where.name?.equals &&
+              c.name.toLowerCase() !== args.where.name.equals.toLowerCase()
+            )
+              return false;
             return true;
           }) || null
         );
@@ -81,7 +90,11 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
           .map((i) => ({
             ...i,
             category: categories.find((c) => c.id === i.categoryId) || null,
-            outletStocks: outletStocks.filter((s) => s.inventoryItemId === i.id && s.outletId === args.where?.outletStocks?.where?.outletId),
+            outletStocks: outletStocks.filter(
+              (s) =>
+                s.inventoryItemId === i.id &&
+                s.outletId === args.where?.outletStocks?.where?.outletId,
+            ),
           }));
       }),
       findFirst: jest.fn(async (args: any) => {
@@ -95,7 +108,12 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
         return {
           ...item,
           category: categories.find((c) => c.id === item.categoryId) || null,
-          outletStocks: outletStocks.filter((s) => s.inventoryItemId === item.id && (!args.include?.outletStocks?.where?.outletId || s.outletId === args.include.outletStocks.where.outletId)),
+          outletStocks: outletStocks.filter(
+            (s) =>
+              s.inventoryItemId === item.id &&
+              (!args.include?.outletStocks?.where?.outletId ||
+                s.outletId === args.include.outletStocks.where.outletId),
+          ),
           movements: movements.filter((m) => m.inventoryItemId === item.id),
         };
       }),
@@ -124,7 +142,11 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
       findUnique: jest.fn(async (args: any) => {
         const query = args.where.outletId_inventoryItemId;
         if (query) {
-          return outletStocks.find((s) => s.outletId === query.outletId && s.inventoryItemId === query.inventoryItemId) || null;
+          return (
+            outletStocks.find(
+              (s) => s.outletId === query.outletId && s.inventoryItemId === query.inventoryItemId,
+            ) || null
+          );
         }
         return outletStocks.find((s) => s.id === args.where.id) || null;
       }),
@@ -173,11 +195,18 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
           }));
       }),
       count: jest.fn(async (args: any) => {
-        return movements.filter((m) => m.tenantId === args.where.tenantId && m.outletId === args.where.outletId).length;
+        return movements.filter(
+          (m) => m.tenantId === args.where.tenantId && m.outletId === args.where.outletId,
+        ).length;
       }),
       aggregate: jest.fn(async (args: any) => {
         const total = movements
-          .filter((m) => m.tenantId === args.where.tenantId && m.outletId === args.where.outletId && m.movementType === args.where.movementType)
+          .filter(
+            (m) =>
+              m.tenantId === args.where.tenantId &&
+              m.outletId === args.where.outletId &&
+              m.movementType === args.where.movementType,
+          )
           .reduce((sum, m) => sum + m.totalCostPaise, 0);
         return { _sum: { totalCostPaise: total } };
       }),
@@ -195,7 +224,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
         return transfer;
       }),
       findFirst: jest.fn(async (args: any) => {
-        const t = transfers.find((tr) => tr.id === args.where.id && tr.tenantId === args.where.tenantId);
+        const t = transfers.find(
+          (tr) => tr.id === args.where.id && tr.tenantId === args.where.tenantId,
+        );
         if (!t) return null;
         return {
           ...t,
@@ -251,7 +282,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
     },
     outlet: {
       findFirst: jest.fn(async (args: any) => {
-        return outlets.find((o) => o.id === args.where.id && o.tenantId === args.where.tenantId) || null;
+        return (
+          outlets.find((o) => o.id === args.where.id && o.tenantId === args.where.tenantId) || null
+        );
       }),
     },
     $transaction: jest.fn(async (callback: any) => {
@@ -262,10 +295,7 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
   beforeEach(async () => {
     resetMockDb();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        InventoryService,
-        { provide: PrismaService, useValue: mockPrismaService },
-      ],
+      providers: [InventoryService, { provide: PrismaService, useValue: mockPrismaService }],
     }).compile();
 
     service = module.get<InventoryService>(InventoryService);
@@ -290,9 +320,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
   it('2. Prevents duplicate category names within the same tenant', async () => {
     await service.createCategory(mockTenantId, { name: 'Dairy' });
 
-    await expect(
-      service.createCategory(mockTenantId, { name: 'dairy' }),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.createCategory(mockTenantId, { name: 'dairy' })).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   // ==========================================================================
@@ -508,7 +538,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
     expect(transfer.status).toBe(StockTransferStatus.PENDING);
 
     // Source outlet stock deducted immediately (20 - 8 = 12)
-    const sourceStock = outletStocks.find((s) => s.outletId === mockOutletA && s.inventoryItemId === item.id);
+    const sourceStock = outletStocks.find(
+      (s) => s.outletId === mockOutletA && s.inventoryItemId === item.id,
+    );
     expect(sourceStock.currentQuantity).toBe(12);
 
     // TRANSFER_OUT movement written
@@ -568,7 +600,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
     expect(completed.status).toBe(StockTransferStatus.COMPLETED);
 
     // Destination outlet stock should now have 15 KG
-    const targetStock = outletStocks.find((s) => s.outletId === mockOutletB && s.inventoryItemId === item.id);
+    const targetStock = outletStocks.find(
+      (s) => s.outletId === mockOutletB && s.inventoryItemId === item.id,
+    );
     expect(targetStock.currentQuantity).toBe(15);
 
     // TRANSFER_IN movement written on target outlet
@@ -656,9 +690,9 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
     });
 
     // Tenant B attempts to fetch Tenant A item
-    await expect(
-      service.getItemById(tenantB, mockOutletA, item.id),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.getItemById(tenantB, mockOutletA, item.id)).rejects.toThrow(
+      NotFoundException,
+    );
 
     // Tenant B attempts to adjust Tenant A item
     await expect(
@@ -671,4 +705,3 @@ describe('Inventory & Stock Management Service (Phase 8)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 });
-

@@ -124,7 +124,11 @@ describe('ServiceRequestsService', () => {
     },
     diningSession: {
       findFirst: jest.fn(async (args: any) => {
-        return sessionsDb.find((s) => s.tableId === args.where.tableId && s.status !== DiningSessionStatus.CLOSED) || null;
+        return (
+          sessionsDb.find(
+            (s) => s.tableId === args.where.tableId && s.status !== DiningSessionStatus.CLOSED,
+          ) || null
+        );
       }),
       update: jest.fn(async (args: any) => {
         const idx = sessionsDb.findIndex((s) => s.id === args.where.id);
@@ -152,9 +156,13 @@ describe('ServiceRequestsService', () => {
 
   beforeEach(async () => {
     serviceRequestsDb = [];
-    sessionsDb = [{ id: sessionId, tenantId, outletId, tableId, status: DiningSessionStatus.ACTIVE }];
+    sessionsDb = [
+      { id: sessionId, tenantId, outletId, tableId, status: DiningSessionStatus.ACTIVE },
+    ];
     tablesDb = [{ id: tableId, status: TableStatus.AVAILABLE }];
-    outletSettingsDb = [{ outletId, qrOrderingEnabled: true, serviceRequestsEnabled: true, defaultLanguage: 'en' }];
+    outletSettingsDb = [
+      { outletId, qrOrderingEnabled: true, serviceRequestsEnabled: true, defaultLanguage: 'en' },
+    ];
     jest.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
@@ -345,7 +353,9 @@ describe('ServiceRequestsService', () => {
         type: ServiceRequestType.WATER,
       });
 
-      const publicRequests = await service.getPublicTableRequests('valid-token-12345678901234567890');
+      const publicRequests = await service.getPublicTableRequests(
+        'valid-token-12345678901234567890',
+      );
       expect(publicRequests.length).toBe(1);
       expect(publicRequests[0]!.type).toBe(ServiceRequestType.WATER);
       expect(publicRequests[0]!.status).toBe(ServiceRequestStatus.NEW);

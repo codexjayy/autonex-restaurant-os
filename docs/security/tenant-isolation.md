@@ -25,4 +25,3 @@ AutoNex Restaurant OS uses **defense-in-depth multi-tenant isolation** so a bug 
 - `JwtAuthGuard` derives `tenantId`, `outletId`, `role`, and `isSuperAdmin` exclusively from signed JWT claims — client `x-tenant-id` header spoofing is rejected with `403 FORBIDDEN`.
 - `PermissionsGuard` enforces `@RequirePermissions(...)` per action; `RolesGuard` enforces `@Roles(...)`.
 - `Outlet` switching (`POST /api/v1/auth/switch-outlet`) verifies an active, non-deleted `Membership` inside the caller's own `tenantId` before issuing updated outlet-scoped tokens.
-

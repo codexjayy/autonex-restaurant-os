@@ -13,15 +13,7 @@ import {
   type StockMovementSummaryDto,
   type StockTransferSummaryDto,
 } from '@/lib/api-client';
-import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Label,
-} from '@autonex/ui';
+import { Alert, AlertDescription, Badge, Button, Card, Input, Label } from '@autonex/ui';
 import {
   AlertCircle,
   AlertTriangle,
@@ -133,7 +125,9 @@ export default function InventoryPage() {
   // Filtering States
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('ALL');
-  const [stockStatusFilter, setStockStatusFilter] = useState<'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'IN_STOCK'>('ALL');
+  const [stockStatusFilter, setStockStatusFilter] = useState<
+    'ALL' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'IN_STOCK'
+  >('ALL');
   const [movementTypeFilter, setMovementTypeFilter] = useState<string>('ALL');
 
   // Modal Visibility States
@@ -239,8 +233,7 @@ export default function InventoryPage() {
       const matchesCat =
         selectedCategoryFilter === 'ALL' || item.categoryId === selectedCategoryFilter;
 
-      const matchesStatus =
-        stockStatusFilter === 'ALL' || item.stockStatus === stockStatusFilter;
+      const matchesStatus = stockStatusFilter === 'ALL' || item.stockStatus === stockStatusFilter;
 
       return matchesSearch && matchesCat && matchesStatus;
     });
@@ -518,7 +511,8 @@ export default function InventoryPage() {
               </h1>
             </div>
             <p className="text-sm text-slate-500 mt-1">
-              Real-time ingredient tracking, weighted average food costing, inter-branch transfers & audit trails.
+              Real-time ingredient tracking, weighted average food costing, inter-branch transfers &
+              audit trails.
             </p>
           </div>
 
@@ -592,9 +586,14 @@ export default function InventoryPage() {
           <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <AlertDescription className="text-emerald-800 font-medium">{successMsg}</AlertDescription>
+              <AlertDescription className="text-emerald-800 font-medium">
+                {successMsg}
+              </AlertDescription>
             </div>
-            <button onClick={() => setSuccessMsg(null)} className="text-emerald-500 hover:text-emerald-700">
+            <button
+              onClick={() => setSuccessMsg(null)}
+              className="text-emerald-500 hover:text-emerald-700"
+            >
               <X className="w-4 h-4" />
             </button>
           </Alert>
@@ -848,13 +847,15 @@ export default function InventoryPage() {
                                   isOutOfStock
                                     ? 'text-rose-600'
                                     : isLowStock
-                                    ? 'text-amber-600'
-                                    : 'text-slate-900'
+                                      ? 'text-amber-600'
+                                      : 'text-slate-900'
                                 }`}
                               >
                                 {item.currentStock ?? 0}
                               </span>{' '}
-                              <span className="text-xs text-slate-500">{item.unit.toLowerCase()}</span>
+                              <span className="text-xs text-slate-500">
+                                {item.unit.toLowerCase()}
+                              </span>
                               {item.storageUnit && item.conversionFactor > 1 && (
                                 <div className="text-[11px] text-slate-400">
                                   ≈ {((item.currentStock ?? 0) / item.conversionFactor).toFixed(2)}{' '}
@@ -983,19 +984,23 @@ export default function InventoryPage() {
                       <tr>
                         <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
                           <Clock className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                          <p className="font-medium text-slate-600">No stock movements recorded yet</p>
+                          <p className="font-medium text-slate-600">
+                            No stock movements recorded yet
+                          </p>
                           <p className="text-xs mt-1">
-                            Movements are automatically logged whenever stock is received, adjusted, or transferred.
+                            Movements are automatically logged whenever stock is received, adjusted,
+                            or transferred.
                           </p>
                         </td>
                       </tr>
                     ) : (
                       filteredMovements.map((mov) => {
-                        const meta =
-                          MOVEMENT_TYPE_BADGES[mov.movementType as StockMovementType] || {
-                            label: mov.movementType,
-                            color: 'bg-gray-100 text-gray-800 border-gray-200',
-                          };
+                        const meta = MOVEMENT_TYPE_BADGES[
+                          mov.movementType as StockMovementType
+                        ] || {
+                          label: mov.movementType,
+                          color: 'bg-gray-100 text-gray-800 border-gray-200',
+                        };
                         const isPositive = mov.quantityDelta > 0;
 
                         return (
@@ -1010,9 +1015,7 @@ export default function InventoryPage() {
                               {mov.itemName}
                             </td>
                             <td className="px-4 py-3.5">
-                              <Badge className={`text-xs border ${meta.color}`}>
-                                {meta.label}
-                              </Badge>
+                              <Badge className={`text-xs border ${meta.color}`}>{meta.label}</Badge>
                             </td>
                             <td className="px-4 py-3.5 text-right font-bold whitespace-nowrap">
                               <span
@@ -1020,8 +1023,8 @@ export default function InventoryPage() {
                                   isPositive
                                     ? 'text-emerald-600'
                                     : mov.quantityDelta < 0
-                                    ? 'text-rose-600'
-                                    : 'text-slate-600'
+                                      ? 'text-rose-600'
+                                      : 'text-slate-600'
                                 }
                               >
                                 {isPositive ? `+${mov.quantityDelta}` : mov.quantityDelta}{' '}
@@ -1066,9 +1069,12 @@ export default function InventoryPage() {
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">Inter-Branch Stock Transfers</h3>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Inter-Branch Stock Transfers
+                </h3>
                 <p className="text-xs text-slate-500">
-                  Transfer stock between outlets with two-party authorization and immutable audit logs.
+                  Transfer stock between outlets with two-party authorization and immutable audit
+                  logs.
                 </p>
               </div>
 
@@ -1103,7 +1109,8 @@ export default function InventoryPage() {
                           <ArrowRightLeft className="w-8 h-8 mx-auto mb-2 opacity-50" />
                           <p className="font-medium text-slate-600">No branch transfers recorded</p>
                           <p className="text-xs mt-1">
-                            Initiate transfers to share inventory across branches during peak periods or rebalancing.
+                            Initiate transfers to share inventory across branches during peak
+                            periods or rebalancing.
                           </p>
                         </td>
                       </tr>
@@ -1120,9 +1127,12 @@ export default function InventoryPage() {
                             </td>
                             <td className="px-4 py-3.5 text-xs">
                               <div className="font-medium text-slate-800">
-                                {t.sourceOutletName || 'Source Branch'} → {t.targetOutletName || 'Target Branch'}
+                                {t.sourceOutletName || 'Source Branch'} →{' '}
+                                {t.targetOutletName || 'Target Branch'}
                               </div>
-                              {t.notes && <div className="text-slate-400 text-[11px] mt-0.5">{t.notes}</div>}
+                              {t.notes && (
+                                <div className="text-slate-400 text-[11px] mt-0.5">{t.notes}</div>
+                              )}
                             </td>
                             <td className="px-4 py-3.5">
                               {isPending ? (
@@ -1155,7 +1165,9 @@ export default function InventoryPage() {
                                 })}
                               </div>
                               {t.initiatedByName && (
-                                <div className="text-[11px] text-slate-400">By: {t.initiatedByName}</div>
+                                <div className="text-[11px] text-slate-400">
+                                  By: {t.initiatedByName}
+                                </div>
                               )}
                             </td>
                             <td className="px-5 py-3.5 text-right">
@@ -1203,7 +1215,8 @@ export default function InventoryPage() {
               <div>
                 <h3 className="text-base font-semibold text-slate-900">Inventory Categories</h3>
                 <p className="text-xs text-slate-500">
-                  Organize raw materials and stock items into clear operational groups (e.g. Dairy, Spices, Vegetables).
+                  Organize raw materials and stock items into clear operational groups (e.g. Dairy,
+                  Spices, Vegetables).
                 </p>
               </div>
 
@@ -1219,7 +1232,10 @@ export default function InventoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {categories.map((cat) => (
-                <Card key={cat.id} className="p-4 bg-white border border-slate-200 shadow-sm rounded-xl">
+                <Card
+                  key={cat.id}
+                  className="p-4 bg-white border border-slate-200 shadow-sm rounded-xl"
+                >
                   <div className="flex items-start justify-between">
                     <div>
                       <h4 className="font-semibold text-slate-900 text-base">{cat.name}</h4>
@@ -1366,7 +1382,9 @@ export default function InventoryPage() {
                   </h4>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label className="text-xs text-slate-600">Initial Quantity ({newItemUnit})</Label>
+                      <Label className="text-xs text-slate-600">
+                        Initial Quantity ({newItemUnit})
+                      </Label>
                       <Input
                         type="number"
                         placeholder="0"
@@ -1555,7 +1573,9 @@ export default function InventoryPage() {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <SlidersHorizontal className="w-5 h-5 text-blue-600" />
-                  <h3 className="text-lg font-bold text-slate-900">Physical Stock Count Adjustment</h3>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Physical Stock Count Adjustment
+                  </h3>
                 </div>
                 <button
                   onClick={() => setAdjustStockModalOpen(false)}
@@ -1600,7 +1620,9 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <Label className="text-xs font-semibold text-slate-700">Adjustment Reason</Label>
+                    <Label className="text-xs font-semibold text-slate-700">
+                      Adjustment Reason
+                    </Label>
                     <select
                       value={adjustReason}
                       onChange={(e) => setAdjustReason(e.target.value)}
@@ -1769,7 +1791,9 @@ export default function InventoryPage() {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <ArrowRightLeft className="w-5 h-5 text-emerald-600" />
-                  <h3 className="text-lg font-bold text-slate-900">Initiate Branch Stock Transfer</h3>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Initiate Branch Stock Transfer
+                  </h3>
                 </div>
                 <button
                   onClick={() => setCreateTransferModalOpen(false)}
@@ -1803,7 +1827,9 @@ export default function InventoryPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-xs font-semibold text-slate-700">Item to Transfer *</Label>
+                    <Label className="text-xs font-semibold text-slate-700">
+                      Item to Transfer *
+                    </Label>
                     <select
                       value={transferItemId}
                       onChange={(e) => setTransferItemId(e.target.value)}

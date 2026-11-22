@@ -1,6 +1,6 @@
 /**
  * AutoNex Restaurant OS — Phase 4 Security & Financial Integrity Verification Suite
- * 
+ *
  * Verifies:
  * Area 1: Authentication & Credential Security (JWT, Argon2id, Pin, Lockout, Expiry)
  * Area 2: Multi-Tenancy & Cross-Outlet Isolation (PostgreSQL RLS, Spoof Rejection, Scoping)
@@ -32,12 +32,17 @@ const API_BASE = 'http://localhost:4000/api/v1';
 
 function signJwt(payload, expiresInSeconds = 7200) {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify({
-    ...payload,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
-  })).toString('base64url');
-  const signature = crypto.createHmac('sha256', jwtSecret).update(`${header}.${body}`).digest('base64url');
+  const body = Buffer.from(
+    JSON.stringify({
+      ...payload,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
+    }),
+  ).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', jwtSecret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
   return `${header}.${body}.${signature}`;
 }
 
@@ -156,7 +161,8 @@ async function main() {
     let m = await prisma.membership.findFirst({
       where: { userId: u.id, outletId, role },
     });
-    let pinHash = '$argon2id$v=19$m=19456,t=2,p=1$GhQ/qazi7G97KKy9z0o51Q$mAcj+ZuwMwzhPFlSXDPmEtbzcR9RGk/ZisdXD6AmyBk';
+    let pinHash =
+      '$argon2id$v=19$m=19456,t=2,p=1$GhQ/qazi7G97KKy9z0o51Q$mAcj+ZuwMwzhPFlSXDPmEtbzcR9RGk/ZisdXD6AmyBk';
     try {
       const path = require('path');
       const authPkg = require(path.join(__dirname, '../packages/auth/dist'));
@@ -184,10 +190,34 @@ async function main() {
     return { user: u, membership: m, phone };
   }
 
-  const manager = await ensureTestStaff('MANAGER', 'audit.manager@autonex.local', 'Audit Manager', '1111', '+919811100001');
-  const cashier = await ensureTestStaff('CASHIER', 'audit.cashier@autonex.local', 'Audit Cashier', '2222', '+919811100002');
-  const waiter = await ensureTestStaff('WAITER', 'audit.waiter@autonex.local', 'Audit Waiter', '3333', '+919811100003');
-  const kitchen = await ensureTestStaff('KITCHEN', 'audit.kitchen@autonex.local', 'Audit Kitchen', '4444', '+919811100004');
+  const manager = await ensureTestStaff(
+    'MANAGER',
+    'audit.manager@autonex.local',
+    'Audit Manager',
+    '1111',
+    '+919811100001',
+  );
+  const cashier = await ensureTestStaff(
+    'CASHIER',
+    'audit.cashier@autonex.local',
+    'Audit Cashier',
+    '2222',
+    '+919811100002',
+  );
+  const waiter = await ensureTestStaff(
+    'WAITER',
+    'audit.waiter@autonex.local',
+    'Audit Waiter',
+    '3333',
+    '+919811100003',
+  );
+  const kitchen = await ensureTestStaff(
+    'KITCHEN',
+    'audit.kitchen@autonex.local',
+    'Audit Kitchen',
+    '4444',
+    '+919811100004',
+  );
 
   // Generate valid tokens
   const ownerToken = signJwt({
@@ -292,17 +322,22 @@ async function main() {
     identifier: 'mrjackk26@gmail.com',
     password: 'OwnerDev123!',
   });
-  assert((validLogin.status === 200 || validLogin.status === 201) && validLogin.data?.user?.email === 'mrjackk26@gmail.com',
+  assert(
+    (validLogin.status === 200 || validLogin.status === 201) &&
+      validLogin.data?.user?.email === 'mrjackk26@gmail.com',
     'Valid credentials login succeeds with HTTP 200/201 and user payload',
-    `Status ${validLogin.status}`
+    `Status ${validLogin.status}`,
   );
 
   // Test 1.2: Check HttpOnly cookie on login response
   const setCookie = validLogin.headers['set-cookie'] || [];
-  const hasHttpOnlyRefresh = setCookie.some(c => c.includes('anx_refresh') && c.includes('HttpOnly'));
-  assert(hasHttpOnlyRefresh,
+  const hasHttpOnlyRefresh = setCookie.some(
+    (c) => c.includes('anx_refresh') && c.includes('HttpOnly'),
+  );
+  assert(
+    hasHttpOnlyRefresh,
     'Refresh token is delivered via HttpOnly, Secure cookie (cannot be stolen via XSS)',
-    `Set-Cookie: ${JSON.stringify(setCookie)}`
+    `Set-Cookie: ${JSON.stringify(setCookie)}`,
   );
 
   // Test 1.3: Reject Invalid Password
@@ -310,16 +345,18 @@ async function main() {
     identifier: 'mrjackk26@gmail.com',
     password: 'WrongPassword999!',
   });
-  assert(invalidLogin.status === 401,
+  assert(
+    invalidLogin.status === 401,
     'Invalid password rejected with HTTP 401 Unauthorized',
-    `Status ${invalidLogin.status}`
+    `Status ${invalidLogin.status}`,
   );
 
   // Test 1.4: Reject unauthenticated request on protected route
   const noTokenReq = await requestJson('GET', `${API_BASE}/reports/overview`);
-  assert(noTokenReq.status === 401,
+  assert(
+    noTokenReq.status === 401,
     'Missing bearer token rejected with HTTP 401 Unauthorized',
-    `Status ${noTokenReq.status}`
+    `Status ${noTokenReq.status}`,
   );
 
   // Test 1.5: Reject forged/tampered JWT signature
@@ -327,28 +364,33 @@ async function main() {
   const tamperedReq = await requestJson('GET', `${API_BASE}/reports/overview`, null, {
     Authorization: `Bearer ${tamperedToken}`,
   });
-  assert(tamperedReq.status === 401,
+  assert(
+    tamperedReq.status === 401,
     'Tampered JWT signature rejected with HTTP 401 Unauthorized',
-    `Status ${tamperedReq.status}`
+    `Status ${tamperedReq.status}`,
   );
 
   // Test 1.6: Reject expired JWT
-  const expiredToken = signJwt({
-    sub: ownerUser.id,
-    email: ownerUser.email,
-    tenantId,
-    outletId,
-    membershipId: ownerMembership.id,
-    role: 'OWNER',
-    isSuperAdmin: false,
-    tenantStatus: 'ACTIVE',
-  }, -60); // expired 60 seconds ago
+  const expiredToken = signJwt(
+    {
+      sub: ownerUser.id,
+      email: ownerUser.email,
+      tenantId,
+      outletId,
+      membershipId: ownerMembership.id,
+      role: 'OWNER',
+      isSuperAdmin: false,
+      tenantStatus: 'ACTIVE',
+    },
+    -60,
+  ); // expired 60 seconds ago
   const expiredReq = await requestJson('GET', `${API_BASE}/reports/overview`, null, {
     Authorization: `Bearer ${expiredToken}`,
   });
-  assert(expiredReq.status === 401,
+  assert(
+    expiredReq.status === 401,
     'Expired access token rejected with HTTP 401 Unauthorized',
-    `Status ${expiredReq.status}`
+    `Status ${expiredReq.status}`,
   );
 
   // Test 1.7: PIN Code Login for staff
@@ -358,9 +400,10 @@ async function main() {
     pin: '3333', // Waiter PIN
   });
   const pinRole = pinLogin.data?.membership?.role || pinLogin.data?.user?.role;
-  assert((pinLogin.status === 200 || pinLogin.status === 201) && pinRole === 'WAITER',
+  assert(
+    (pinLogin.status === 200 || pinLogin.status === 201) && pinRole === 'WAITER',
     'Staff PIN login succeeds for correct outlet PIN with role WAITER',
-    `Status ${pinLogin.status}`
+    `Status ${pinLogin.status}`,
   );
 
   // Test 1.8: Reject invalid staff PIN
@@ -369,9 +412,10 @@ async function main() {
     phone: waiter.phone,
     pin: '9999',
   });
-  assert(invalidPinLogin.status === 401,
+  assert(
+    invalidPinLogin.status === 401,
     'Invalid staff PIN rejected with HTTP 401',
-    `Status ${invalidPinLogin.status}`
+    `Status ${invalidPinLogin.status}`,
   );
 
   // =========================================================================
@@ -384,9 +428,10 @@ async function main() {
     Authorization: `Bearer ${ownerToken}`,
     'x-tenant-id': tenantBId,
   });
-  assert(spoofTenantReq.status === 403,
+  assert(
+    spoofTenantReq.status === 403,
     'Cross-tenant header spoofing (x-tenant-id override) rejected with HTTP 403 Forbidden',
-    `Status ${spoofTenantReq.status}`
+    `Status ${spoofTenantReq.status}`,
   );
 
   // Test 2.2: Reject cross-tenant outlet access (x-outlet-id from Tenant B on Tenant A token)
@@ -394,9 +439,10 @@ async function main() {
     Authorization: `Bearer ${ownerToken}`,
     'x-outlet-id': outletBId,
   });
-  assert(crossOutletReq.status === 403,
+  assert(
+    crossOutletReq.status === 403,
     'Cross-tenant outlet header override rejected with HTTP 403 Forbidden',
-    `Status ${crossOutletReq.status}`
+    `Status ${crossOutletReq.status}`,
   );
 
   // Test 2.3: Tenant A cannot see Tenant B tables
@@ -404,21 +450,23 @@ async function main() {
     Authorization: `Bearer ${tenantBToken}`,
     'x-outlet-id': outletBId,
   });
-  assert(tenantBTables.status === 200,
+  assert(
+    tenantBTables.status === 200,
     'Tenant B tables query succeeds for Tenant B',
-    `Status ${tenantBTables.status}`
+    `Status ${tenantBTables.status}`,
   );
 
   const tenantATables = await requestJson('GET', `${API_BASE}/tables`, null, {
     Authorization: `Bearer ${ownerToken}`,
     'x-outlet-id': outletId,
   });
-  const tenantATableIds = new Set((tenantATables.data?.tables || []).map(t => t.id));
-  const tenantBTableIds = (tenantBTables.data?.tables || []).map(t => t.id);
-  const leakedTables = tenantBTableIds.filter(id => tenantATableIds.has(id));
-  assert(leakedTables.length === 0,
+  const tenantATableIds = new Set((tenantATables.data?.tables || []).map((t) => t.id));
+  const tenantBTableIds = (tenantBTables.data?.tables || []).map((t) => t.id);
+  const leakedTables = tenantBTableIds.filter((id) => tenantATableIds.has(id));
+  assert(
+    leakedTables.length === 0,
     'Zero cross-tenant table leakage between Tenant A and Tenant B',
-    `Overlap: ${leakedTables.length}`
+    `Overlap: ${leakedTables.length}`,
   );
 
   // Test 2.4: Tenant B cannot query Tenant A bills
@@ -427,12 +475,18 @@ async function main() {
   });
   const firstBillA = Array.isArray(billsA.data) ? billsA.data[0] : billsA.data?.bills?.[0];
   if (firstBillA) {
-    const crossBillReq = await requestJson('GET', `${API_BASE}/billing/bills/${firstBillA.id}`, null, {
-      Authorization: `Bearer ${tenantBToken}`,
-    });
-    assert(crossBillReq.status === 404 || crossBillReq.status === 403,
+    const crossBillReq = await requestJson(
+      'GET',
+      `${API_BASE}/billing/bills/${firstBillA.id}`,
+      null,
+      {
+        Authorization: `Bearer ${tenantBToken}`,
+      },
+    );
+    assert(
+      crossBillReq.status === 404 || crossBillReq.status === 403,
       'Tenant B token querying Tenant A bill returns 404/403 (strict RLS isolation)',
-      `Status ${crossBillReq.status}`
+      `Status ${crossBillReq.status}`,
     );
   } else {
     console.log('  [SKIP] No existing bills in Tenant A to test cross-bill lookup');
@@ -447,106 +501,146 @@ async function main() {
   const waiterReports = await requestJson('GET', `${API_BASE}/reports/overview`, null, {
     Authorization: `Bearer ${waiterToken}`,
   });
-  assert(waiterReports.status === 403,
+  assert(
+    waiterReports.status === 403,
     'WAITER role is blocked from Owner Overview reports (HTTP 403)',
-    `Status ${waiterReports.status}`
+    `Status ${waiterReports.status}`,
   );
 
   // Test 3.2: Waiter blocked from opening cash drawer
-  const waiterOpenDrawer = await requestJson('POST', `${API_BASE}/drawer/open`, {
-    openingFloatPaise: 100000,
-  }, {
-    Authorization: `Bearer ${waiterToken}`,
-  });
-  assert(waiterOpenDrawer.status === 403,
+  const waiterOpenDrawer = await requestJson(
+    'POST',
+    `${API_BASE}/drawer/open`,
+    {
+      openingFloatPaise: 100000,
+    },
+    {
+      Authorization: `Bearer ${waiterToken}`,
+    },
+  );
+  assert(
+    waiterOpenDrawer.status === 403,
     'WAITER role is blocked from opening cash drawer (HTTP 403)',
-    `Status ${waiterOpenDrawer.status}`
+    `Status ${waiterOpenDrawer.status}`,
   );
 
   // Test 3.3: Waiter blocked from applying discounts
   const dummyBillId = '00000000-0000-0000-0000-000000000000';
-  const waiterDiscount = await requestJson('POST', `${API_BASE}/billing/bills/${dummyBillId}/discount`, {
-    discountPaise: 5000,
-    reason: 'Friend discount',
-  }, {
-    Authorization: `Bearer ${waiterToken}`,
-  });
-  assert(waiterDiscount.status === 403,
+  const waiterDiscount = await requestJson(
+    'POST',
+    `${API_BASE}/billing/bills/${dummyBillId}/discount`,
+    {
+      discountPaise: 5000,
+      reason: 'Friend discount',
+    },
+    {
+      Authorization: `Bearer ${waiterToken}`,
+    },
+  );
+  assert(
+    waiterDiscount.status === 403,
     'WAITER role is blocked from applying bill discounts (HTTP 403)',
-    `Status ${waiterDiscount.status}`
+    `Status ${waiterDiscount.status}`,
   );
 
   // Test 3.4: Waiter blocked from voiding bills
-  const waiterVoid = await requestJson('POST', `${API_BASE}/billing/bills/${dummyBillId}/void`, {
-    reason: 'Customer walked out',
-  }, {
-    Authorization: `Bearer ${waiterToken}`,
-  });
-  assert(waiterVoid.status === 403,
+  const waiterVoid = await requestJson(
+    'POST',
+    `${API_BASE}/billing/bills/${dummyBillId}/void`,
+    {
+      reason: 'Customer walked out',
+    },
+    {
+      Authorization: `Bearer ${waiterToken}`,
+    },
+  );
+  assert(
+    waiterVoid.status === 403,
     'WAITER role is blocked from voiding bills (HTTP 403)',
-    `Status ${waiterVoid.status}`
+    `Status ${waiterVoid.status}`,
   );
 
   // Test 3.5: Kitchen staff blocked from billing endpoints
   const kitchenBills = await requestJson('GET', `${API_BASE}/billing/bills`, null, {
     Authorization: `Bearer ${kitchenToken}`,
   });
-  assert(kitchenBills.status === 403,
+  assert(
+    kitchenBills.status === 403,
     'KITCHEN role is blocked from billing records (HTTP 403)',
-    `Status ${kitchenBills.status}`
+    `Status ${kitchenBills.status}`,
   );
 
   // Test 3.6: Kitchen staff blocked from recording manual payments
-  const kitchenPayment = await requestJson('POST', `${API_BASE}/payments/bills/${dummyBillId}/manual`, {
-    method: 'CASH',
-    amountPaise: 10000,
-  }, {
-    Authorization: `Bearer ${kitchenToken}`,
-    'idempotency-key': `kitchen-pay-${Date.now()}`,
-  });
-  assert(kitchenPayment.status === 403,
+  const kitchenPayment = await requestJson(
+    'POST',
+    `${API_BASE}/payments/bills/${dummyBillId}/manual`,
+    {
+      method: 'CASH',
+      amountPaise: 10000,
+    },
+    {
+      Authorization: `Bearer ${kitchenToken}`,
+      'idempotency-key': `kitchen-pay-${Date.now()}`,
+    },
+  );
+  assert(
+    kitchenPayment.status === 403,
     'KITCHEN role is blocked from recording payments (HTTP 403)',
-    `Status ${kitchenPayment.status}`
+    `Status ${kitchenPayment.status}`,
   );
 
   // Test 3.7: Kitchen staff blocked from recipe cost overview dashboard
   const kitchenRecipeCost = await requestJson('GET', `${API_BASE}/recipes/dashboard`, null, {
     Authorization: `Bearer ${kitchenToken}`,
   });
-  assert(kitchenRecipeCost.status === 403,
+  assert(
+    kitchenRecipeCost.status === 403,
     'KITCHEN role is blocked from recipe food cost & margins dashboard (HTTP 403)',
-    `Status ${kitchenRecipeCost.status}`
+    `Status ${kitchenRecipeCost.status}`,
   );
 
   // Test 3.8: Cashier blocked from modifying outlet configuration
-  const cashierPatchOutlet = await requestJson('PATCH', `${API_BASE}/outlets/${outletId}`, {
-    name: 'Hacked Outlet Name',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
-  assert(cashierPatchOutlet.status === 403,
+  const cashierPatchOutlet = await requestJson(
+    'PATCH',
+    `${API_BASE}/outlets/${outletId}`,
+    {
+      name: 'Hacked Outlet Name',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
+  assert(
+    cashierPatchOutlet.status === 403,
     'CASHIER role is blocked from modifying outlet configuration (HTTP 403)',
-    `Status ${cashierPatchOutlet.status}`
+    `Status ${cashierPatchOutlet.status}`,
   );
 
   // Test 3.9: Cashier blocked from creating new outlets
-  const cashierCreateOutlet = await requestJson('POST', `${API_BASE}/outlets`, {
-    name: 'Unauthorized Cashier Branch',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
-  assert(cashierCreateOutlet.status === 403,
+  const cashierCreateOutlet = await requestJson(
+    'POST',
+    `${API_BASE}/outlets`,
+    {
+      name: 'Unauthorized Cashier Branch',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
+  assert(
+    cashierCreateOutlet.status === 403,
     'CASHIER role is blocked from creating new outlets (HTTP 403)',
-    `Status ${cashierCreateOutlet.status}`
+    `Status ${cashierCreateOutlet.status}`,
   );
 
   // Test 3.10: Manager and Owner CAN access operational reports
   const managerReports = await requestJson('GET', `${API_BASE}/reports/overview`, null, {
     Authorization: `Bearer ${managerToken}`,
   });
-  assert(managerReports.status === 200,
+  assert(
+    managerReports.status === 200,
     'MANAGER role has authorized access to Owner Overview reports (HTTP 200)',
-    `Status ${managerReports.status}`
+    `Status ${managerReports.status}`,
   );
 
   // =========================================================================
@@ -583,25 +677,37 @@ async function main() {
     where: { outletId, status: 'OPEN' },
   });
   if (!activeDrawer) {
-    const openRes = await requestJson('POST', `${API_BASE}/drawer/open`, {
-      openingFloatPaise: 200000, // ₹2,000.00
-      notes: 'Phase 4 Security Audit Drawer Session',
-    }, {
-      Authorization: `Bearer ${cashierToken}`,
-    });
+    const openRes = await requestJson(
+      'POST',
+      `${API_BASE}/drawer/open`,
+      {
+        openingFloatPaise: 200000, // ₹2,000.00
+        notes: 'Phase 4 Security Audit Drawer Session',
+      },
+      {
+        Authorization: `Bearer ${cashierToken}`,
+      },
+    );
     activeDrawer = openRes.data?.session || openRes.data;
   }
   assert(Boolean(activeDrawer), 'Active cash drawer session ready for financial testing');
 
   // 4.1: Waiter / Floor creates dining session
-  const openSessionRes = await requestJson('POST', `${API_BASE}/sessions/open`, {
-    tableId: finTable.id,
-  }, {
-    Authorization: `Bearer ${waiterToken}`,
-  });
-  assert((openSessionRes.status === 201 || openSessionRes.status === 200) && (openSessionRes.data?.session?.id || openSessionRes.data?.id),
+  const openSessionRes = await requestJson(
+    'POST',
+    `${API_BASE}/sessions/open`,
+    {
+      tableId: finTable.id,
+    },
+    {
+      Authorization: `Bearer ${waiterToken}`,
+    },
+  );
+  assert(
+    (openSessionRes.status === 201 || openSessionRes.status === 200) &&
+      (openSessionRes.data?.session?.id || openSessionRes.data?.id),
     'Dining session created successfully with HTTP 200/201',
-    `Status ${openSessionRes.status}`
+    `Status ${openSessionRes.status}`,
   );
   const finSession = openSessionRes.data?.session || openSessionRes.data;
   const finSessionId = finSession.id;
@@ -636,17 +742,24 @@ async function main() {
   const item2 = menuItems[1];
 
   // 4.3: Customer places order via QR endpoint
-  const orderRes = await requestJson('POST', `${API_BASE}/public/qr/${qrToken}/orders`, {
-    items: [
-      { menuItemId: item1.id, quantity: 2, prepNotes: 'Less spicy' },
-      { menuItemId: item2.id, quantity: 1 },
-    ],
-  }, {
-    'idempotency-key': `sec-order-${Date.now()}`,
-  });
-  assert((orderRes.status === 201 || orderRes.status === 200) && (orderRes.data?.order?.id || orderRes.data?.id),
+  const orderRes = await requestJson(
+    'POST',
+    `${API_BASE}/public/qr/${qrToken}/orders`,
+    {
+      items: [
+        { menuItemId: item1.id, quantity: 2, prepNotes: 'Less spicy' },
+        { menuItemId: item2.id, quantity: 1 },
+      ],
+    },
+    {
+      'idempotency-key': `sec-order-${Date.now()}`,
+    },
+  );
+  assert(
+    (orderRes.status === 201 || orderRes.status === 200) &&
+      (orderRes.data?.order?.id || orderRes.data?.id),
     'Customer QR self-order succeeds without waiter approval (HTTP 200/201)',
-    `Status ${orderRes.status}`
+    `Status ${orderRes.status}`,
   );
   const finOrder = orderRes.data?.order || orderRes.data;
   const finOrderId = finOrder.id;
@@ -656,30 +769,42 @@ async function main() {
     Authorization: `Bearer ${kitchenToken}`,
   });
   const kdsOrders = kdsCheck.data?.orders || kdsCheck.data || [];
-  const foundInKds = kdsOrders.some(o => o.id === finOrderId);
+  const foundInKds = kdsOrders.some((o) => o.id === finOrderId);
   assert(foundInKds, 'Customer QR order automatically routed to Kitchen KDS');
 
   // Kitchen advances ticket to READY
-  await requestJson('PATCH', `${API_BASE}/kds/orders/${finOrderId}/status`, {
-    status: 'READY',
-  }, {
-    Authorization: `Bearer ${kitchenToken}`,
-  });
-
-  // 4.4: Generate Bill & verify integer paise precision
-  const billRes = await requestJson('POST', `${API_BASE}/billing/sessions/${finSessionId}/bill`, {}, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
-  const bill = billRes.data?.bill || billRes.data;
-  assert((billRes.status === 201 || billRes.status === 200) && bill?.id,
-    'Consolidated bill generated with HTTP 200/201',
-    `Status ${billRes.status}`
+  await requestJson(
+    'PATCH',
+    `${API_BASE}/kds/orders/${finOrderId}/status`,
+    {
+      status: 'READY',
+    },
+    {
+      Authorization: `Bearer ${kitchenToken}`,
+    },
   );
 
-  const expectedSubtotal = (item1.basePricePaise * 2) + (item2.basePricePaise * 1);
-  assert(bill.subtotalPaise === expectedSubtotal,
+  // 4.4: Generate Bill & verify integer paise precision
+  const billRes = await requestJson(
+    'POST',
+    `${API_BASE}/billing/sessions/${finSessionId}/bill`,
+    {},
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
+  const bill = billRes.data?.bill || billRes.data;
+  assert(
+    (billRes.status === 201 || billRes.status === 200) && bill?.id,
+    'Consolidated bill generated with HTTP 200/201',
+    `Status ${billRes.status}`,
+  );
+
+  const expectedSubtotal = item1.basePricePaise * 2 + item2.basePricePaise * 1;
+  assert(
+    bill.subtotalPaise === expectedSubtotal,
     `Subtotal matches item prices exactly: ${bill.subtotalPaise} paise (₹${bill.subtotalPaise / 100})`,
-    `Expected ${expectedSubtotal}, got ${bill.subtotalPaise}`
+    `Expected ${expectedSubtotal}, got ${bill.subtotalPaise}`,
   );
 
   // Integer verification: all amounts must be integers
@@ -690,13 +815,18 @@ async function main() {
     bill.sgstPaise,
     bill.roundOffPaise,
     bill.totalPaise,
-  ].every(n => Number.isInteger(n));
-  assert(allIntegerPaise, 'All bill components are strictly integer paise without decimal representation error');
+  ].every((n) => Number.isInteger(n));
+  assert(
+    allIntegerPaise,
+    'All bill components are strictly integer paise without decimal representation error',
+  );
 
   // Mathematical integrity invariant: total === subtotal - discount + cgst + sgst + roundoff
-  const computedTotal = bill.subtotalPaise - bill.discountPaise + bill.cgstPaise + bill.sgstPaise + bill.roundOffPaise;
-  assert(bill.totalPaise === computedTotal,
-    `Financial invariant holds: totalPaise (${bill.totalPaise}) === subtotal - discount + taxes + roundoff (${computedTotal})`
+  const computedTotal =
+    bill.subtotalPaise - bill.discountPaise + bill.cgstPaise + bill.sgstPaise + bill.roundOffPaise;
+  assert(
+    bill.totalPaise === computedTotal,
+    `Financial invariant holds: totalPaise (${bill.totalPaise}) === subtotal - discount + taxes + roundoff (${computedTotal})`,
   );
 
   // 4.5: Split Payment Testing (Cash + UPI)
@@ -708,18 +838,25 @@ async function main() {
   // Split 1: Pay 40% in Cash
   const split1CashAmount = Math.floor(bill.totalPaise * 0.4);
   const idempotencyKey1 = `test-split-cash-${Date.now()}`;
-  const pay1Res = await requestJson('POST', `${API_BASE}/payments/bills/${bill.id}/manual`, {
-    method: 'CASH',
-    amountPaise: split1CashAmount,
-    receiptRef: 'RCPT-SPLIT-1',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-    'idempotency-key': idempotencyKey1,
-  });
-  const pay1Success = pay1Res.data?.attempt?.status === 'SUCCEEDED' || pay1Res.data?.status === 'SUCCEEDED';
-  assert((pay1Res.status === 201 || pay1Res.status === 200) && pay1Success,
+  const pay1Res = await requestJson(
+    'POST',
+    `${API_BASE}/payments/bills/${bill.id}/manual`,
+    {
+      method: 'CASH',
+      amountPaise: split1CashAmount,
+      receiptRef: 'RCPT-SPLIT-1',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+      'idempotency-key': idempotencyKey1,
+    },
+  );
+  const pay1Success =
+    pay1Res.data?.attempt?.status === 'SUCCEEDED' || pay1Res.data?.status === 'SUCCEEDED';
+  assert(
+    (pay1Res.status === 201 || pay1Res.status === 200) && pay1Success,
     `Split payment 1 (Cash ₹${split1CashAmount / 100}) recorded successfully`,
-    `Status ${pay1Res.status}`
+    `Status ${pay1Res.status}`,
   );
 
   // Check bill status is PARTIALLY_PAID
@@ -727,8 +864,9 @@ async function main() {
     Authorization: `Bearer ${cashierToken}`,
   });
   const b1 = billCheck1.data?.bill || billCheck1.data;
-  assert(b1?.status === 'PARTIALLY_PAID' && b1?.paidPaise === split1CashAmount,
-    `Bill status updated to PARTIALLY_PAID with paidPaise=${split1CashAmount} and duePaise=${bill.totalPaise - split1CashAmount}`
+  assert(
+    b1?.status === 'PARTIALLY_PAID' && b1?.paidPaise === split1CashAmount,
+    `Bill status updated to PARTIALLY_PAID with paidPaise=${split1CashAmount} and duePaise=${bill.totalPaise - split1CashAmount}`,
   );
 
   // Check Cash Drawer increased by EXACTLY split1CashAmount
@@ -736,26 +874,34 @@ async function main() {
     Authorization: `Bearer ${cashierToken}`,
   });
   const drawerCashSalesAfter1 = drawerCheck1.data?.session?.cashSalesPaise || 0;
-  assert(drawerCashSalesAfter1 === drawerCashSalesBefore + split1CashAmount,
+  assert(
+    drawerCashSalesAfter1 === drawerCashSalesBefore + split1CashAmount,
     `Cash drawer cashSalesPaise increased by exactly +₹${split1CashAmount / 100}`,
-    `Before: ${drawerCashSalesBefore}, After: ${drawerCashSalesAfter1}`
+    `Before: ${drawerCashSalesBefore}, After: ${drawerCashSalesAfter1}`,
   );
 
   // Split 2: Pay remaining due in UPI_MANUAL
   const split2UpiAmount = bill.totalPaise - split1CashAmount;
   const idempotencyKey2 = `test-split-upi-${Date.now()}`;
-  const pay2Res = await requestJson('POST', `${API_BASE}/payments/bills/${bill.id}/manual`, {
-    method: 'UPI_MANUAL',
-    amountPaise: split2UpiAmount,
-    receiptRef: 'UPI-REF-001',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-    'idempotency-key': idempotencyKey2,
-  });
-  const pay2Success = pay2Res.data?.attempt?.status === 'SUCCEEDED' || pay2Res.data?.status === 'SUCCEEDED';
-  assert((pay2Res.status === 201 || pay2Res.status === 200) && pay2Success,
+  const pay2Res = await requestJson(
+    'POST',
+    `${API_BASE}/payments/bills/${bill.id}/manual`,
+    {
+      method: 'UPI_MANUAL',
+      amountPaise: split2UpiAmount,
+      receiptRef: 'UPI-REF-001',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+      'idempotency-key': idempotencyKey2,
+    },
+  );
+  const pay2Success =
+    pay2Res.data?.attempt?.status === 'SUCCEEDED' || pay2Res.data?.status === 'SUCCEEDED';
+  assert(
+    (pay2Res.status === 201 || pay2Res.status === 200) && pay2Success,
     `Split payment 2 (UPI ₹${split2UpiAmount / 100}) recorded successfully`,
-    `Status ${pay2Res.status}`
+    `Status ${pay2Res.status}`,
   );
 
   // Check bill is now fully PAID and session is SETTLED
@@ -763,16 +909,18 @@ async function main() {
     Authorization: `Bearer ${cashierToken}`,
   });
   const b2 = billCheck2.data?.bill || billCheck2.data;
-  assert(b2?.status === 'PAID' && b2?.paidPaise === bill.totalPaise,
-    `Bill status is fully PAID (paidPaise=${b2?.paidPaise}, duePaise=0)`
+  assert(
+    b2?.status === 'PAID' && b2?.paidPaise === bill.totalPaise,
+    `Bill status is fully PAID (paidPaise=${b2?.paidPaise}, duePaise=0)`,
   );
 
   const sessionCheck = await prisma.diningSession.findUnique({
     where: { id: finSessionId },
     select: { status: true },
   });
-  assert(sessionCheck.status === 'SETTLED',
-    `DiningSession transitioned to SETTLED upon full bill settlement`
+  assert(
+    sessionCheck.status === 'SETTLED',
+    `DiningSession transitioned to SETTLED upon full bill settlement`,
   );
 
   // Check Cash Drawer did NOT increment for UPI payment
@@ -780,22 +928,29 @@ async function main() {
     Authorization: `Bearer ${cashierToken}`,
   });
   const drawerCashSalesAfter2 = drawerCheck2.data?.session?.cashSalesPaise || 0;
-  assert(drawerCashSalesAfter2 === drawerCashSalesAfter1,
+  assert(
+    drawerCashSalesAfter2 === drawerCashSalesAfter1,
     'Non-cash payment (UPI) strictly excluded from drawer cash sales balance',
-    `Before: ${drawerCashSalesAfter1}, After: ${drawerCashSalesAfter2}`
+    `Before: ${drawerCashSalesAfter1}, After: ${drawerCashSalesAfter2}`,
   );
 
   // 4.6: Replay payment with same idempotency key (must be idempotent replay, not duplicate)
-  const replayPay = await requestJson('POST', `${API_BASE}/payments/bills/${bill.id}/manual`, {
-    method: 'CASH',
-    amountPaise: split1CashAmount,
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-    'idempotency-key': idempotencyKey1, // Reusing same key
-  });
-  assert(replayPay.status === 200 || replayPay.status === 201,
+  const replayPay = await requestJson(
+    'POST',
+    `${API_BASE}/payments/bills/${bill.id}/manual`,
+    {
+      method: 'CASH',
+      amountPaise: split1CashAmount,
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+      'idempotency-key': idempotencyKey1, // Reusing same key
+    },
+  );
+  assert(
+    replayPay.status === 200 || replayPay.status === 201,
     'Idempotency key replay handled cleanly without crash',
-    `Status ${replayPay.status}`
+    `Status ${replayPay.status}`,
   );
 
   // Verify total paid on bill is STILL exactly bill.totalPaise (no double count)
@@ -803,20 +958,27 @@ async function main() {
     Authorization: `Bearer ${cashierToken}`,
   });
   const bDouble = billDoubleCheck.data?.bill || billDoubleCheck.data;
-  assert(bDouble?.paidPaise === bill.totalPaise,
+  assert(
+    bDouble?.paidPaise === bill.totalPaise,
     'No double payment created: paidPaise remains exactly totalPaise',
-    `Expected ${bill.totalPaise}, got ${bDouble?.paidPaise}`
+    `Expected ${bill.totalPaise}, got ${bDouble?.paidPaise}`,
   );
 
   // 4.7: Customer attempts to order on SETTLED session (Must be rejected with SESSION_NOT_ACTIVE)
-  const settledOrderAttempt = await requestJson('POST', `${API_BASE}/public/qr/${qrToken}/orders`, {
-    items: [{ menuItemId: item1.id, quantity: 1 }],
-  }, {
-    'idempotency-key': `sec-order-settled-${Date.now()}`,
-  });
-  assert(settledOrderAttempt.status === 409,
+  const settledOrderAttempt = await requestJson(
+    'POST',
+    `${API_BASE}/public/qr/${qrToken}/orders`,
+    {
+      items: [{ menuItemId: item1.id, quantity: 1 }],
+    },
+    {
+      'idempotency-key': `sec-order-settled-${Date.now()}`,
+    },
+  );
+  assert(
+    settledOrderAttempt.status === 409,
     'Ordering on SETTLED table session rejected with HTTP 409 Conflict (SESSION_NOT_ACTIVE)',
-    `Status ${settledOrderAttempt.status}`
+    `Status ${settledOrderAttempt.status}`,
   );
 
   // =========================================================================
@@ -825,23 +987,33 @@ async function main() {
   console.log('\n--- SECTION 5: Cash Drawer Reconciliation & Z-Report ---');
 
   // Record a petty cash expense (e.g. ₹150 for milk)
-  const expenseRes = await requestJson('POST', `${API_BASE}/drawer/movement`, {
-    movementType: 'EXPENSE',
-    amountPaise: 15000,
-    reason: 'Fresh dairy procurement',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
+  const expenseRes = await requestJson(
+    'POST',
+    `${API_BASE}/drawer/movement`,
+    {
+      movementType: 'EXPENSE',
+      amountPaise: 15000,
+      reason: 'Fresh dairy procurement',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
   assert(expenseRes.status === 201, 'Recorded cash expense of ₹150.00 (HTTP 201)');
 
   // Record a vendor payout (e.g. ₹200 for vegetables)
-  const payoutRes = await requestJson('POST', `${API_BASE}/drawer/movement`, {
-    movementType: 'VENDOR_PAYOUT',
-    amountPaise: 20000,
-    reason: 'Vegetable vendor morning settlement',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
+  const payoutRes = await requestJson(
+    'POST',
+    `${API_BASE}/drawer/movement`,
+    {
+      movementType: 'VENDOR_PAYOUT',
+      amountPaise: 20000,
+      reason: 'Vegetable vendor morning settlement',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
   assert(payoutRes.status === 201, 'Recorded vendor payout of ₹200.00 (HTTP 201)');
 
   // Inspect drawer expected cash formula
@@ -851,42 +1023,62 @@ async function main() {
   const d = currentDrawerInfo.data?.session;
   assert(Boolean(d), 'Active drawer session details retrieved successfully');
 
-  const expectedDrawerCash = d.openingFloatPaise + d.cashSalesPaise + d.cashAdditionsPaise - (d.cashExpensesPaise + (d.vendorPayoutsPaise || 0) + (d.cashWithdrawalsPaise || 0));
-  assert(d.expectedCashPaise === expectedDrawerCash,
-    `Expected cash calculated accurately: expectedCashPaise (${d.expectedCashPaise}) === float + sales + additions - expenses - payouts (${expectedDrawerCash})`
+  const expectedDrawerCash =
+    d.openingFloatPaise +
+    d.cashSalesPaise +
+    d.cashAdditionsPaise -
+    (d.cashExpensesPaise + (d.vendorPayoutsPaise || 0) + (d.cashWithdrawalsPaise || 0));
+  assert(
+    d.expectedCashPaise === expectedDrawerCash,
+    `Expected cash calculated accurately: expectedCashPaise (${d.expectedCashPaise}) === float + sales + additions - expenses - payouts (${expectedDrawerCash})`,
   );
 
   // Close cash drawer session with actual cash count
   const actualCashCounted = expectedDrawerCash; // Perfect match: ₹0 variance
-  const closeDrawerRes = await requestJson('POST', `${API_BASE}/drawer/close`, {
-    closingActualPaise: actualCashCounted,
-    notes: 'Phase 4 verification drawer closure',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
-  const closedSession = closeDrawerRes.data?.session;
-  assert(closeDrawerRes.status === 201 && closedSession?.status === 'CLOSED',
-    `Cash drawer session closed with HTTP 201 and variancePaise=${closedSession?.variancePaise}`
+  const closeDrawerRes = await requestJson(
+    'POST',
+    `${API_BASE}/drawer/close`,
+    {
+      closingActualPaise: actualCashCounted,
+      notes: 'Phase 4 verification drawer closure',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
   );
-  assert(closedSession?.variancePaise === 0,
-    'Cash drawer variance is exactly 0 paise for balanced cash drawer'
+  const closedSession = closeDrawerRes.data?.session;
+  assert(
+    closeDrawerRes.status === 201 && closedSession?.status === 'CLOSED',
+    `Cash drawer session closed with HTTP 201 and variancePaise=${closedSession?.variancePaise}`,
+  );
+  assert(
+    closedSession?.variancePaise === 0,
+    'Cash drawer variance is exactly 0 paise for balanced cash drawer',
   );
 
   // Verify Z-Report generated upon drawer close
   const zReports = await requestJson('GET', `${API_BASE}/drawer/z-reports`, null, {
     Authorization: `Bearer ${cashierToken}`,
   });
-  const latestZReport = closeDrawerRes.data?.zReport || zReports.data?.reports?.[0] || zReports.data?.[0];
-  assert(Boolean(latestZReport) && (latestZReport.drawerSessionId === d.id || latestZReport.id),
-    `Immutable Z-Report (${latestZReport?.reportNumber}) automatically generated on drawer close`
+  const latestZReport =
+    closeDrawerRes.data?.zReport || zReports.data?.reports?.[0] || zReports.data?.[0];
+  assert(
+    Boolean(latestZReport) && (latestZReport.drawerSessionId === d.id || latestZReport.id),
+    `Immutable Z-Report (${latestZReport?.reportNumber}) automatically generated on drawer close`,
   );
 
   // Check Z-Report PDF endpoint returns valid binary PDF buffer
-  const zReportPdfRes = await requestJson('GET', `${API_BASE}/drawer/z-reports/${latestZReport.id}/pdf`, null, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
-  assert(zReportPdfRes.status === 200 && zReportPdfRes.headers['content-type'] === 'application/pdf',
-    'Z-Report PDF receipt generated and downloaded successfully as application/pdf'
+  const zReportPdfRes = await requestJson(
+    'GET',
+    `${API_BASE}/drawer/z-reports/${latestZReport.id}/pdf`,
+    null,
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
+  assert(
+    zReportPdfRes.status === 200 && zReportPdfRes.headers['content-type'] === 'application/pdf',
+    'Z-Report PDF receipt generated and downloaded successfully as application/pdf',
   );
 
   // =========================================================================
@@ -902,7 +1094,9 @@ async function main() {
   });
   assert(recentLogs.length > 0, `Found ${recentLogs.length} audit log entries for tenant`);
 
-  const hasDrawerCloseAudit = recentLogs.some(l => l.action.includes('DRAWER') || l.entityType === 'CashDrawerSession');
+  const hasDrawerCloseAudit = recentLogs.some(
+    (l) => l.action.includes('DRAWER') || l.entityType === 'CashDrawerSession',
+  );
   assert(hasDrawerCloseAudit, 'Cash drawer closure logged with immutable audit entry');
 
   // Close dining session to leave table clean
@@ -916,12 +1110,17 @@ async function main() {
   });
 
   // Re-open fresh cash drawer for ongoing operations
-  await requestJson('POST', `${API_BASE}/drawer/open`, {
-    openingFloatPaise: 200000,
-    notes: 'Re-opened operational drawer session after Phase 4 audit',
-  }, {
-    Authorization: `Bearer ${cashierToken}`,
-  });
+  await requestJson(
+    'POST',
+    `${API_BASE}/drawer/open`,
+    {
+      openingFloatPaise: 200000,
+      notes: 'Re-opened operational drawer session after Phase 4 audit',
+    },
+    {
+      Authorization: `Bearer ${cashierToken}`,
+    },
+  );
 
   // Cleanup test second tenant
   try {
@@ -942,9 +1141,11 @@ async function main() {
   }
 }
 
-main().catch(err => {
-  console.error('Audit run error:', err);
-  process.exit(1);
-}).finally(() => {
-  prisma.$disconnect();
-});
+main()
+  .catch((err) => {
+    console.error('Audit run error:', err);
+    process.exit(1);
+  })
+  .finally(() => {
+    prisma.$disconnect();
+  });

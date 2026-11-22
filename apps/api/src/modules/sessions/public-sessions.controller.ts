@@ -17,4 +17,3 @@ export class PublicSessionsController {
     return this.sessionsService.lockSessionForCheckoutCustomer(rawToken, guestToken);
   }
 }
-

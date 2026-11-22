@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import {
   AuthenticatedPrincipal,
@@ -15,10 +6,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ServiceRequestsService } from './service-requests.service';
-import {
-  QueryServiceRequestsDto,
-  UpdateServiceRequestStatusDto,
-} from './dto/service-request.dto';
+import { QueryServiceRequestsDto, UpdateServiceRequestStatusDto } from './dto/service-request.dto';
 
 @Controller('service-requests')
 export class ServiceRequestsController {
@@ -67,4 +55,3 @@ export class ServiceRequestsController {
     );
   }
 }
-

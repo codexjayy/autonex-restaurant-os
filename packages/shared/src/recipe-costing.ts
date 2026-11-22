@@ -147,7 +147,9 @@ export function calculateRecipeFoodCost(params: {
  * Categorizes a food cost percentage into standard restaurant operational health tiers.
  * Industry standard: Target 28-35% for casual / fine-dining restaurants.
  */
-export function getFoodCostHealthTier(foodCostPercentage: number): 'OPTIMAL' | 'MODERATE' | 'HIGH' | 'CRITICAL' {
+export function getFoodCostHealthTier(
+  foodCostPercentage: number,
+): 'OPTIMAL' | 'MODERATE' | 'HIGH' | 'CRITICAL' {
   if (foodCostPercentage <= 28) return 'OPTIMAL';
   if (foodCostPercentage <= 35) return 'MODERATE';
   if (foodCostPercentage <= 42) return 'HIGH';

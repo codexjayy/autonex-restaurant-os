@@ -621,9 +621,11 @@ export class BillingService {
     );
 
     const discountReasons: string[] = [];
-    if (discountPaise > 0 && params.discountReason) discountReasons.push(params.discountReason.trim());
+    if (discountPaise > 0 && params.discountReason)
+      discountReasons.push(params.discountReason.trim());
     if (couponDiscountPaise > 0) discountReasons.push(couponTitle || 'Coupon Discount');
-    if (loyaltyDiscountPaise > 0) discountReasons.push(`Loyalty Points (${loyaltyPointsRedeemed} pts)`);
+    if (loyaltyDiscountPaise > 0)
+      discountReasons.push(`Loyalty Points (${loyaltyPointsRedeemed} pts)`);
     const combinedDiscountReason = discountReasons.length > 0 ? discountReasons.join(' + ') : null;
 
     const calc = calculateBillTotalsPaise({
@@ -653,8 +655,7 @@ export class BillingService {
       });
     }
 
-    const billStatus =
-      calc.totalPaise === 0 ? PrismaBillStatus.PAID : PrismaBillStatus.OPEN;
+    const billStatus = calc.totalPaise === 0 ? PrismaBillStatus.PAID : PrismaBillStatus.OPEN;
 
     const createdBill = await tx.bill.create({
       data: {
@@ -706,7 +707,7 @@ export class BillingService {
       billId: createdBill.id,
       activeItems,
       calc,
-      discountReason: discountPaise > 0 ? params.discountReason?.trim() ?? null : null,
+      discountReason: discountPaise > 0 ? (params.discountReason?.trim() ?? null) : null,
     });
 
     if (billLines.length > 0) {
@@ -1030,7 +1031,10 @@ export class BillingService {
         },
       });
 
-      if (progress.status === BillStatus.PAID && bill.session.status !== PrismaDiningSessionStatus.CLOSED) {
+      if (
+        progress.status === BillStatus.PAID &&
+        bill.session.status !== PrismaDiningSessionStatus.CLOSED
+      ) {
         let unbilledActiveItemsCount = 0;
         if (tx.orderItem?.count) {
           const billedItemIds = bill.lines
@@ -1602,4 +1606,3 @@ export class BillingService {
     return { buffer, filename: `${bill.billNumber}.pdf` };
   }
 }
-

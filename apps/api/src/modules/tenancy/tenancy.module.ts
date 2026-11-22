@@ -11,4 +11,3 @@ import { TenantsController } from './tenants.controller';
   exports: [TenancyService],
 })
 export class TenancyModule {}
-

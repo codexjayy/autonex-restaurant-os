@@ -119,8 +119,7 @@ export class SessionsService {
       });
     }
 
-    const gstRateBps =
-      (session as { outlet?: { gstRateBps?: number } }).outlet?.gstRateBps ?? 500;
+    const gstRateBps = (session as { outlet?: { gstRateBps?: number } }).outlet?.gstRateBps ?? 500;
     const balance = computeSessionBalanceSummary(session.orders, gstRateBps);
 
     if (session.status === PrismaDiningSessionStatus.BILL_REQUESTED) {
@@ -965,4 +964,3 @@ export class SessionsService {
     }, ctx.tenantId);
   }
 }
-

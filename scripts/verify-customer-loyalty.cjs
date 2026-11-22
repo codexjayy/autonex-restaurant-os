@@ -108,7 +108,8 @@ async function runVerification() {
         tenantId,
         outletId,
         sessionId: session.id,
-        billNumber: params.billNumber || `BILL-${testRunId}-${Math.floor(1000 + Math.random() * 9000)}`,
+        billNumber:
+          params.billNumber || `BILL-${testRunId}-${Math.floor(1000 + Math.random() * 9000)}`,
         status: params.status || 'PAID',
         subtotalPaise: params.subtotalPaise || 50000,
         taxMode: 'EXCLUSIVE',
@@ -134,7 +135,10 @@ async function runVerification() {
     ];
     for (const raw of rawPhones) {
       const normalized = normalizeIndianPhone(raw);
-      assert(normalized === '+919876543210', `Expected +919876543210, got ${normalized} for input "${raw}"`);
+      assert(
+        normalized === '+919876543210',
+        `Expected +919876543210, got ${normalized} for input "${raw}"`,
+      );
     }
     const masked = maskIndianPhone('+919876543210');
     assert(masked === '+9198765*****', `Masked phone format mismatch: ${masked}`);
@@ -205,7 +209,10 @@ async function runVerification() {
       totalPaise: 47250,
       customerId: null, // Walk-in guest without registration
     });
-    assert(guestBill.id && guestBill.customerId === null, 'Guest bill created without customer profile');
+    assert(
+      guestBill.id && guestBill.customerId === null,
+      'Guest bill created without customer profile',
+    );
     assert(guestBill.totalPaise === 47250, 'Guest bill total calculated accurately');
     pass('Guest checkout works seamlessly without requiring customer registration');
   } catch (err) {
@@ -247,13 +254,16 @@ async function runVerification() {
       take: 2,
     });
     assert(menuItems.length > 0, 'Menu items retrieved for availability check');
-    const repeatCheck = menuItems.map(item => ({
+    const repeatCheck = menuItems.map((item) => ({
       itemId: item.id,
       name: item.name,
       currentPricePaise: item.basePricePaise,
       available: item.isActive && item.inStock,
     }));
-    assert(repeatCheck.every(i => i.available === true), 'Available items flagged as reorderable');
+    assert(
+      repeatCheck.every((i) => i.available === true),
+      'Available items flagged as reorderable',
+    );
     pass('Order history retrieved and repeat order availability check validated');
   } catch (err) {
     console.error('Scenario 4 failed:', err.message);
@@ -465,14 +475,20 @@ async function runVerification() {
       coupon: flatCoupon,
       subtotalPaise: 50000,
     });
-    assert(flatRes.discountPaise === 5000, `Flat discount expected 5000, got ${flatRes.discountPaise}`);
+    assert(
+      flatRes.discountPaise === 5000,
+      `Flat discount expected 5000, got ${flatRes.discountPaise}`,
+    );
 
     // Validation 2: Percentage coupon on ₹1,000 bill (20% = ₹200, but capped at ₹150)
     const percentRes = calculateCouponDiscount({
       coupon: percentCoupon,
       subtotalPaise: 100000,
     });
-    assert(percentRes.discountPaise === 15000, `Percentage discount capped expected 15000, got ${percentRes.discountPaise}`);
+    assert(
+      percentRes.discountPaise === 15000,
+      `Percentage discount capped expected 15000, got ${percentRes.discountPaise}`,
+    );
 
     // Validation 3: Below minimum order threshold throws error
     let minOrderFailed = false;
@@ -726,7 +742,7 @@ async function runVerification() {
   }
 }
 
-runVerification().catch(err => {
+runVerification().catch((err) => {
   console.error('Suite error:', err);
   prisma.$disconnect().then(() => process.exit(1));
 });

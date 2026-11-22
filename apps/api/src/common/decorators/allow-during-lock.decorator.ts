@@ -9,4 +9,3 @@ export const ALLOW_DURING_LOCK_KEY = 'allowDuringLockOrSettlement';
  * (subscription read-only) or draining active tables before suspension.
  */
 export const AllowDuringLockOrSettlement = () => SetMetadata(ALLOW_DURING_LOCK_KEY, true);
-

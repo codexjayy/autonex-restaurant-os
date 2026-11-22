@@ -118,7 +118,9 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       return true;
     };
 
-    const hydrateOrderRelations = (order: Record<string, unknown> & { items: Array<Record<string, unknown>> }) => {
+    const hydrateOrderRelations = (
+      order: Record<string, unknown> & { items: Array<Record<string, unknown>> },
+    ) => {
       const session = state.sessions.find((s) => s.id === order.sessionId);
       return {
         ...order,
@@ -213,8 +215,9 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
         ),
       },
       sessionGuest: {
-        count: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
-          state.guests.filter((g) => g.sessionId === where.sessionId).length,
+        count: jest.fn(
+          async ({ where }: { where: { sessionId: string } }) =>
+            state.guests.filter((g) => g.sessionId === where.sessionId).length,
         ),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const created = {
@@ -245,7 +248,13 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
           },
         ),
         updateMany: jest.fn(
-          async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+          async ({
+            where,
+            data,
+          }: {
+            where: Record<string, unknown>;
+            data: Record<string, unknown>;
+          }) => {
             let count = 0;
             for (let i = 0; i < state.guests.length; i += 1) {
               const g = state.guests[i]!;
@@ -290,13 +299,14 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
         findMany: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
           state.orders.filter((o) => o.sessionId === where.sessionId),
         ),
-        count: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
-          state.orders.filter((o) => o.sessionId === where.sessionId).length,
+        count: jest.fn(
+          async ({ where }: { where: { sessionId: string } }) =>
+            state.orders.filter((o) => o.sessionId === where.sessionId).length,
         ),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const id = `order-${state.orders.length + 1}`;
-          const itemCreates = ((data.items as { create?: Array<Record<string, unknown>> })?.create ??
-            []) as Array<Record<string, unknown>>;
+          const itemCreates = ((data.items as { create?: Array<Record<string, unknown>> })
+            ?.create ?? []) as Array<Record<string, unknown>>;
           const items = itemCreates.map((it, idx) => ({
             id: `${id}-item-${idx + 1}`,
             orderId: id,
@@ -357,7 +367,11 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       },
       outboxEvent: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-          const row = { id: `outbox-${state.outboxEvents.length + 1}`, createdAt: new Date(), ...data };
+          const row = {
+            id: `outbox-${state.outboxEvents.length + 1}`,
+            createdAt: new Date(),
+            ...data,
+          };
           state.outboxEvents.push(row);
           return row;
         }),
@@ -401,8 +415,7 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       expect(opened.alreadyOpen).toBe(false);
       expect(state.table.status).toBe('OCCUPIED');
       expect(opened.session.joinCodeExpiresAt).toBeInstanceOf(Date);
-      const ttlDiff =
-        (opened.session.joinCodeExpiresAt as Date).getTime() - Date.now();
+      const ttlDiff = (opened.session.joinCodeExpiresAt as Date).getTime() - Date.now();
       expect(ttlDiff).toBeGreaterThan(JOIN_CODE_TTL_MS - 10_000);
 
       // Expired PIN is rejected even if digits match
@@ -516,7 +529,10 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       const { state, orderingService, sessionsService } = createHarness();
 
       // 1. Staff opens Party 1
-      const { session: p1Session } = await orderingService.openTableSession(waiterPrincipal, tableId);
+      const { session: p1Session } = await orderingService.openTableSession(
+        waiterPrincipal,
+        tableId,
+      );
       const p1Id = String(p1Session.id);
 
       const guestA = await orderingService.joinSessionViaQr(rawQrToken, {
@@ -599,9 +615,9 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       ).rejects.toMatchObject({ response: { code: ErrorCode.SESSION_NOT_SETTLED } });
 
       // Waiter cannot mark settled; Cashier marks settled
-      await expect(
-        sessionsService.markSessionSettled(waiterPrincipal, p1Id, {}),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(sessionsService.markSessionSettled(waiterPrincipal, p1Id, {})).rejects.toThrow(
+        ForbiddenException,
+      );
 
       const settled = await sessionsService.markSessionSettled(cashierPrincipal, p1Id, {
         note: 'Paid via counter UPI',
@@ -628,7 +644,10 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
       expect(betweenPartiesPoll.runningTotalPaise).toBe(0);
 
       // 6. Staff opens Party 2 on the exact same table QR
-      const { session: p2Session } = await orderingService.openTableSession(waiterPrincipal, tableId);
+      const { session: p2Session } = await orderingService.openTableSession(
+        waiterPrincipal,
+        tableId,
+      );
       expect(p2Session.id).not.toBe(p1Id);
 
       const party2Guest = await orderingService.joinSessionViaQr(rawQrToken, {
@@ -732,4 +751,3 @@ describe('SessionsService & OrderingService — Phase 5 Dining Session Lifecycle
     });
   });
 });
-

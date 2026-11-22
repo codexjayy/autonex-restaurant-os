@@ -4,10 +4,12 @@ const fs = require('fs');
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 const env = {};
-fs.readFileSync('.env', 'utf8').split('\n').forEach((l) => {
-  const [k, ...v] = l.split('=');
-  if (k && !k.startsWith('#')) env[k.trim()] = v.join('=').trim();
-});
+fs.readFileSync('.env', 'utf8')
+  .split('\n')
+  .forEach((l) => {
+    const [k, ...v] = l.split('=');
+    if (k && !k.startsWith('#')) env[k.trim()] = v.join('=').trim();
+  });
 
 async function main() {
   const browser = await chromium.launch({ executablePath: chromePath, headless: true });
@@ -15,7 +17,9 @@ async function main() {
   const failedRequests = [];
   const consoleErrors = [];
 
-  page.on('requestfailed', (req) => failedRequests.push({ url: req.url(), failure: req.failure() }));
+  page.on('requestfailed', (req) =>
+    failedRequests.push({ url: req.url(), failure: req.failure() }),
+  );
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });

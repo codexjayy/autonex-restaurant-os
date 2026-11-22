@@ -135,7 +135,10 @@ class InMemoryPrismaStore {
     return true;
   }
 
-  private applySelect(row: Record<string, unknown>, select?: Record<string, unknown>): Record<string, unknown> {
+  private applySelect(
+    row: Record<string, unknown>,
+    select?: Record<string, unknown>,
+  ): Record<string, unknown> {
     if (!select) return { ...row };
     const picked: Record<string, unknown> = {};
     for (const [key, enabled] of Object.entries(select)) {
@@ -229,8 +232,17 @@ class InMemoryPrismaStore {
     return out;
   }
 
-  private createDelegate(modelKey: string, prismaModelName: string, rows: AnyRow[], tenantId?: string) {
-    const exec = async (operation: string, args: Record<string, unknown> = {}, fn: (a: Record<string, unknown>) => unknown) => {
+  private createDelegate(
+    modelKey: string,
+    prismaModelName: string,
+    rows: AnyRow[],
+    tenantId?: string,
+  ) {
+    const exec = async (
+      operation: string,
+      args: Record<string, unknown> = {},
+      fn: (a: Record<string, unknown>) => unknown,
+    ) => {
       if (tenantId) {
         return applyTenantQueryGuard({
           tenantId,
@@ -319,14 +331,21 @@ class InMemoryPrismaStore {
             ),
         ),
       count: (args?: Record<string, unknown>) =>
-        exec('count', args, (a) =>
-          rows.filter((r) => this.matchesWhere(r, a.where as Record<string, unknown>)).length,
+        exec(
+          'count',
+          args,
+          (a) =>
+            rows.filter((r) => this.matchesWhere(r, a.where as Record<string, unknown>)).length,
         ),
       create: (args?: Record<string, unknown>) =>
         exec('create', args, (a) => {
           const created = normalizeDefaults((a.data ?? {}) as Record<string, unknown>);
           rows.push(created);
-          return this.hydrateRow(modelKey, created, a.include as Record<string, unknown> | undefined);
+          return this.hydrateRow(
+            modelKey,
+            created,
+            a.include as Record<string, unknown> | undefined,
+          );
         }),
       update: (args?: Record<string, unknown>) =>
         exec('update', args, (a) => {
@@ -370,18 +389,38 @@ class InMemoryPrismaStore {
     const client: Record<string, unknown> = {
       $queryRaw: async () => [{ '?column?': 1 }],
       tenant: this.createDelegate('tenant', 'Tenant', this.tenants, tenantId),
-      tenantSettings: this.createDelegate('tenantSettings', 'TenantSettings', this.tenantSettings, tenantId),
+      tenantSettings: this.createDelegate(
+        'tenantSettings',
+        'TenantSettings',
+        this.tenantSettings,
+        tenantId,
+      ),
       outlet: this.createDelegate('outlet', 'Outlet', this.outlets, tenantId),
-      outletSettings: this.createDelegate('outletSettings', 'OutletSettings', this.outletSettings, tenantId),
+      outletSettings: this.createDelegate(
+        'outletSettings',
+        'OutletSettings',
+        this.outletSettings,
+        tenantId,
+      ),
       user: this.createDelegate('user', 'User', this.users, undefined),
       role: this.createDelegate('role', 'Role', this.roles, tenantId),
       membership: this.createDelegate('membership', 'Membership', this.memberships, tenantId),
       invitation: this.createDelegate('invitation', 'Invitation', this.invitations, tenantId),
-      refreshToken: this.createDelegate('refreshToken', 'RefreshToken', this.refreshTokens, tenantId),
+      refreshToken: this.createDelegate(
+        'refreshToken',
+        'RefreshToken',
+        this.refreshTokens,
+        tenantId,
+      ),
       session: this.createDelegate('session', 'Session', this.sessions, tenantId),
       auditLog: this.createDelegate('auditLog', 'AuditLog', this.auditLogs, tenantId),
       plan: this.createDelegate('plan', 'Plan', this.plans, undefined),
-      subscription: this.createDelegate('subscription', 'Subscription', this.subscriptions, tenantId),
+      subscription: this.createDelegate(
+        'subscription',
+        'Subscription',
+        this.subscriptions,
+        tenantId,
+      ),
       menuItem: emptyCountDelegate,
       restaurantTable: emptyCountDelegate,
       tableQrToken: emptyCountDelegate,
@@ -428,7 +467,8 @@ describe('Milestone 1 Booted NestJS HTTP Integration Suite', () => {
       appClient: store.buildClient(undefined),
       onModuleInit: async () => undefined,
       onModuleDestroy: async () => undefined,
-      runAsSystemAdmin: async <T>(fn: (db: unknown) => Promise<T>) => fn(store.buildClient(undefined)),
+      runAsSystemAdmin: async <T>(fn: (db: unknown) => Promise<T>) =>
+        fn(store.buildClient(undefined)),
       runInTenantTx: async <T>(fn: (tx: unknown) => Promise<T>, explicitTenantId?: string) => {
         if (!explicitTenantId) {
           throw new Error('Missing explicit tenantId in test');

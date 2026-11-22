@@ -102,7 +102,11 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       count: jest.fn(async (args: any) => {
         return customers.filter((c) => {
           if (args.where?.tenantId && c.tenantId !== args.where.tenantId) return false;
-          if (args.where?.totalVisits?.gt !== undefined && c.totalVisits <= args.where.totalVisits.gt) return false;
+          if (
+            args.where?.totalVisits?.gt !== undefined &&
+            c.totalVisits <= args.where.totalVisits.gt
+          )
+            return false;
           return true;
         }).length;
       }),
@@ -135,9 +139,11 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
           cust.totalVisits = Math.max(0, cust.totalVisits - args.data.totalVisits.decrement);
         }
         if (args.data.totalSpentPaise?.increment !== undefined) {
-          cust.totalSpentPaise = BigInt(cust.totalSpentPaise) + BigInt(args.data.totalSpentPaise.increment);
+          cust.totalSpentPaise =
+            BigInt(cust.totalSpentPaise) + BigInt(args.data.totalSpentPaise.increment);
         } else if (args.data.totalSpentPaise?.decrement !== undefined) {
-          cust.totalSpentPaise = BigInt(cust.totalSpentPaise) - BigInt(args.data.totalSpentPaise.decrement);
+          cust.totalSpentPaise =
+            BigInt(cust.totalSpentPaise) - BigInt(args.data.totalSpentPaise.decrement);
         }
         const restData = { ...args.data };
         delete restData.loyaltyPointsBalance;
@@ -201,7 +207,8 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
             if (args.where?.tenantId && l.tenantId !== args.where.tenantId) return false;
             if (args.where?.customerId && l.customerId !== args.where.customerId) return false;
             if (args.where?.billId && l.billId !== args.where.billId) return false;
-            if (args.where?.transactionType && l.transactionType !== args.where.transactionType) return false;
+            if (args.where?.transactionType && l.transactionType !== args.where.transactionType)
+              return false;
             return true;
           }) || null
         );
@@ -216,7 +223,8 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       aggregate: jest.fn(async (args: any) => {
         const filtered = loyaltyLedgers.filter((l) => {
           if (args.where?.tenantId && l.tenantId !== args.where.tenantId) return false;
-          if (args.where?.transactionType && l.transactionType !== args.where.transactionType) return false;
+          if (args.where?.transactionType && l.transactionType !== args.where.transactionType)
+            return false;
           return true;
         });
         const sum = filtered.reduce((acc, curr) => acc + (curr.points || 0), 0);
@@ -286,7 +294,8 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       count: jest.fn(async (args: any) => {
         return coupons.filter((c) => {
           if (args.where?.tenantId && c.tenantId !== args.where.tenantId) return false;
-          if (args.where?.isActive !== undefined && c.isActive !== args.where.isActive) return false;
+          if (args.where?.isActive !== undefined && c.isActive !== args.where.isActive)
+            return false;
           return true;
         }).length;
       }),
@@ -328,7 +337,8 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
             if (args.where?.tenantId && f.tenantId !== args.where.tenantId) return false;
             if (args.where?.sessionId && f.sessionId !== args.where.sessionId) return false;
             if (args.where?.billId && f.billId !== args.where.billId) return false;
-            if (args.where?.customerPhone && f.customerPhone !== args.where.customerPhone) return false;
+            if (args.where?.customerPhone && f.customerPhone !== args.where.customerPhone)
+              return false;
             return true;
           }) || null
         );
@@ -604,11 +614,7 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       stored.totalSpentPaise = 105000n;
 
       // Bill is refunded / voided
-      await service.processBillLoyaltyReversal(
-        mockPrismaService,
-        mockTenantId,
-        billId,
-      );
+      await service.processBillLoyaltyReversal(mockPrismaService, mockTenantId, billId);
 
       const profile = await service.getCustomerProfile(ownerPrincipal, cust.id);
       expect(profile.loyaltyPointsBalance).toBe(0);
@@ -652,13 +658,10 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       expect(flatCoupon.code).toBe('WELCOME50');
 
       // Validate on Rs 300 bill
-      const validation = await service.validateCoupon(
-        ownerPrincipal,
-        {
-          code: 'WELCOME50',
-          subtotalPaise: 30000,
-        },
-      );
+      const validation = await service.validateCoupon(ownerPrincipal, {
+        code: 'WELCOME50',
+        subtotalPaise: 30000,
+      });
 
       expect(validation.valid).toBe(true);
       expect(validation.discountPaise).toBe(5000);
@@ -677,13 +680,10 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       });
 
       // Rs 1,000 bill: 20% of 1000 is Rs 200, but cap is Rs 100
-      const validation = await service.validateCoupon(
-        ownerPrincipal,
-        {
-          code: 'TASTY20',
-          subtotalPaise: 100000,
-        },
-      );
+      const validation = await service.validateCoupon(ownerPrincipal, {
+        code: 'TASTY20',
+        subtotalPaise: 100000,
+      });
 
       expect(validation.valid).toBe(true);
       expect(validation.discountPaise).toBe(10000); // Capped at Rs 100
@@ -708,14 +708,11 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       stored.totalVisits = 3;
 
       await expect(
-        service.validateCoupon(
-          ownerPrincipal,
-          {
-            code: 'FIRSTBITE',
-            subtotalPaise: 20000,
-            customerId: repeatCust.id,
-          },
-        ),
+        service.validateCoupon(ownerPrincipal, {
+          code: 'FIRSTBITE',
+          subtotalPaise: 20000,
+          customerId: repeatCust.id,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -744,14 +741,11 @@ describe('Customers & Loyalty Service (Phase 10)', () => {
       });
 
       await expect(
-        service.validateCoupon(
-          ownerPrincipal,
-          {
-            code: 'ONCEONLY',
-            subtotalPaise: 20000,
-            customerId: cust.id,
-          },
-        ),
+        service.validateCoupon(ownerPrincipal, {
+          code: 'ONCEONLY',
+          subtotalPaise: 20000,
+          customerId: cust.id,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });

@@ -22,8 +22,18 @@ describe('PostgreSQL Live RLS Cross-Tenant Isolation', () => {
 
     await adminDb.tenant.createMany({
       data: [
-        { id: tenantAId, name: 'RLS Tenant A', slug: `rls-a-${tenantAId.slice(0, 6)}`, status: 'ACTIVE' },
-        { id: tenantBId, name: 'RLS Tenant B', slug: `rls-b-${tenantBId.slice(0, 6)}`, status: 'ACTIVE' },
+        {
+          id: tenantAId,
+          name: 'RLS Tenant A',
+          slug: `rls-a-${tenantAId.slice(0, 6)}`,
+          status: 'ACTIVE',
+        },
+        {
+          id: tenantBId,
+          name: 'RLS Tenant B',
+          slug: `rls-b-${tenantBId.slice(0, 6)}`,
+          status: 'ACTIVE',
+        },
       ],
     });
     await adminDb.outlet.createMany({
@@ -114,4 +124,3 @@ describe('PostgreSQL Live RLS Cross-Tenant Isolation', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
-

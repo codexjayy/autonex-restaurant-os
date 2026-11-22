@@ -45,4 +45,3 @@ test('computeSessionBalanceSummary sums active rounds, excludes cancelled orders
   assert.equal(summary.totalTaxPaise, 3750);
   assert.equal(summary.estimatedTotalPaise, 78750);
 });
-

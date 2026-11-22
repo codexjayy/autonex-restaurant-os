@@ -36,11 +36,7 @@ export class PublicPaymentsController {
     @Headers('x-guest-token') guestToken: string | undefined,
     @Body() dto: VerifyRazorpayPaymentDto,
   ) {
-    return this.paymentsService.verifyCustomerRazorpayPayment(
-      rawToken,
-      guestToken,
-      dto,
-    );
+    return this.paymentsService.verifyCustomerRazorpayPayment(rawToken, guestToken, dto);
   }
 
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -50,11 +46,6 @@ export class PublicPaymentsController {
     @Headers('x-guest-token') guestToken: string | undefined,
     @Body() dto: ReportPaymentFailureDto,
   ) {
-    return this.paymentsService.reportCustomerPaymentFailure(
-      rawToken,
-      guestToken,
-      dto,
-    );
+    return this.paymentsService.reportCustomerPaymentFailure(rawToken, guestToken, dto);
   }
 }
-

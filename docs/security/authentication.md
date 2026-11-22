@@ -24,4 +24,3 @@ Implemented across `packages/auth` (`@autonex/auth`) and `apps/api/src/modules/a
 ## 4. Brute-Force Protection
 
 - `@Throttle` limits apply to `POST /auth/register`, `POST /auth/login`, `POST /auth/staff-pin`, and `POST /auth/invitations/accept`.
-

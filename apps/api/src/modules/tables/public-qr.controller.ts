@@ -14,4 +14,3 @@ export class PublicQrController {
     return this.tablesService.resolvePublicQr(token);
   }
 }
-

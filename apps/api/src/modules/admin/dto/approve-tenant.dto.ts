@@ -22,4 +22,3 @@ export class RejectTenantDto {
   @Length(5, 300)
   reason!: string;
 }
-

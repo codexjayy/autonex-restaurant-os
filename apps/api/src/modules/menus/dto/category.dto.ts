@@ -72,4 +72,3 @@ export class ReorderCategoriesDto {
   @IsUUID('4', { each: true })
   categoryIds!: string[];
 }
-

@@ -113,7 +113,10 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
 
     expect(
       guard.canActivate(
-        makeExecutionContext({ [IS_PUBLIC_KEY]: true, [PERMISSIONS_KEY]: [Permissions.TENANT_UPDATE] }),
+        makeExecutionContext({
+          [IS_PUBLIC_KEY]: true,
+          [PERMISSIONS_KEY]: [Permissions.TENANT_UPDATE],
+        }),
       ),
     ).toBe(true);
 
@@ -121,7 +124,13 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
       guard.canActivate(
         makeExecutionContext(
           { [PERMISSIONS_KEY]: [Permissions.TENANT_UPDATE, Permissions.OUTLET_CREATE] },
-          { userId: userIdA, tenantId: tenantIdA, outletId: outletIdA1, role: StaffRole.OWNER, isSuperAdmin: false },
+          {
+            userId: userIdA,
+            tenantId: tenantIdA,
+            outletId: outletIdA1,
+            role: StaffRole.OWNER,
+            isSuperAdmin: false,
+          },
         ),
       ),
     ).toBe(true);
@@ -130,7 +139,13 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
       guard.canActivate(
         makeExecutionContext(
           { [PERMISSIONS_KEY]: [Permissions.TENANT_UPDATE] },
-          { userId: userIdA, tenantId: tenantIdA, outletId: outletIdA1, role: StaffRole.WAITER, isSuperAdmin: false },
+          {
+            userId: userIdA,
+            tenantId: tenantIdA,
+            outletId: outletIdA1,
+            role: StaffRole.WAITER,
+            isSuperAdmin: false,
+          },
         ),
       ),
     ).toThrow(ForbiddenException);
@@ -178,7 +193,8 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
         [REFRESH_COOKIE_NAME]: 'cookie-refresh-token',
         [CSRF_COOKIE_NAME]: 'csrf-secret-value',
       },
-      header: (name: string) => (name.toLowerCase() === CSRF_HEADER_NAME ? 'csrf-secret-value' : undefined),
+      header: (name: string) =>
+        name.toLowerCase() === CSRF_HEADER_NAME ? 'csrf-secret-value' : undefined,
       socket: {},
     } as never;
 
@@ -240,13 +256,15 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
           return { id: 'sess-1', ...data };
         }),
       },
-      $transaction: jest.fn().mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
     };
 
     const prismaMock = {
-      runAsSystemAdmin: jest.fn().mockImplementation(async (fn: (db: typeof adminDbMock) => unknown) =>
-        fn(adminDbMock),
-      ),
+      runAsSystemAdmin: jest
+        .fn()
+        .mockImplementation(async (fn: (db: typeof adminDbMock) => unknown) => fn(adminDbMock)),
     } as unknown as PrismaService;
 
     const jobsService = new OnboardingJobsService(makeConfig());
@@ -275,7 +293,9 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
     expect((createdRecords.tenantSettings as { currency: string }).currency).toBe('INR');
     expect((createdRecords.outletSettings as { gstRateBps: number }).gstRateBps).toBe(500);
     expect((createdRecords.membership as { roleId: string }).roleId).toBe('role-owner-1');
-    expect(String((createdRecords.user as { passwordHash: string }).passwordHash)).toMatch(/^\$argon2id\$/);
+    expect(String((createdRecords.user as { passwordHash: string }).passwordHash)).toMatch(
+      /^\$argon2id\$/,
+    );
     expect((createdRecords.session as { userId: string }).userId).toBe(userIdA);
     expect(enqueueSpy).toHaveBeenCalledTimes(1);
     await expect(enqueueSpy.mock.results[0]!.value).resolves.toEqual({ queued: false });
@@ -306,10 +326,15 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
           outletsDb.push(created);
           return created;
         }),
-        findFirst: jest.fn().mockImplementation(async ({ where }) =>
-          outletsDb.find((o) => o.id === where.id && o.deletedAt === null) ?? null,
-        ),
-        count: jest.fn().mockImplementation(async () => outletsDb.filter((o) => o.deletedAt === null).length),
+        findFirst: jest
+          .fn()
+          .mockImplementation(
+            async ({ where }) =>
+              outletsDb.find((o) => o.id === where.id && o.deletedAt === null) ?? null,
+          ),
+        count: jest
+          .fn()
+          .mockImplementation(async () => outletsDb.filter((o) => o.deletedAt === null).length),
         update: jest.fn().mockImplementation(async ({ where, data }) => {
           const found = outletsDb.find((o) => o.id === where.id)!;
           Object.assign(found, data);
@@ -329,7 +354,9 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
     };
 
     const prismaMock = {
-      runInTenantTx: jest.fn().mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
+      runInTenantTx: jest
+        .fn()
+        .mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
     } as unknown as PrismaService;
 
     const tenancyService = new TenancyService(prismaMock, new TenantContextService());

@@ -6,4 +6,3 @@ export class RefreshTokenDto {
   @Length(16, 512)
   refreshToken?: string;
 }
-

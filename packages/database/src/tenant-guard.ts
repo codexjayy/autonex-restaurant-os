@@ -126,7 +126,10 @@ export async function applyTenantQueryGuard({
         if (record && typeof record === 'object') {
           const rec = record as Record<string, unknown>;
           if (rec.tenantId !== undefined && rec.tenantId !== tenantId) {
-            throw createError('FORBIDDEN', 'Cross-tenant or system Role mutation blocked by app isolation layer');
+            throw createError(
+              'FORBIDDEN',
+              'Cross-tenant or system Role mutation blocked by app isolation layer',
+            );
           }
         }
       };
@@ -134,7 +137,10 @@ export async function applyTenantQueryGuard({
       if (operation === 'create') {
         const data = mutableArgs.data as Record<string, unknown> | undefined;
         if (data && data.tenantId !== tenantId) {
-          throw createError('FORBIDDEN', 'Cross-tenant or system Role mutation blocked by app isolation layer');
+          throw createError(
+            'FORBIDDEN',
+            'Cross-tenant or system Role mutation blocked by app isolation layer',
+          );
         }
         return query(mutableArgs);
       }
@@ -143,8 +149,15 @@ export async function applyTenantQueryGuard({
         const rawData = mutableArgs.data;
         const rows = Array.isArray(rawData) ? rawData : rawData ? [rawData] : [];
         for (const row of rows) {
-          if (!row || typeof row !== 'object' || (row as Record<string, unknown>).tenantId !== tenantId) {
-            throw createError('FORBIDDEN', 'Cross-tenant or system Role mutation blocked by app isolation layer');
+          if (
+            !row ||
+            typeof row !== 'object' ||
+            (row as Record<string, unknown>).tenantId !== tenantId
+          ) {
+            throw createError(
+              'FORBIDDEN',
+              'Cross-tenant or system Role mutation blocked by app isolation layer',
+            );
           }
         }
         return query(mutableArgs);
@@ -158,7 +171,10 @@ export async function applyTenantQueryGuard({
           typeof mutableArgs.create === 'object' &&
           (mutableArgs.create as Record<string, unknown>).tenantId === undefined
         ) {
-          throw createError('FORBIDDEN', 'Cross-tenant or system Role mutation blocked by app isolation layer');
+          throw createError(
+            'FORBIDDEN',
+            'Cross-tenant or system Role mutation blocked by app isolation layer',
+          );
         }
       } else {
         validateOptionalTenantId(mutableArgs.data);
@@ -166,7 +182,10 @@ export async function applyTenantQueryGuard({
 
       const where = { ...((mutableArgs.where ?? {}) as Record<string, unknown>) };
       if (where.tenantId !== undefined && where.tenantId !== tenantId) {
-        throw createError('FORBIDDEN', 'Cross-tenant or system Role mutation blocked by app isolation layer');
+        throw createError(
+          'FORBIDDEN',
+          'Cross-tenant or system Role mutation blocked by app isolation layer',
+        );
       }
       mutableArgs.where = { ...where, tenantId };
       return query(mutableArgs);
@@ -291,4 +310,3 @@ export function createTenantScopedExtension(
     },
   });
 }
-

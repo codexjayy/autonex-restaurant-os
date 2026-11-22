@@ -33,4 +33,3 @@ test('CSRF token generation and constant-time comparison work reliably', () => {
   assert.equal(safeEqualStrings(t1, t1), true);
   assert.equal(safeEqualStrings(t1, t2), false);
 });
-

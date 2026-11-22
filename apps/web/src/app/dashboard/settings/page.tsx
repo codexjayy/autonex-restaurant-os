@@ -218,7 +218,8 @@ export default function SettingsPage() {
                   <div>
                     <CardTitle>My Profile</CardTitle>
                     <CardDescription>
-                      Update your personal account display name and email used across ORDINO outlets.
+                      Update your personal account display name and email used across ORDINO
+                      outlets.
                     </CardDescription>
                   </div>
                   {userRole && <Badge variant="outline">{userRole}</Badge>}
@@ -263,165 +264,165 @@ export default function SettingsPage() {
             </Card>
 
             <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Restaurant Tenant Defaults</CardTitle>
-                <CardDescription>
-                  Organization-wide defaults applied across all outlets.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSaveTenant} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-name">Restaurant Brand Name</Label>
-                    <Input
-                      id="tenant-name"
-                      data-testid="settings-tenant-name"
-                      value={tenantName}
-                      onChange={(e) => setTenantName(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Restaurant Tenant Defaults</CardTitle>
+                  <CardDescription>
+                    Organization-wide defaults applied across all outlets.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSaveTenant} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="tenant-currency">Currency</Label>
+                      <Label htmlFor="tenant-name">Restaurant Brand Name</Label>
                       <Input
-                        id="tenant-currency"
-                        value={currency}
-                        onChange={(e) => setCurrency(e.target.value)}
+                        id="tenant-name"
+                        data-testid="settings-tenant-name"
+                        value={tenantName}
+                        onChange={(e) => setTenantName(e.target.value)}
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="tenant-locale">Default Locale</Label>
-                      <Select
-                        id="tenant-locale"
-                        value={locale}
-                        onChange={(e) => setLocale(e.target.value)}
-                      >
-                        <option value="en-IN">English (India)</option>
-                        <option value="gu-IN">Gujarati (ગુજરાતી)</option>
-                        <option value="hi-IN">Hindi (हिन्दी)</option>
-                      </Select>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tenant-currency">Currency</Label>
+                        <Input
+                          id="tenant-currency"
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tenant-locale">Default Locale</Label>
+                        <Select
+                          id="tenant-locale"
+                          value={locale}
+                          onChange={(e) => setLocale(e.target.value)}
+                        >
+                          <option value="en-IN">English (India)</option>
+                          <option value="gu-IN">Gujarati (ગુજરાતી)</option>
+                          <option value="hi-IN">Hindi (हिन्दी)</option>
+                        </Select>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tenant-tz">Default Timezone</Label>
-                    <Input
-                      id="tenant-tz"
-                      value={defaultTimezone}
-                      onChange={(e) => setDefaultTimezone(e.target.value)}
-                    />
-                  </div>
-
-                  <Button
-                    type="submit"
-                    data-testid="save-tenant-settings"
-                    disabled={savingTenant}
-                  >
-                    {savingTenant ? 'Saving...' : 'Save Restaurant Settings'}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Active Outlet Configuration</CardTitle>
-                <CardDescription>
-                  {activeOutlet
-                    ? `Editing settings for ${activeOutlet.name}`
-                    : 'No active outlet selected'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSaveOutlet} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="edit-outlet-name">Outlet Name</Label>
-                    <Input
-                      id="edit-outlet-name"
-                      value={outletName}
-                      onChange={(e) => setOutletName(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="edit-outlet-address">Address</Label>
-                    <Input
-                      id="edit-outlet-address"
-                      value={outletAddress}
-                      onChange={(e) => setOutletAddress(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-gstin">GSTIN</Label>
+                      <Label htmlFor="tenant-tz">Default Timezone</Label>
                       <Input
-                        id="edit-outlet-gstin"
-                        value={gstin}
-                        onChange={(e) => setGstin(e.target.value)}
+                        id="tenant-tz"
+                        value={defaultTimezone}
+                        onChange={(e) => setDefaultTimezone(e.target.value)}
                       />
                     </div>
+
+                    <Button
+                      type="submit"
+                      data-testid="save-tenant-settings"
+                      disabled={savingTenant}
+                    >
+                      {savingTenant ? 'Saving...' : 'Save Restaurant Settings'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Active Outlet Configuration</CardTitle>
+                  <CardDescription>
+                    {activeOutlet
+                      ? `Editing settings for ${activeOutlet.name}`
+                      : 'No active outlet selected'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSaveOutlet} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-gst">GST (bps)</Label>
+                      <Label htmlFor="edit-outlet-name">Outlet Name</Label>
                       <Input
-                        id="edit-outlet-gst"
-                        type="number"
-                        value={gstRateBps}
-                        onChange={(e) => setGstRateBps(e.target.value)}
+                        id="edit-outlet-name"
+                        value={outletName}
+                        onChange={(e) => setOutletName(e.target.value)}
                       />
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-tax">Tax Mode</Label>
-                      <Select
-                        id="edit-outlet-tax"
-                        value={taxMode}
-                        onChange={(e) =>
-                          setTaxMode(e.target.value as 'EXCLUSIVE' | 'INCLUSIVE' | 'NONE')
-                        }
-                      >
-                        <option value="EXCLUSIVE">Exclusive</option>
-                        <option value="INCLUSIVE">Inclusive</option>
-                        <option value="NONE">No Tax</option>
-                      </Select>
-                    </div>
-                  </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-kds">KDS Screen Language</Label>
-                      <Select
-                        id="edit-outlet-kds"
-                        value={kdsLanguage}
-                        onChange={(e) => setKdsLanguage(e.target.value as 'en' | 'gu' | 'hi')}
-                      >
-                        <option value="en">English</option>
-                        <option value="gu">ગુજરાતી (Gujarati)</option>
-                        <option value="hi">हिन्दी (Hindi)</option>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-footer">Receipt Footer</Label>
+                      <Label htmlFor="edit-outlet-address">Address</Label>
                       <Input
-                        id="edit-outlet-footer"
-                        value={receiptFooter}
-                        onChange={(e) => setReceiptFooter(e.target.value)}
-                        placeholder="Thank you for dining with us!"
+                        id="edit-outlet-address"
+                        value={outletAddress}
+                        onChange={(e) => setOutletAddress(e.target.value)}
                       />
                     </div>
-                  </div>
 
-                  <Button
-                    type="submit"
-                    data-testid="save-outlet-settings"
-                    disabled={savingOutlet || !activeOutlet}
-                  >
-                    {savingOutlet ? 'Saving...' : 'Save Outlet Settings'}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-gstin">GSTIN</Label>
+                        <Input
+                          id="edit-outlet-gstin"
+                          value={gstin}
+                          onChange={(e) => setGstin(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-gst">GST (bps)</Label>
+                        <Input
+                          id="edit-outlet-gst"
+                          type="number"
+                          value={gstRateBps}
+                          onChange={(e) => setGstRateBps(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-tax">Tax Mode</Label>
+                        <Select
+                          id="edit-outlet-tax"
+                          value={taxMode}
+                          onChange={(e) =>
+                            setTaxMode(e.target.value as 'EXCLUSIVE' | 'INCLUSIVE' | 'NONE')
+                          }
+                        >
+                          <option value="EXCLUSIVE">Exclusive</option>
+                          <option value="INCLUSIVE">Inclusive</option>
+                          <option value="NONE">No Tax</option>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-kds">KDS Screen Language</Label>
+                        <Select
+                          id="edit-outlet-kds"
+                          value={kdsLanguage}
+                          onChange={(e) => setKdsLanguage(e.target.value as 'en' | 'gu' | 'hi')}
+                        >
+                          <option value="en">English</option>
+                          <option value="gu">ગુજરાતી (Gujarati)</option>
+                          <option value="hi">हिन्दी (Hindi)</option>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-footer">Receipt Footer</Label>
+                        <Input
+                          id="edit-outlet-footer"
+                          value={receiptFooter}
+                          onChange={(e) => setReceiptFooter(e.target.value)}
+                          placeholder="Thank you for dining with us!"
+                        />
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      data-testid="save-outlet-settings"
+                      disabled={savingOutlet || !activeOutlet}
+                    >
+                      {savingOutlet ? 'Saving...' : 'Save Outlet Settings'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
             </div>
           </div>
         )}
@@ -474,4 +475,3 @@ export default function SettingsPage() {
     </DashboardShell>
   );
 }
-

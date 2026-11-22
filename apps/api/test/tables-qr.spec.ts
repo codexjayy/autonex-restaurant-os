@@ -154,9 +154,9 @@ describe('Table QR Security, Resolution & Bulk PDF (Phase 2)', () => {
     const { tablesService, mockTx } = createTablesHarness();
     mockTx.restaurantTable.create.mockRejectedValue({ code: 'P2002' });
 
-    await expect(
-      tablesService.createTable(principal, { tableNumber: 'T1' }),
-    ).rejects.toThrow(ConflictException);
+    await expect(tablesService.createTable(principal, { tableNumber: 'T1' })).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   it('blocks deleting a table that has an active session or historical dining records', async () => {

@@ -14,11 +14,7 @@ import {
   SubscriptionStatus as PrismaSubscriptionStatus,
   TenantStatus as PrismaTenantStatus,
 } from '@prisma/client';
-import {
-  ErrorCode,
-  SYSTEM_ROLE_SUPER_ADMIN,
-  TenantStatus,
-} from '@autonex/shared';
+import { ErrorCode, SYSTEM_ROLE_SUPER_ADMIN, TenantStatus } from '@autonex/shared';
 import { TenantContextService } from '../../common/context/tenant-context.service';
 import { AuthenticatedPrincipal } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -157,7 +153,8 @@ export class AdminService {
           subscription: t.subscription
             ? {
                 ...t.subscription,
-                plan: this.subscriptionsService?.toPlanDto(t.subscription.plan) ?? t.subscription.plan,
+                plan:
+                  this.subscriptionsService?.toPlanDto(t.subscription.plan) ?? t.subscription.plan,
               }
             : null,
         };
@@ -506,7 +503,8 @@ export class AdminService {
           const periodEnd = new Date(now);
           if (isPaidActive) {
             periodEnd.setMonth(
-              periodEnd.getMonth() + (billingCycle === PrismaSubscriptionBillingCycle.YEARLY ? 12 : 1),
+              periodEnd.getMonth() +
+                (billingCycle === PrismaSubscriptionBillingCycle.YEARLY ? 12 : 1),
             );
           } else {
             periodEnd.setTime(now.getTime() + plan.trialDays * MS_PER_DAY);
@@ -710,11 +708,7 @@ export class AdminService {
 
       const targetStatus =
         dto.targetStatus &&
-        [
-          TenantStatus.ACTIVE,
-          TenantStatus.TRIAL,
-          TenantStatus.GRACE,
-        ].includes(dto.targetStatus)
+        [TenantStatus.ACTIVE, TenantStatus.TRIAL, TenantStatus.GRACE].includes(dto.targetStatus)
           ? (dto.targetStatus as PrismaTenantStatus)
           : PrismaTenantStatus.ACTIVE;
 
@@ -924,14 +918,14 @@ export class AdminService {
 
   async listAuditLogs(query: ListAuditLogsQueryDto | string, limitArg?: number) {
     const filters: ListAuditLogsQueryDto =
-      typeof query === 'string'
-        ? { tenantId: query, limit: limitArg }
-        : query ?? {};
+      typeof query === 'string' ? { tenantId: query, limit: limitArg } : (query ?? {});
     const safeLimit = Math.min(Math.max(filters.limit ?? 50, 1), 200);
 
     const where: Prisma.AuditLogWhereInput = {
       ...(filters.tenantId ? { tenantId: filters.tenantId } : {}),
-      ...(filters.action ? { action: { contains: filters.action.trim(), mode: 'insensitive' } } : {}),
+      ...(filters.action
+        ? { action: { contains: filters.action.trim(), mode: 'insensitive' } }
+        : {}),
       ...(filters.actorRole ? { actorRole: filters.actorRole.trim() } : {}),
     };
 
@@ -967,8 +961,7 @@ export class AdminService {
       ...(scope === 'tenant_users' ? { isSuperAdmin: false } : {}),
       ...(roleFilter === SYSTEM_ROLE_SUPER_ADMIN
         ? { isSuperAdmin: true }
-        : roleFilter &&
-            Object.values(PrismaStaffRole).includes(roleFilter as PrismaStaffRole)
+        : roleFilter && Object.values(PrismaStaffRole).includes(roleFilter as PrismaStaffRole)
           ? {
               memberships: {
                 some: {
@@ -1043,10 +1036,7 @@ export class AdminService {
     }));
   }
 
-  async createSuperAdminUser(
-    principal: AuthenticatedPrincipal,
-    dto: CreateSuperAdminDto,
-  ) {
+  async createSuperAdminUser(principal: AuthenticatedPrincipal, dto: CreateSuperAdminDto) {
     const email = dto.email.trim().toLowerCase();
     const phone = this.normalizeAdminPhone(dto.phone);
     const hasUpper = /[A-Z]/.test(dto.password);
@@ -1232,10 +1222,7 @@ export class AdminService {
     });
   }
 
-  async updatePlatformSettings(
-    principal: AuthenticatedPrincipal,
-    dto: UpdatePlatformSettingsDto,
-  ) {
+  async updatePlatformSettings(principal: AuthenticatedPrincipal, dto: UpdatePlatformSettingsDto) {
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runAsSystemAdmin((db) =>
@@ -1247,30 +1234,22 @@ export class AdminService {
         const updated = await tx.platformSettings.update({
           where: { id: 'default' },
           data: {
-            ...(dto.platformName !== undefined
-              ? { platformName: dto.platformName.trim() }
-              : {}),
+            ...(dto.platformName !== undefined ? { platformName: dto.platformName.trim() } : {}),
             ...(dto.supportEmail !== undefined
               ? { supportEmail: dto.supportEmail.trim().toLowerCase() }
               : {}),
-            ...(dto.supportPhone !== undefined
-              ? { supportPhone: dto.supportPhone.trim() }
-              : {}),
+            ...(dto.supportPhone !== undefined ? { supportPhone: dto.supportPhone.trim() } : {}),
             ...(dto.defaultTrialDays !== undefined
               ? { defaultTrialDays: dto.defaultTrialDays }
               : {}),
             ...(dto.defaultGraceDays !== undefined
               ? { defaultGraceDays: dto.defaultGraceDays }
               : {}),
-            ...(dto.saasGstRateBps !== undefined
-              ? { saasGstRateBps: dto.saasGstRateBps }
-              : {}),
+            ...(dto.saasGstRateBps !== undefined ? { saasGstRateBps: dto.saasGstRateBps } : {}),
             ...(dto.autoApproveRegistrations !== undefined
               ? { autoApproveRegistrations: dto.autoApproveRegistrations }
               : {}),
-            ...(dto.maintenanceMode !== undefined
-              ? { maintenanceMode: dto.maintenanceMode }
-              : {}),
+            ...(dto.maintenanceMode !== undefined ? { maintenanceMode: dto.maintenanceMode } : {}),
             ...(dto.maintenanceMessage !== undefined
               ? { maintenanceMessage: dto.maintenanceMessage.trim() || null }
               : {}),

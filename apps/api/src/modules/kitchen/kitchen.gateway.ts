@@ -79,7 +79,10 @@ export class KitchenGateway implements OnGatewayConnection, OnGatewayDisconnect 
         secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
       });
     } catch {
-      client.emit('kds:error', { code: 'UNAUTHORIZED', message: 'Invalid or expired access token' });
+      client.emit('kds:error', {
+        code: 'UNAUTHORIZED',
+        message: 'Invalid or expired access token',
+      });
       client.disconnect(true);
       return;
     }
@@ -199,4 +202,3 @@ export class KitchenGateway implements OnGatewayConnection, OnGatewayDisconnect 
     this.server.to(room).emit('billing.event', envelope);
   }
 }
-

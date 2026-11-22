@@ -30,4 +30,3 @@ export function DietaryBadge({ type }: { type: DietaryType | string }) {
     </span>
   );
 }
-

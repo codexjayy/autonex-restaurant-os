@@ -46,7 +46,9 @@ function SuperAdminLoginContent() {
       : null,
   );
   const [notice, setNotice] = useState<string | null>(
-    resetSuccessFlag ? 'Super Admin password reset completed. Sign in with your new password.' : null,
+    resetSuccessFlag
+      ? 'Super Admin password reset completed. Sign in with your new password.'
+      : null,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -138,7 +140,12 @@ function SuperAdminLoginContent() {
     setNotice(null);
     setFieldErrors({});
 
-    if (!setupName.trim() || !setupEmail.trim() || !setupPhone.trim() || setupPassword.length < 10) {
+    if (
+      !setupName.trim() ||
+      !setupEmail.trim() ||
+      !setupPhone.trim() ||
+      setupPassword.length < 10
+    ) {
       setError('Complete all fields. Initial Super Admin password must be at least 10 characters.');
       return;
     }
@@ -244,7 +251,12 @@ function SuperAdminLoginContent() {
             )}
 
             {setupMode && setupStatus && !setupStatus.initialized ? (
-              <form onSubmit={handleSetupSubmit} className="space-y-3.5" noValidate autoComplete="off">
+              <form
+                onSubmit={handleSetupSubmit}
+                className="space-y-3.5"
+                noValidate
+                autoComplete="off"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="sa-setup-name" className="text-slate-200">
                     Full Name

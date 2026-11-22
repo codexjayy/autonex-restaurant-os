@@ -430,4 +430,3 @@ export interface PlatformOverviewDto {
   totalRestaurantRevenuePaise: number;
   openSupportCasesCount: number;
 }
-

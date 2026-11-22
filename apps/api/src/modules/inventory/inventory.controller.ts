@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { Permissions } from '@autonex/permissions';
 import { StaffRole, StockMovementType } from '@autonex/shared';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -88,36 +91,22 @@ export class InventoryController {
   @Get('items')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
   @RequirePermissions(Permissions.INVENTORY_READ)
-  listItems(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Query() query: InventoryQueryDto,
-  ) {
+  listItems(@CurrentUser() user: AuthenticatedPrincipal, @Query() query: InventoryQueryDto) {
     return this.inventoryService.listItems(user.tenantId!, user.outletId!, query);
   }
 
   @Get('items/:id')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
   @RequirePermissions(Permissions.INVENTORY_READ)
-  getItemById(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  getItemById(@CurrentUser() user: AuthenticatedPrincipal, @Param('id', ParseUUIDPipe) id: string) {
     return this.inventoryService.getItemById(user.tenantId!, user.outletId!, id);
   }
 
   @Post('items')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
-  createItem(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: CreateInventoryItemDto,
-  ) {
-    return this.inventoryService.createItem(
-      user.tenantId!,
-      user.outletId!,
-      dto,
-      user.membershipId,
-    );
+  createItem(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: CreateInventoryItemDto) {
+    return this.inventoryService.createItem(user.tenantId!, user.outletId!, dto, user.membershipId);
   }
 
   @Patch('items/:id')
@@ -134,10 +123,7 @@ export class InventoryController {
   @Delete('items/:id')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
-  deleteItem(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  deleteItem(@CurrentUser() user: AuthenticatedPrincipal, @Param('id', ParseUUIDPipe) id: string) {
     return this.inventoryService.deleteItem(user.tenantId!, id);
   }
 
@@ -148,10 +134,7 @@ export class InventoryController {
   @Post('receive')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
-  receiveStock(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: ReceiveStockDto,
-  ) {
+  receiveStock(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: ReceiveStockDto) {
     return this.inventoryService.receiveStock(
       user.tenantId!,
       user.outletId!,
@@ -163,10 +146,7 @@ export class InventoryController {
   @Post('adjust')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
-  adjustStock(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: AdjustStockDto,
-  ) {
+  adjustStock(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: AdjustStockDto) {
     return this.inventoryService.adjustStock(
       user.tenantId!,
       user.outletId!,
@@ -178,10 +158,7 @@ export class InventoryController {
   @Post('wastage')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
   @RequirePermissions(Permissions.INVENTORY_MANAGE)
-  recordWastage(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: RecordWastageDto,
-  ) {
+  recordWastage(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: RecordWastageDto) {
     return this.inventoryService.recordWastage(
       user.tenantId!,
       user.outletId!,
@@ -204,10 +181,7 @@ export class InventoryController {
   @Post('transfers')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.INVENTORY_TRANSFER)
-  createTransfer(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: CreateStockTransferDto,
-  ) {
+  createTransfer(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: CreateStockTransferDto) {
     return this.inventoryService.createStockTransfer(
       user.tenantId!,
       user.outletId!,
@@ -255,4 +229,3 @@ export class InventoryController {
     });
   }
 }
-

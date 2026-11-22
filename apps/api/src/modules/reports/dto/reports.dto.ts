@@ -26,4 +26,3 @@ export class ReportQueryDto {
   @IsEnum(['csv', 'pdf', 'excel'])
   format?: 'csv' | 'pdf' | 'excel';
 }
-

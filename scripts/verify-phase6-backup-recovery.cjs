@@ -2,7 +2,7 @@
  * ORDINO — Phase 6: Database Backup & Disaster Recovery Verification Suite
  * Brand: ORDINO — Powered by AutoNex Technologies
  * Tagline: Every Order. Every Operation. One Platform.
- * 
+ *
  * Verifies:
  * Section 1: Infrastructure Architecture Inspection (PostgreSQL 18, RLS, Storage)
  * Section 2: Automated Compressed Backup Execution (pg_dump -F c, SHA-256 Checksum)
@@ -130,19 +130,28 @@ async function main() {
     const backupFilePath = path.join(backupsDir, backupFileName);
 
     const backupStart = Date.now();
-    const dumpRes = spawnSync(pgDumpBin, [
-      '-h', dbHost,
-      '-p', dbPort,
-      '-U', dbUser,
-      '-F', 'c',
-      '-b',
-      '-v',
-      '-f', backupFilePath,
-      liveDbName,
-    ], {
-      env: { ...process.env, PGPASSWORD: dbPass },
-      encoding: 'utf8',
-    });
+    const dumpRes = spawnSync(
+      pgDumpBin,
+      [
+        '-h',
+        dbHost,
+        '-p',
+        dbPort,
+        '-U',
+        dbUser,
+        '-F',
+        'c',
+        '-b',
+        '-v',
+        '-f',
+        backupFilePath,
+        liveDbName,
+      ],
+      {
+        env: { ...process.env, PGPASSWORD: dbPass },
+        encoding: 'utf8',
+      },
+    );
 
     const backupDurationSec = (Date.now() - backupStart) / 1000;
     assert(
@@ -161,10 +170,7 @@ async function main() {
     // Compute SHA-256 Checksum
     const dumpBytes = fs.readFileSync(backupFilePath);
     const backupSha256 = crypto.createHash('sha256').update(dumpBytes).digest('hex').toUpperCase();
-    assert(
-      backupSha256.length === 64,
-      `SHA-256 integrity hash generated: ${backupSha256}`,
-    );
+    assert(backupSha256.length === 64, `SHA-256 integrity hash generated: ${backupSha256}`);
 
     // =============================================================
     // SECTION 3: Backup Archive Integrity Verification
@@ -183,7 +189,7 @@ async function main() {
     );
 
     const tocLines = tocRes.stdout.split('\n');
-    const tableTocEntries = tocLines.filter(l => l.includes('TABLE DATA public'));
+    const tableTocEntries = tocLines.filter((l) => l.includes('TABLE DATA public'));
     assert(
       tableTocEntries.length >= 50,
       `Backup TOC contains ${tableTocEntries.length} table data streams`,
@@ -212,19 +218,27 @@ async function main() {
 
     // Execute pg_restore into testDbName
     const restoreStart = Date.now();
-    const restoreRes = spawnSync(pgRestoreBin, [
-      '-h', dbHost,
-      '-p', dbPort,
-      '-U', dbUser,
-      '-d', testDbName,
-      '--clean',
-      '--if-exists',
-      '--no-owner',
-      backupFilePath,
-    ], {
-      env: { ...process.env, PGPASSWORD: dbPass },
-      encoding: 'utf8',
-    });
+    const restoreRes = spawnSync(
+      pgRestoreBin,
+      [
+        '-h',
+        dbHost,
+        '-p',
+        dbPort,
+        '-U',
+        dbUser,
+        '-d',
+        testDbName,
+        '--clean',
+        '--if-exists',
+        '--no-owner',
+        backupFilePath,
+      ],
+      {
+        env: { ...process.env, PGPASSWORD: dbPass },
+        encoding: 'utf8',
+      },
+    );
 
     const restoreDurationSec = (Date.now() - restoreStart) / 1000;
     // pg_restore returns 0 on clean restore or 1 if non-fatal drops didn't find objects
@@ -309,8 +323,12 @@ async function main() {
 
     let allCountsMatched = true;
     for (const tbl of coreTables) {
-      const [srcCount] = await sourcePrisma.$queryRawUnsafe(`SELECT count(*)::int as c FROM "${tbl}";`);
-      const [rstCount] = await testPrisma.$queryRawUnsafe(`SELECT count(*)::int as c FROM "${tbl}";`);
+      const [srcCount] = await sourcePrisma.$queryRawUnsafe(
+        `SELECT count(*)::int as c FROM "${tbl}";`,
+      );
+      const [rstCount] = await testPrisma.$queryRawUnsafe(
+        `SELECT count(*)::int as c FROM "${tbl}";`,
+      );
 
       const matched = srcCount.c === rstCount.c;
       if (!matched) allCountsMatched = false;
@@ -321,7 +339,10 @@ async function main() {
       );
     }
 
-    assert(allCountsMatched, 'All core business entity tables verified with 100% row-count equality');
+    assert(
+      allCountsMatched,
+      'All core business entity tables verified with 100% row-count equality',
+    );
 
     // =============================================================
     // SECTION 7: Financial Integrity & Checksum Verification
@@ -350,21 +371,22 @@ async function main() {
 
     assert(
       srcFinancial.sum_total === rstFinancial.sum_total,
-      `Financial sum total_paise matches exactly: ₹${(Number(srcFinancial.sum_total)/100).toFixed(2)} (source === restored)`,
+      `Financial sum total_paise matches exactly: ₹${(Number(srcFinancial.sum_total) / 100).toFixed(2)} (source === restored)`,
     );
 
     assert(
       srcFinancial.sum_subtotal === rstFinancial.sum_subtotal,
-      `Financial sum subtotal_paise matches: ₹${(Number(srcFinancial.sum_subtotal)/100).toFixed(2)}`,
+      `Financial sum subtotal_paise matches: ₹${(Number(srcFinancial.sum_subtotal) / 100).toFixed(2)}`,
     );
 
     assert(
       srcFinancial.sum_paid === rstFinancial.sum_paid,
-      `Financial sum paid_paise matches: ₹${(Number(srcFinancial.sum_paid)/100).toFixed(2)}`,
+      `Financial sum paid_paise matches: ₹${(Number(srcFinancial.sum_paid) / 100).toFixed(2)}`,
     );
 
     assert(
-      srcFinancial.sum_cgst === rstFinancial.sum_cgst && srcFinancial.sum_sgst === rstFinancial.sum_sgst,
+      srcFinancial.sum_cgst === rstFinancial.sum_cgst &&
+        srcFinancial.sum_sgst === rstFinancial.sum_sgst,
       `GST breakdown sums (CGST + SGST) match byte-for-byte across databases`,
     );
 
@@ -384,8 +406,8 @@ async function main() {
 
     assert(
       srcDrawer.float_sum === rstDrawer.float_sum &&
-      srcDrawer.actual_sum === rstDrawer.actual_sum &&
-      srcDrawer.var_sum === rstDrawer.var_sum,
+        srcDrawer.actual_sum === rstDrawer.actual_sum &&
+        srcDrawer.var_sum === rstDrawer.var_sum,
       'Cash drawer session floats, actual counts, and variances match exactly between live and restored databases',
     );
 
@@ -396,7 +418,9 @@ async function main() {
 
     console.log(`  Backup Duration   : ${backupDurationSec.toFixed(2)} seconds`);
     console.log(`  Restore Duration  : ${restoreDurationSec.toFixed(2)} seconds`);
-    console.log(`  Total Recovery Time (RTO): ${(backupDurationSec + restoreDurationSec).toFixed(2)} seconds`);
+    console.log(
+      `  Total Recovery Time (RTO): ${(backupDurationSec + restoreDurationSec).toFixed(2)} seconds`,
+    );
 
     assert(
       restoreDurationSec < 30,

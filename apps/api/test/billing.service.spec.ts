@@ -209,7 +209,12 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
             outlet: state.outlet,
             table: state.table,
             orders: state.orders
-              .filter((o) => matchesNotFilter(o.kitchenStatus, KitchenStatus.CANCELLED ? { not: KitchenStatus.CANCELLED } : undefined))
+              .filter((o) =>
+                matchesNotFilter(
+                  o.kitchenStatus,
+                  KitchenStatus.CANCELLED ? { not: KitchenStatus.CANCELLED } : undefined,
+                ),
+              )
               .map((o) => ({
                 ...o,
                 items: o.items.filter((i) => i.status === 'ACTIVE' && i.quantity > 0),
@@ -268,12 +273,14 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
           state.bills.push(created);
           return created;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const bill = state.bills.find((b) => b.id === where.id);
-          if (!bill) throw new Error('Bill not found');
-          Object.assign(bill, data);
-          return bill;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const bill = state.bills.find((b) => b.id === where.id);
+            if (!bill) throw new Error('Bill not found');
+            Object.assign(bill, data);
+            return bill;
+          },
+        ),
       },
       billLine: {
         createMany: jest.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
@@ -282,23 +289,27 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
           }
           return { count: data.length };
         }),
-        deleteMany: jest.fn(async ({ where }: { where: { billId: string; lineType?: { not: unknown } } }) => {
-          const before = state.billLines.length;
-          state.billLines = state.billLines.filter((l) => {
-            if (l.billId !== where.billId) return true;
-            if (where.lineType?.not !== undefined) {
-              return l.lineType === where.lineType.not;
-            }
-            return false;
-          });
-          return { count: before - state.billLines.length };
-        }),
+        deleteMany: jest.fn(
+          async ({ where }: { where: { billId: string; lineType?: { not: unknown } } }) => {
+            const before = state.billLines.length;
+            state.billLines = state.billLines.filter((l) => {
+              if (l.billId !== where.billId) return true;
+              if (where.lineType?.not !== undefined) {
+                return l.lineType === where.lineType.not;
+              }
+              return false;
+            });
+            return { count: before - state.billLines.length };
+          },
+        ),
       },
       restaurantTable: {
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          if (where.id === state.table.id) Object.assign(state.table, data);
-          return state.table;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            if (where.id === state.table.id) Object.assign(state.table, data);
+            return state.table;
+          },
+        ),
       },
       paymentAttempt: {
         findMany: jest.fn(async () => state.paymentAttempts),
@@ -349,7 +360,10 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
   }
 
   it('consolidates multi-round active orders (excluding cancelled), enforces integer paise, assigns sequential billNumber, and locks session', async () => {
-    const { state, service } = createBillingHarness({ taxMode: TaxMode.EXCLUSIVE, gstRateBps: 500 });
+    const { state, service } = createBillingHarness({
+      taxMode: TaxMode.EXCLUSIVE,
+      gstRateBps: 500,
+    });
 
     const res = await service.generateOrRefreshBill(cashierPrincipal, sessionId, {});
 
@@ -377,13 +391,16 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
 
   it('supports INCLUSIVE GST extraction and NONE tax mode + round-off accurately in integer paise', async () => {
     const inclusive = createBillingHarness({ taxMode: TaxMode.INCLUSIVE, gstRateBps: 500 });
-    const incBill = (await inclusive.service.generateOrRefreshBill(cashierPrincipal, sessionId, {})).bill;
+    const incBill = (await inclusive.service.generateOrRefreshBill(cashierPrincipal, sessionId, {}))
+      .bill;
     // Price already includes 5% GST -> total stays 44000 paise, tax extracted cleanly
     expect(incBill.totalPaise).toBe(44000);
     expect(incBill.cgstPaise + incBill.sgstPaise).toBe(2095);
 
     const taxFree = createBillingHarness({ taxMode: TaxMode.NONE, gstRateBps: 500 });
-    const exemptBill = (await taxFree.service.generateOrRefreshBill(cashierPrincipal, sessionId, {})).bill;
+    const exemptBill = (
+      await taxFree.service.generateOrRefreshBill(cashierPrincipal, sessionId, {})
+    ).bill;
     expect(exemptBill.cgstPaise).toBe(0);
     expect(exemptBill.sgstPaise).toBe(0);
     expect(exemptBill.totalPaise).toBe(44000);
@@ -413,7 +430,9 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
     expect(updated.totalPaise).toBe(42000);
     expect(state.auditLogs.some((l) => l.action === 'BILL_DISCOUNT_APPLIED')).toBe(true);
     expect(
-      updated.lines.some((l) => l.lineType === BillLineType.DISCOUNT && l.lineAmountPaise === -4000),
+      updated.lines.some(
+        (l) => l.lineType === BillLineType.DISCOUNT && l.lineAmountPaise === -4000,
+      ),
     ).toBe(true);
 
     // Simulate ₹300 already paid -> discounting ₹300 would make total ₹147 < ₹300 netPaid -> blocked!
@@ -428,7 +447,11 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
 
   it('blocks voiding a bill with netPaidPaise > 0 and allows clean replacement bill generation after voiding an unpaid bill', async () => {
     const { state, service } = createBillingHarness();
-    const { bill: firstBill } = await service.generateOrRefreshBill(cashierPrincipal, sessionId, {});
+    const { bill: firstBill } = await service.generateOrRefreshBill(
+      cashierPrincipal,
+      sessionId,
+      {},
+    );
 
     // Paid bill cannot be voided
     state.bills[0]!.paidPaise = 10000;

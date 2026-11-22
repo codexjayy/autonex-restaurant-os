@@ -322,4 +322,3 @@ export class UpdateMenuItemDto {
   @Type(() => ModifierGroupInputDto)
   modifierGroups?: ModifierGroupInputDto[];
 }
-

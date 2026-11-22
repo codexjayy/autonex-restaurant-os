@@ -307,4 +307,3 @@ export class InventoryQueryDto {
   @Type(() => Number)
   offset?: number;
 }
-

@@ -171,11 +171,13 @@ describe('MenusService & MediaService (Phase 2)', () => {
       const { service, mockTx, auditLogs } = createMockMenusService();
       const catId = '55555555-5555-4555-8555-555555555555';
       mockTx.category.findFirst.mockResolvedValue({ id: catId, outletId: principal.outletId });
-      mockTx.menuItem.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
-        id: '66666666-6666-4666-8666-666666666666',
-        ...args.data,
-        modifierGroups: [],
-      }));
+      mockTx.menuItem.create.mockImplementation(
+        async (args: { data: Record<string, unknown> }) => ({
+          id: '66666666-6666-4666-8666-666666666666',
+          ...args.data,
+          modifierGroups: [],
+        }),
+      );
 
       await service.createMenuItem(principal, {
         categoryId: catId,
@@ -236,7 +238,13 @@ describe('MenusService & MediaService (Phase 2)', () => {
             maxSelect: 1,
             sortOrder: 0,
             options: [
-              { name: 'No Cheese', priceDeltaPaise: 0, inStock: true, isDefault: true, sortOrder: 0 },
+              {
+                name: 'No Cheese',
+                priceDeltaPaise: 0,
+                inStock: true,
+                isDefault: true,
+                sortOrder: 0,
+              },
             ],
           },
         ],
@@ -365,4 +373,3 @@ describe('MenusService & MediaService (Phase 2)', () => {
     });
   });
 });
-

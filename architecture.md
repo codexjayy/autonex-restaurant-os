@@ -45,6 +45,7 @@
 All restaurants share one PostgreSQL database and schema (`public`). Tenant tables (`menus`, `tables`, `sessions`, `orders`, `kots`, `bills`, `payments`, `outbox_events`) include `tenant_id UUID NOT NULL` with composite indexes `(tenant_id, ...)`.
 
 ### Layered Tenant Isolation (App Logic + PostgreSQL RLS)
+
 - **Layer 1 — App Context (NestJS + Prisma):** Auth middleware extracts `tenant_id` from staff JWT or signed customer `table_session_token` into `AsyncLocalStorage`. A Prisma Client Extension auto-injects `tenant_id` into every `WHERE` and `CREATE`.
 - **Layer 2 — DB Enforcement (PostgreSQL RLS):** Inside every tenant transaction, Prisma executes `SET LOCAL app.current_tenant_id = '<uuid>'`. RLS policies (`USING (tenant_id = current_setting('app.current_tenant_id', true)::uuid)`) block cross-tenant reads/writes even if an app query misses a filter.
 - **Admin Bypass:** Only audited `SUPER_ADMIN` endpoints (`admin`, `subscriptions`) use a dedicated system DB role.
@@ -72,6 +73,7 @@ Modules interact strictly through exported NestJS services or domain events (no 
 ## 5. Data Flow Diagrams
 
 ### 5.1 Order Placement (Idempotent + Outbox)
+
 ```text
 Customer/Waiter    NestJS (ordering)       PostgreSQL (RLS)       Outbox Relay
       |-- POST /orders ->|                       |                     |
@@ -83,6 +85,7 @@ Customer/Waiter    NestJS (ordering)       PostgreSQL (RLS)       Outbox Relay
 ```
 
 ### 5.2 KDS Update (Kitchen Sync)
+
 ```text
 Kitchen Tablet     NestJS (kitchen)        PostgreSQL (RLS)     Waiter/Customer
       |-- PATCH /kots/:id ->|                    |                     |
@@ -93,6 +96,7 @@ Kitchen Tablet     NestJS (kitchen)        PostgreSQL (RLS)     Waiter/Customer
 ```
 
 ### 5.3 Payment & Settlement
+
 ```text
 Cashier/Customer   NestJS (billing/payments)  PostgreSQL (RLS)    Payment Gateway
       |-- POST /checkout ->|-- Create UPI QR ----|------------------>|

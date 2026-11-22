@@ -1,15 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { GuestJoinStatus, StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { OpenTableSessionDto } from './dto/join-session.dto';
 import { PlaceStaffOrderDto } from './dto/place-order.dto';
@@ -97,4 +92,3 @@ export class OrderingController {
     return this.orderingService.placeStaffOrder(principal, dto, idempotencyKey);
   }
 }
-

@@ -18,10 +18,7 @@ export class PublicOrderingController {
 
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get(':token/session')
-  getSessionState(
-    @Param('token') token: string,
-    @Headers('x-guest-token') guestToken?: string,
-  ) {
+  getSessionState(@Param('token') token: string, @Headers('x-guest-token') guestToken?: string) {
     return this.orderingService.getCustomerSessionState(token, guestToken);
   }
 
@@ -36,4 +33,3 @@ export class PublicOrderingController {
     return this.orderingService.placeCustomerOrder(token, guestToken, dto, idempotencyKey);
   }
 }
-

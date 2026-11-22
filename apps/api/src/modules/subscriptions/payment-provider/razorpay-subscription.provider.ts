@@ -145,7 +145,7 @@ export class RazorpaySubscriptionProvider implements SubscriptionPaymentProvider
     }
   }
 
-  async cancelRemoteSubscription(providerSubscriptionId: string): Promise<boolean> {
+  async cancelRemoteSubscription(_providerSubscriptionId: string): Promise<boolean> {
     if (!this.keyId || !this.keySecret) {
       this.logger.warn('Remote subscription cancel requested without Razorpay credentials.');
       return false;

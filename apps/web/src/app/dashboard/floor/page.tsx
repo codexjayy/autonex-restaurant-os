@@ -128,7 +128,9 @@ const FLOOR_STATUS_STYLE: Record<
   },
 };
 
-function getFloorFilterCategory(table: FloorSessionTableDto): 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' {
+function getFloorFilterCategory(
+  table: FloorSessionTableDto,
+): 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' {
   if (
     table.activeSession ||
     table.tableStatus === TableStatus.OCCUPIED ||
@@ -238,7 +240,9 @@ export default function LiveFloorPage() {
   const [serviceRequests, setServiceRequests] = useState<ServiceRequestDto[]>([]);
   const [serviceDrawerOpen, setServiceDrawerOpen] = useState(false);
   const [updatingRequestId, setUpdatingRequestId] = useState<string | null>(null);
-  const [serviceRequestFilter, setServiceRequestFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ACTIVE');
+  const [serviceRequestFilter, setServiceRequestFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>(
+    'ACTIVE',
+  );
 
   const loadServiceRequests = useCallback(async () => {
     try {
@@ -425,8 +429,7 @@ export default function LiveFloorPage() {
     userRole === StaffRole.OWNER ||
     userRole === StaffRole.MANAGER ||
     userRole === StaffRole.CASHIER;
-  const canManageTables =
-    userRole === StaffRole.OWNER || userRole === StaffRole.MANAGER;
+  const canManageTables = userRole === StaffRole.OWNER || userRole === StaffRole.MANAGER;
   const isOwner = userRole === StaffRole.OWNER;
 
   const runAction = async (key: string, fn: () => Promise<void>) => {
@@ -458,7 +461,10 @@ export default function LiveFloorPage() {
   const submitOrderItemEdit = async () => {
     if (!editTarget) return;
     const changes = editTarget.order.items
-      .filter((item) => editQuantities[item.id] !== undefined && editQuantities[item.id] !== item.quantity)
+      .filter(
+        (item) =>
+          editQuantities[item.id] !== undefined && editQuantities[item.id] !== item.quantity,
+      )
       .map((item) => ({
         orderItemId: item.id,
         quantity: editQuantities[item.id]!,
@@ -522,7 +528,9 @@ export default function LiveFloorPage() {
     setFormNumber('');
     setFormLabel('');
     setFormCapacity('4');
-    setFormSection(sectionFilter !== 'ALL' && sectionFilter !== '__UNASSIGNED__' ? sectionFilter : '');
+    setFormSection(
+      sectionFilter !== 'ALL' && sectionFilter !== '__UNASSIGNED__' ? sectionFilter : '',
+    );
     setFormStatus(TableStatus.AVAILABLE);
     setTableModalOpen(true);
   };
@@ -848,7 +856,8 @@ export default function LiveFloorPage() {
             </div>
           ) : (
             <span className="text-slate-500">
-              Visual live floor plan &bull; Tip: assign sections like Patio or Main Hall to group tables
+              Visual live floor plan &bull; Tip: assign sections like Patio or Main Hall to group
+              tables
             </span>
           )}
 
@@ -1096,7 +1105,8 @@ export default function LiveFloorPage() {
                           <div className="flex items-center justify-between gap-1">
                             <span className="font-extrabold flex items-center gap-1.5 text-xs text-amber-900">
                               <Bell className="h-3.5 w-3.5 text-amber-600 animate-bounce" />
-                              {SERVICE_REQUEST_CATALOG[primaryRequest.type]?.labelEn || primaryRequest.type}
+                              {SERVICE_REQUEST_CATALOG[primaryRequest.type]?.labelEn ||
+                                primaryRequest.type}
                             </span>
                             {primaryRequest.status === ServiceRequestStatus.NEW ? (
                               <button
@@ -1290,415 +1300,438 @@ export default function LiveFloorPage() {
                             )}
                           </div>
                         ) : (
-                    <div className="mt-4 space-y-3">
-                      {/* Join Code Strip (Active Only) */}
-                      {stage === 'OPEN' && (
-                        <div className="rounded-xl bg-orange-50/90 p-3 ring-1 ring-orange-200">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-900">
-                                Rotating Join PIN
-                              </p>
-                              <p className="text-2xl font-black tracking-widest text-slate-900">
-                                {session.joinCode ?? 'REVOKED'}
-                              </p>
-                              <p className="inline-flex items-center gap-1 text-[11px] text-orange-800">
-                                <Clock className="h-3 w-3" />
-                                {formatTimeRemaining(session.joinCodeExpiresAt)}
-                              </p>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                              <button
-                                type="button"
-                                disabled={busyKey === `rotate-${session.id}`}
-                                onClick={() =>
-                                  void runAction(`rotate-${session.id}`, async () => {
-                                    await apiRequest(`/sessions/${session.id}/rotate-join-code`, {
-                                      method: 'POST',
-                                    });
-                                    setFeedback({
-                                      type: 'success',
-                                      text: `Rotated join code for Table ${table.tableNumber}.`,
-                                    });
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shadow-sm hover:bg-slate-50"
-                              >
-                                <KeyRound className="h-3 w-3" /> Rotate
-                              </button>
-                              {session.joinCode && (
-                                <button
-                                  type="button"
-                                  disabled={busyKey === `revoke-code-${session.id}`}
-                                  onClick={() =>
-                                    void runAction(`revoke-code-${session.id}`, async () => {
-                                      await apiRequest(`/sessions/${session.id}/revoke-join-code`, {
-                                        method: 'POST',
-                                      });
-                                      setFeedback({
-                                        type: 'success',
-                                        text: `Join code revoked on Table ${table.tableNumber}. Existing approved guests stay seated.`,
-                                      });
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                                >
-                                  <Ban className="h-3 w-3" /> Revoke PIN
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Guests Approval & Revocation */}
-                      {session.guests.length > 0 && (
-                        <div className="rounded-xl border border-slate-200 p-3">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                            <span className="inline-flex items-center gap-1.5">
-                              <UserCheck className="h-3.5 w-3.5 text-orange-600" />
-                              Party Guests ({session.guests.length})
-                            </span>
-                            {session.pendingGuestsCount > 0 && (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                {session.pendingGuestsCount} Pending
-                              </span>
-                            )}
-                          </div>
-                          <ul className="mt-2 space-y-1.5">
-                            {session.guests.map((g) => (
-                              <li
-                                key={g.id}
-                                className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
-                              >
-                                <span className="font-medium text-slate-800">
-                                  {g.displayLabel || 'Guest'}
-                                </span>
-                                {stage === 'OPEN' ? (
-                                  g.status === GuestJoinStatus.PENDING_APPROVAL ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void runAction(`approve-${g.id}`, async () => {
-                                          await apiRequest(
-                                            `/sessions/${session.id}/guests/${g.id}/approve`,
-                                            { method: 'POST' },
-                                          );
-                                        })
-                                      }
-                                      className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white"
-                                    >
-                                      <Check className="h-3 w-3" /> Approve
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void runAction(`revoke-guest-${g.id}`, async () => {
-                                          await apiRequest(
-                                            `/sessions/${session.id}/guests/${g.id}/revoke`,
-                                            { method: 'POST' },
-                                          );
-                                        })
-                                      }
-                                      className="text-[11px] font-semibold text-rose-600 hover:underline"
-                                    >
-                                      Revoke
-                                    </button>
-                                  )
-                                ) : (
-                                  <span className="text-[11px] font-semibold text-slate-500">
-                                    {g.status}
-                                  </span>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Order Rounds + Pre-Prep Edit Trigger */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                          <span>Order Rounds ({session.orders.length})</span>
-                          <span>Opened {new Date(session.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
-                        {session.orders.length === 0 ? (
-                          <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
-                            No orders punched yet.
-                          </p>
-                        ) : (
-                          <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
-                            {session.orders.map((order) => {
-                              const canPrePrepEdit =
-                                stage === 'OPEN' &&
-                                (order.kitchenStatus === KitchenStatus.NEW ||
-                                  order.kitchenStatus === KitchenStatus.ACKNOWLEDGED ||
-                                  order.kitchenStatus === KitchenStatus.PREPARING);
-                              return (
-                                <div
-                                  key={order.id}
-                                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs"
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-bold text-slate-900">
-                                      Round {order.roundNumber}
-                                      {order.isAddOn ? ' (ADD-ON)' : ''} • KOT #{order.kotNumber}
-                                    </span>
-                                    <span
-                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                        KOT_STATUS_BADGE[order.kitchenStatus] ??
-                                        'bg-slate-100 text-slate-700'
-                                      }`}
-                                    >
-                                      {order.kitchenStatus}
-                                    </span>
+                          <div className="mt-4 space-y-3">
+                            {/* Join Code Strip (Active Only) */}
+                            {stage === 'OPEN' && (
+                              <div className="rounded-xl bg-orange-50/90 p-3 ring-1 ring-orange-200">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div>
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-orange-900">
+                                      Rotating Join PIN
+                                    </p>
+                                    <p className="text-2xl font-black tracking-widest text-slate-900">
+                                      {session.joinCode ?? 'REVOKED'}
+                                    </p>
+                                    <p className="inline-flex items-center gap-1 text-[11px] text-orange-800">
+                                      <Clock className="h-3 w-3" />
+                                      {formatTimeRemaining(session.joinCodeExpiresAt)}
+                                    </p>
                                   </div>
-                                  <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-600">
-                                    {order.items.map((item) => (
-                                      <li
-                                        key={item.id}
-                                        className={`flex justify-between ${
-                                          item.status === 'CANCELLED' ? 'line-through opacity-50' : ''
-                                        }`}
-                                      >
-                                        <span>
-                                          {item.quantity} × {item.itemNameSnapshot}
-                                        </span>
-                                        <span>{formatInrFromPaise(item.lineTotalPaise)}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                  <div className="mt-1.5 flex items-center justify-between border-t border-slate-200 pt-1.5">
-                                    <span className="font-bold text-slate-900">
-                                      {formatInrFromPaise(order.subtotalPaise)}
-                                    </span>
-                                    {canPrePrepEdit && (
+                                  <div className="flex flex-col gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={busyKey === `rotate-${session.id}`}
+                                      onClick={() =>
+                                        void runAction(`rotate-${session.id}`, async () => {
+                                          await apiRequest(
+                                            `/sessions/${session.id}/rotate-join-code`,
+                                            {
+                                              method: 'POST',
+                                            },
+                                          );
+                                          setFeedback({
+                                            type: 'success',
+                                            text: `Rotated join code for Table ${table.tableNumber}.`,
+                                          });
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shadow-sm hover:bg-slate-50"
+                                    >
+                                      <KeyRound className="h-3 w-3" /> Rotate
+                                    </button>
+                                    {session.joinCode && (
                                       <button
                                         type="button"
-                                        onClick={() => openItemEditor(session.id, table.tableNumber, order)}
-                                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                                        disabled={busyKey === `revoke-code-${session.id}`}
+                                        onClick={() =>
+                                          void runAction(`revoke-code-${session.id}`, async () => {
+                                            await apiRequest(
+                                              `/sessions/${session.id}/revoke-join-code`,
+                                              {
+                                                method: 'POST',
+                                              },
+                                            );
+                                            setFeedback({
+                                              type: 'success',
+                                              text: `Join code revoked on Table ${table.tableNumber}. Existing approved guests stay seated.`,
+                                            });
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
                                       >
-                                        <Edit3 className="h-3 w-3" /> Edit / Cancel
+                                        <Ban className="h-3 w-3" /> Revoke PIN
                                       </button>
                                     )}
                                   </div>
                                 </div>
-                              );
-                            })}
+                              </div>
+                            )}
+
+                            {/* Guests Approval & Revocation */}
+                            {session.guests.length > 0 && (
+                              <div className="rounded-xl border border-slate-200 p-3">
+                                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <UserCheck className="h-3.5 w-3.5 text-orange-600" />
+                                    Party Guests ({session.guests.length})
+                                  </span>
+                                  {session.pendingGuestsCount > 0 && (
+                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                      {session.pendingGuestsCount} Pending
+                                    </span>
+                                  )}
+                                </div>
+                                <ul className="mt-2 space-y-1.5">
+                                  {session.guests.map((g) => (
+                                    <li
+                                      key={g.id}
+                                      className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
+                                    >
+                                      <span className="font-medium text-slate-800">
+                                        {g.displayLabel || 'Guest'}
+                                      </span>
+                                      {stage === 'OPEN' ? (
+                                        g.status === GuestJoinStatus.PENDING_APPROVAL ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void runAction(`approve-${g.id}`, async () => {
+                                                await apiRequest(
+                                                  `/sessions/${session.id}/guests/${g.id}/approve`,
+                                                  { method: 'POST' },
+                                                );
+                                              })
+                                            }
+                                            className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white"
+                                          >
+                                            <Check className="h-3 w-3" /> Approve
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void runAction(`revoke-guest-${g.id}`, async () => {
+                                                await apiRequest(
+                                                  `/sessions/${session.id}/guests/${g.id}/revoke`,
+                                                  { method: 'POST' },
+                                                );
+                                              })
+                                            }
+                                            className="text-[11px] font-semibold text-rose-600 hover:underline"
+                                          >
+                                            Revoke
+                                          </button>
+                                        )
+                                      ) : (
+                                        <span className="text-[11px] font-semibold text-slate-500">
+                                          {g.status}
+                                        </span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {/* Order Rounds + Pre-Prep Edit Trigger */}
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                                <span>Order Rounds ({session.orders.length})</span>
+                                <span>
+                                  Opened{' '}
+                                  {new Date(session.openedAt).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                              {session.orders.length === 0 ? (
+                                <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+                                  No orders punched yet.
+                                </p>
+                              ) : (
+                                <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
+                                  {session.orders.map((order) => {
+                                    const canPrePrepEdit =
+                                      stage === 'OPEN' &&
+                                      (order.kitchenStatus === KitchenStatus.NEW ||
+                                        order.kitchenStatus === KitchenStatus.ACKNOWLEDGED ||
+                                        order.kitchenStatus === KitchenStatus.PREPARING);
+                                    return (
+                                      <div
+                                        key={order.id}
+                                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs"
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="font-bold text-slate-900">
+                                            Round {order.roundNumber}
+                                            {order.isAddOn ? ' (ADD-ON)' : ''} • KOT #
+                                            {order.kotNumber}
+                                          </span>
+                                          <span
+                                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                              KOT_STATUS_BADGE[order.kitchenStatus] ??
+                                              'bg-slate-100 text-slate-700'
+                                            }`}
+                                          >
+                                            {order.kitchenStatus}
+                                          </span>
+                                        </div>
+                                        <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-600">
+                                          {order.items.map((item) => (
+                                            <li
+                                              key={item.id}
+                                              className={`flex justify-between ${
+                                                item.status === 'CANCELLED'
+                                                  ? 'line-through opacity-50'
+                                                  : ''
+                                              }`}
+                                            >
+                                              <span>
+                                                {item.quantity} × {item.itemNameSnapshot}
+                                              </span>
+                                              <span>{formatInrFromPaise(item.lineTotalPaise)}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                        <div className="mt-1.5 flex items-center justify-between border-t border-slate-200 pt-1.5">
+                                          <span className="font-bold text-slate-900">
+                                            {formatInrFromPaise(order.subtotalPaise)}
+                                          </span>
+                                          {canPrePrepEdit && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openItemEditor(session.id, table.tableNumber, order)
+                                              }
+                                              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                                            >
+                                              <Edit3 className="h-3 w-3" /> Edit / Cancel
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Consolidated Running Balance */}
+                            <div className="rounded-xl bg-slate-900 p-3 text-xs text-slate-200">
+                              <div className="flex items-center justify-between">
+                                <span>Subtotal ({activeOrdersCount} active rounds)</span>
+                                <span className="font-bold text-white">
+                                  {formatInrFromPaise(
+                                    session.balance?.subtotalPaise ?? session.runningTotalPaise,
+                                  )}
+                                </span>
+                              </div>
+                              {session.activeBill ? (
+                                <>
+                                  <div className="mt-1 flex items-center justify-between text-emerald-300">
+                                    <span>
+                                      Finalized {session.activeBill.billNumber} (
+                                      {session.activeBill.status})
+                                    </span>
+                                    <span>{formatInrFromPaise(session.activeBill.totalPaise)}</span>
+                                  </div>
+                                  <div className="mt-1 flex items-center justify-between text-slate-300">
+                                    <span>
+                                      Paid: {formatInrFromPaise(session.activeBill.netPaidPaise)}
+                                    </span>
+                                    <span className="font-bold text-amber-300">
+                                      Due: {formatInrFromPaise(session.activeBill.duePaise)}
+                                    </span>
+                                  </div>
+                                </>
+                              ) : (
+                                session.balance && (
+                                  <>
+                                    <div className="mt-1 flex items-center justify-between text-slate-400">
+                                      <span>GST ({session.balance.gstRateBps / 100}%)</span>
+                                      <span>
+                                        {formatInrFromPaise(session.balance.totalTaxPaise)}
+                                      </span>
+                                    </div>
+                                    <div className="mt-2 flex items-center justify-between border-t border-slate-700 pt-1.5 text-sm font-extrabold text-white">
+                                      <span>Estimated Bill Total</span>
+                                      <span>
+                                        {formatInrFromPaise(session.balance.estimatedTotalPaise)}
+                                      </span>
+                                    </div>
+                                  </>
+                                )
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
 
-                      {/* Consolidated Running Balance */}
-                      <div className="rounded-xl bg-slate-900 p-3 text-xs text-slate-200">
-                        <div className="flex items-center justify-between">
-                          <span>Subtotal ({activeOrdersCount} active rounds)</span>
-                          <span className="font-bold text-white">
-                            {formatInrFromPaise(
-                              session.balance?.subtotalPaise ?? session.runningTotalPaise,
-                            )}
-                          </span>
-                        </div>
-                        {session.activeBill ? (
-                          <>
-                            <div className="mt-1 flex items-center justify-between text-emerald-300">
-                              <span>
-                                Finalized {session.activeBill.billNumber} ({session.activeBill.status})
-                              </span>
-                              <span>{formatInrFromPaise(session.activeBill.totalPaise)}</span>
-                            </div>
-                            <div className="mt-1 flex items-center justify-between text-slate-300">
-                              <span>Paid: {formatInrFromPaise(session.activeBill.netPaidPaise)}</span>
-                              <span className="font-bold text-amber-300">
-                                Due: {formatInrFromPaise(session.activeBill.duePaise)}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          session.balance && (
+                      {/* Lifecycle Actions Footer */}
+                      {session && (
+                        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                          {stage === 'OPEN' && (
                             <>
-                              <div className="mt-1 flex items-center justify-between text-slate-400">
-                                <span>GST ({session.balance.gstRateBps / 100}%)</span>
-                                <span>{formatInrFromPaise(session.balance.totalTaxPaise)}</span>
-                              </div>
-                              <div className="mt-2 flex items-center justify-between border-t border-slate-700 pt-1.5 text-sm font-extrabold text-white">
-                                <span>Estimated Bill Total</span>
-                                <span>
-                                  {formatInrFromPaise(session.balance.estimatedTotalPaise)}
-                                </span>
-                              </div>
+                              <Link
+                                href="/dashboard/staff-order"
+                                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                              >
+                                <Plus className="h-3.5 w-3.5" /> Add Round
+                              </Link>
+                              {activeOrdersCount > 0 ? (
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `lock-${session.id}`}
+                                  onClick={() =>
+                                    void runAction(`lock-${session.id}`, async () => {
+                                      await apiRequest(`/sessions/${session.id}/request-bill`, {
+                                        method: 'POST',
+                                      });
+                                      setFeedback({
+                                        type: 'success',
+                                        text: `Table ${table.tableNumber} locked for billing (Request Bill).`,
+                                      });
+                                    })
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-purple-700 px-3 py-2 text-xs font-bold text-white hover:bg-purple-800"
+                                >
+                                  <Receipt className="h-3.5 w-3.5" /> Request Bill
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `close-${session.id}`}
+                                  onClick={() =>
+                                    void runAction(`close-${session.id}`, async () => {
+                                      await apiRequest(`/sessions/${session.id}/close`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({
+                                          reason: 'Empty session closed by staff',
+                                        }),
+                                      });
+                                      setFeedback({
+                                        type: 'success',
+                                        text: `Empty Table ${table.tableNumber} closed and reset to Available.`,
+                                      });
+                                    })
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" /> Close Empty Table
+                                </button>
+                              )}
                             </>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                          )}
 
-                {/* Lifecycle Actions Footer */}
-                {session && (
-                  <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                    {stage === 'OPEN' && (
-                      <>
-                        <Link
-                          href="/dashboard/staff-order"
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Add Round
-                        </Link>
-                        {activeOrdersCount > 0 ? (
-                          <button
-                            type="button"
-                            disabled={busyKey === `lock-${session.id}`}
-                            onClick={() =>
-                              void runAction(`lock-${session.id}`, async () => {
-                                await apiRequest(`/sessions/${session.id}/request-bill`, {
-                                  method: 'POST',
-                                });
-                                setFeedback({
-                                  type: 'success',
-                                  text: `Table ${table.tableNumber} locked for billing (Request Bill).`,
-                                });
-                              })
-                            }
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-purple-700 px-3 py-2 text-xs font-bold text-white hover:bg-purple-800"
-                          >
-                            <Receipt className="h-3.5 w-3.5" /> Request Bill
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busyKey === `close-${session.id}`}
-                            onClick={() =>
-                              void runAction(`close-${session.id}`, async () => {
-                                await apiRequest(`/sessions/${session.id}/close`, {
-                                  method: 'POST',
-                                  body: JSON.stringify({ reason: 'Empty session closed by staff' }),
-                                });
-                                setFeedback({
-                                  type: 'success',
-                                  text: `Empty Table ${table.tableNumber} closed and reset to Available.`,
-                                });
-                              })
-                            }
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" /> Close Empty Table
-                          </button>
-                        )}
-                      </>
-                    )}
+                          {stage === 'CHECKOUT_LOCKED' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyKey === `reopen-${session.id}`}
+                                onClick={() =>
+                                  void runAction(`reopen-${session.id}`, async () => {
+                                    await apiRequest(`/sessions/${session.id}/reopen`, {
+                                      method: 'POST',
+                                    });
+                                    setFeedback({
+                                      type: 'success',
+                                      text: `Table ${table.tableNumber} reopened for additional orders.`,
+                                    });
+                                  })
+                                }
+                                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                              >
+                                <Unlock className="h-3.5 w-3.5" /> Reopen
+                              </button>
 
-                    {stage === 'CHECKOUT_LOCKED' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyKey === `reopen-${session.id}`}
-                          onClick={() =>
-                            void runAction(`reopen-${session.id}`, async () => {
-                              await apiRequest(`/sessions/${session.id}/reopen`, {
-                                method: 'POST',
-                              });
-                              setFeedback({
-                                type: 'success',
-                                text: `Table ${table.tableNumber} reopened for additional orders.`,
-                              });
-                            })
-                          }
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
-                        >
-                          <Unlock className="h-3.5 w-3.5" /> Reopen
-                        </button>
+                              {!session.activeBill ? (
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `genbill-${session.id}`}
+                                  onClick={() =>
+                                    void runAction(`genbill-${session.id}`, async () => {
+                                      const res = await apiRequest<{
+                                        bill: { billNumber: string };
+                                        alreadyExisted: boolean;
+                                      }>(`/billing/sessions/${session.id}/bill`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({}),
+                                      });
+                                      setFeedback({
+                                        type: 'success',
+                                        text: `Generated ${res.bill.billNumber} for Table ${table.tableNumber}.`,
+                                      });
+                                    })
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                                >
+                                  <Receipt className="h-3.5 w-3.5" /> Generate Bill
+                                </button>
+                              ) : (
+                                <Link
+                                  href={`/dashboard/billing?billId=${encodeURIComponent(session.activeBill.id)}`}
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                                >
+                                  <CreditCard className="h-3.5 w-3.5" /> Collect Payment
+                                </Link>
+                              )}
 
-                        {!session.activeBill ? (
-                          <button
-                            type="button"
-                            disabled={busyKey === `genbill-${session.id}`}
-                            onClick={() =>
-                              void runAction(`genbill-${session.id}`, async () => {
-                                const res = await apiRequest<{
-                                  bill: { billNumber: string };
-                                  alreadyExisted: boolean;
-                                }>(
-                                  `/billing/sessions/${session.id}/bill`,
-                                  {
-                                    method: 'POST',
-                                    body: JSON.stringify({}),
-                                  },
-                                );
-                                setFeedback({
-                                  type: 'success',
-                                  text: `Generated ${res.bill.billNumber} for Table ${table.tableNumber}.`,
-                                });
-                              })
-                            }
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-                          >
-                            <Receipt className="h-3.5 w-3.5" /> Generate Bill
-                          </button>
-                        ) : (
-                          <Link
-                            href={`/dashboard/billing?billId=${encodeURIComponent(session.activeBill.id)}`}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" /> Collect Payment
-                          </Link>
-                        )}
+                              {canSettleOrOverride && !session.activeBill && (
+                                <button
+                                  type="button"
+                                  disabled={busyKey === `settle-${session.id}`}
+                                  onClick={() =>
+                                    void runAction(`settle-${session.id}`, async () => {
+                                      await apiRequest(`/sessions/${session.id}/settle`, {
+                                        method: 'POST',
+                                        body: JSON.stringify({ note: 'Counter payment verified' }),
+                                      });
+                                      setFeedback({
+                                        type: 'success',
+                                        text: `Table ${table.tableNumber} marked SETTLED. You can now close and reset for next party.`,
+                                      });
+                                    })
+                                  }
+                                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-700"
+                                >
+                                  <CreditCard className="h-3.5 w-3.5" /> Quick Settle
+                                </button>
+                              )}
+                            </>
+                          )}
 
-                        {canSettleOrOverride && !session.activeBill && (
-                          <button
-                            type="button"
-                            disabled={busyKey === `settle-${session.id}`}
-                            onClick={() =>
-                              void runAction(`settle-${session.id}`, async () => {
-                                await apiRequest(`/sessions/${session.id}/settle`, {
-                                  method: 'POST',
-                                  body: JSON.stringify({ note: 'Counter payment verified' }),
-                                });
-                                setFeedback({
-                                  type: 'success',
-                                  text: `Table ${table.tableNumber} marked SETTLED. You can now close and reset for next party.`,
-                                });
-                              })
-                            }
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-700"
-                          >
-                            <CreditCard className="h-3.5 w-3.5" /> Quick Settle
-                          </button>
-                        )}
-                      </>
-                    )}
-
-                    {stage === 'SETTLED' && (
-                      <button
-                        type="button"
-                        disabled={busyKey === `close-${session.id}`}
-                        onClick={() =>
-                          void runAction(`close-${session.id}`, async () => {
-                            const res = await apiRequest<{ revokedGuestsCount: number }>(
-                              `/sessions/${session.id}/close`,
-                              {
-                                method: 'POST',
-                                body: JSON.stringify({ reason: 'Settled session closed cleanly' }),
-                              },
-                            );
-                            setFeedback({
-                              type: 'success',
-                              text: `Table ${table.tableNumber} closed & reset to AVAILABLE (${res.revokedGuestsCount} guest token(s) revoked).`,
-                            });
-                          })
-                        }
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
-                      >
-                        <RotateCcw className="h-4 w-4" /> Close & Reset Table for Next Party
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                          {stage === 'SETTLED' && (
+                            <button
+                              type="button"
+                              disabled={busyKey === `close-${session.id}`}
+                              onClick={() =>
+                                void runAction(`close-${session.id}`, async () => {
+                                  const res = await apiRequest<{ revokedGuestsCount: number }>(
+                                    `/sessions/${session.id}/close`,
+                                    {
+                                      method: 'POST',
+                                      body: JSON.stringify({
+                                        reason: 'Settled session closed cleanly',
+                                      }),
+                                    },
+                                  );
+                                  setFeedback({
+                                    type: 'success',
+                                    text: `Table ${table.tableNumber} closed & reset to AVAILABLE (${res.revokedGuestsCount} guest token(s) revoked).`,
+                                  });
+                                })
+                              }
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                            >
+                              <RotateCcw className="h-4 w-4" /> Close & Reset Table for Next Party
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
             </section>
           ))}
@@ -1715,7 +1748,8 @@ export default function LiveFloorPage() {
                   Edit Table {editTarget.tableNumber} • KOT #{editTarget.order.kotNumber}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Kitchen Status: {editTarget.order.kitchenStatus} • Reduce qty or set 0 to cancel line
+                  Kitchen Status: {editTarget.order.kitchenStatus} • Reduce qty or set 0 to cancel
+                  line
                 </p>
               </div>
               <button type="button" onClick={() => setEditTarget(null)}>
@@ -1725,7 +1759,8 @@ export default function LiveFloorPage() {
 
             {editTarget.order.kitchenStatus === KitchenStatus.PREPARING && !canSettleOrOverride ? (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-800">
-                Kitchen has already started preparing KOT #{editTarget.order.kotNumber}. Waiter item edits are locked — ask Manager or Cashier to override if required.
+                Kitchen has already started preparing KOT #{editTarget.order.kotNumber}. Waiter item
+                edits are locked — ask Manager or Cashier to override if required.
               </div>
             ) : (
               <div className="mt-4 space-y-3">
@@ -2048,7 +2083,9 @@ export default function LiveFloorPage() {
                   <Bell className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Table Service Requests</h3>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Table Service Requests
+                  </h3>
                   <p className="text-xs text-slate-500">
                     Live Call Waiter, Water, Bill & Guest Assistance
                   </p>
@@ -2196,12 +2233,23 @@ export default function LiveFloorPage() {
                           )}
 
                           <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500">
-                            <span>{new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>
+                              {new Date(req.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
                             {req.assignedStaffName && (
-                              <span>&bull; Attending: <strong className="text-slate-700">{req.assignedStaffName}</strong></span>
+                              <span>
+                                &bull; Attending:{' '}
+                                <strong className="text-slate-700">{req.assignedStaffName}</strong>
+                              </span>
                             )}
                             {req.resolvedStaffName && (
-                              <span>&bull; Done by: <strong className="text-slate-700">{req.resolvedStaffName}</strong></span>
+                              <span>
+                                &bull; Done by:{' '}
+                                <strong className="text-slate-700">{req.resolvedStaffName}</strong>
+                              </span>
                             )}
                           </div>
                         </div>
@@ -2241,4 +2289,3 @@ export default function LiveFloorPage() {
     </DashboardShell>
   );
 }
-

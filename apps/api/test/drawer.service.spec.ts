@@ -75,27 +75,71 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
       bills: [] as Array<Record<string, unknown>>,
       auditLogs: [] as Array<Record<string, unknown>>,
       memberships: [
-        { id: 'm-cashier-1', tenantId, outletId, userId: 'u-cashier-1', role: StaffRole.CASHIER, user: { name: 'Cashier One' } },
-        { id: 'm-cashier-2', tenantId, outletId, userId: 'u-cashier-2', role: StaffRole.CASHIER, user: { name: 'Cashier Two' } },
-        { id: 'm-manager', tenantId, outletId, userId: 'u-manager', role: StaffRole.MANAGER, user: { name: 'Manager Bob' } },
-        { id: 'm-owner', tenantId, outletId, userId: 'u-owner', role: StaffRole.OWNER, user: { name: 'Owner Alice' } },
+        {
+          id: 'm-cashier-1',
+          tenantId,
+          outletId,
+          userId: 'u-cashier-1',
+          role: StaffRole.CASHIER,
+          user: { name: 'Cashier One' },
+        },
+        {
+          id: 'm-cashier-2',
+          tenantId,
+          outletId,
+          userId: 'u-cashier-2',
+          role: StaffRole.CASHIER,
+          user: { name: 'Cashier Two' },
+        },
+        {
+          id: 'm-manager',
+          tenantId,
+          outletId,
+          userId: 'u-manager',
+          role: StaffRole.MANAGER,
+          user: { name: 'Manager Bob' },
+        },
+        {
+          id: 'm-owner',
+          tenantId,
+          outletId,
+          userId: 'u-owner',
+          role: StaffRole.OWNER,
+          user: { name: 'Owner Alice' },
+        },
       ],
       outlets: [
-        { id: outletId, tenantId, name: 'Main Branch', timezone: 'Asia/Kolkata', address: '123 Main St', gstin: '24AAACC1206D1ZM' },
-        { id: otherOutletId, tenantId, name: 'Other Branch', timezone: 'Asia/Kolkata', address: '456 Side St', gstin: null },
+        {
+          id: outletId,
+          tenantId,
+          name: 'Main Branch',
+          timezone: 'Asia/Kolkata',
+          address: '123 Main St',
+          gstin: '24AAACC1206D1ZM',
+        },
+        {
+          id: otherOutletId,
+          tenantId,
+          name: 'Other Branch',
+          timezone: 'Asia/Kolkata',
+          address: '456 Side St',
+          gstin: null,
+        },
       ],
     };
 
     const dbClient = {
       cashDrawerSession: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-          return state.sessions.find((s) => {
-            if (where.id && s.id !== where.id) return false;
-            if (where.tenantId && s.tenantId !== where.tenantId) return false;
-            if (where.outletId && s.outletId !== where.outletId) return false;
-            if (where.status && s.status !== where.status) return false;
-            return true;
-          }) || null;
+          return (
+            state.sessions.find((s) => {
+              if (where.id && s.id !== where.id) return false;
+              if (where.tenantId && s.tenantId !== where.tenantId) return false;
+              if (where.outletId && s.outletId !== where.outletId) return false;
+              if (where.status && s.status !== where.status) return false;
+              return true;
+            }) || null
+          );
         }),
         findUnique: jest.fn(async ({ where }: { where: { id: string } }) => {
           return state.sessions.find((s) => s.id === where.id) || null;
@@ -124,7 +168,8 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
             closingExpectedPaise: null,
             variancePaise: null,
             movements: [],
-            openedByMembership: state.memberships.find((m) => m.id === data.openedByMembershipId) || null,
+            openedByMembership:
+              state.memberships.find((m) => m.id === data.openedByMembershipId) || null,
             closedByMembership: null,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -132,17 +177,21 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
           state.sessions.push(created);
           return created;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const idx = state.sessions.findIndex((s) => s.id === where.id);
-          if (idx === -1) throw new Error('Session not found');
-          const target = state.sessions[idx]!;
-          Object.assign(target, data);
-          return {
-            ...target,
-            openedByMembership: state.memberships.find((m) => m.id === target.openedByMembershipId) || null,
-            closedByMembership: state.memberships.find((m) => m.id === target.closedByMembershipId) || null,
-          };
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const idx = state.sessions.findIndex((s) => s.id === where.id);
+            if (idx === -1) throw new Error('Session not found');
+            const target = state.sessions[idx]!;
+            Object.assign(target, data);
+            return {
+              ...target,
+              openedByMembership:
+                state.memberships.find((m) => m.id === target.openedByMembershipId) || null,
+              closedByMembership:
+                state.memberships.find((m) => m.id === target.closedByMembershipId) || null,
+            };
+          },
+        ),
       },
       cashMovement: {
         findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -162,37 +211,50 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
           state.movements.push(created);
           return created;
         }),
-        upsert: jest.fn(async ({ where, create, update }: { where: Record<string, unknown>; create: Record<string, unknown>; update: Record<string, unknown> }) => {
-          const compoundKey = where.drawerSessionId_paymentAttemptId as { drawerSessionId: string; paymentAttemptId: string } | undefined;
-          const existing = state.movements.find(
-            (m) =>
-              compoundKey &&
-              m.drawerSessionId === compoundKey.drawerSessionId &&
-              m.paymentAttemptId === compoundKey.paymentAttemptId,
-          );
-          if (existing) {
-            Object.assign(existing, update);
-            return existing;
-          }
-          const mem = state.memberships.find((m) => m.id === create.membershipId);
-          const created = {
-            id: nextId(),
-            ...create,
-            createdAt: new Date(),
-            membership: mem,
-          };
-          state.movements.push(created);
-          return created;
-        }),
+        upsert: jest.fn(
+          async ({
+            where,
+            create,
+            update,
+          }: {
+            where: Record<string, unknown>;
+            create: Record<string, unknown>;
+            update: Record<string, unknown>;
+          }) => {
+            const compoundKey = where.drawerSessionId_paymentAttemptId as
+              { drawerSessionId: string; paymentAttemptId: string } | undefined;
+            const existing = state.movements.find(
+              (m) =>
+                compoundKey &&
+                m.drawerSessionId === compoundKey.drawerSessionId &&
+                m.paymentAttemptId === compoundKey.paymentAttemptId,
+            );
+            if (existing) {
+              Object.assign(existing, update);
+              return existing;
+            }
+            const mem = state.memberships.find((m) => m.id === create.membershipId);
+            const created = {
+              id: nextId(),
+              ...create,
+              createdAt: new Date(),
+              membership: mem,
+            };
+            state.movements.push(created);
+            return created;
+          },
+        ),
       },
       zReport: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-          return state.zReports.find((r) => {
-            if (where.id && r.id !== where.id) return false;
-            if (where.tenantId && r.tenantId !== where.tenantId) return false;
-            if (where.outletId && r.outletId !== where.outletId) return false;
-            return true;
-          }) || null;
+          return (
+            state.zReports.find((r) => {
+              if (where.id && r.id !== where.id) return false;
+              if (where.tenantId && r.tenantId !== where.tenantId) return false;
+              if (where.outletId && r.outletId !== where.outletId) return false;
+              return true;
+            }) || null
+          );
         }),
         findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
           return state.zReports.filter((r) => {
@@ -214,12 +276,14 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
       },
       membership: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-          return state.memberships.find((m) => {
-            if (where.userId && m.userId !== where.userId) return false;
-            if (where.outletId && m.outletId !== where.outletId) return false;
-            if (where.tenantId && m.tenantId !== where.tenantId) return false;
-            return true;
-          }) || null;
+          return (
+            state.memberships.find((m) => {
+              if (where.userId && m.userId !== where.userId) return false;
+              if (where.outletId && m.outletId !== where.outletId) return false;
+              if (where.tenantId && m.tenantId !== where.tenantId) return false;
+              return true;
+            }) || null
+          );
         }),
       },
       outlet: {
@@ -232,11 +296,13 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
           return state.bills.find((b) => b.id === where.id) || null;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const b = state.bills.find((x) => x.id === where.id);
-          if (b) Object.assign(b, data);
-          return b;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const b = state.bills.find((x) => x.id === where.id);
+            if (b) Object.assign(b, data);
+            return b;
+          },
+        ),
       },
       paymentAttempt: {
         findMany: jest.fn(async () => state.paymentAttempts),
@@ -250,7 +316,12 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
           const bill = state.bills.find((b) => b.id === found.billId);
           return {
             ...found,
-            bill: bill ? { ...bill, session: bill.session || { id: 'sess-1', status: 'ACTIVE', tableId: 't-1' } } : null,
+            bill: bill
+              ? {
+                  ...bill,
+                  session: bill.session || { id: 'sess-1', status: 'ACTIVE', tableId: 't-1' },
+                }
+              : null,
           };
         }),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -258,15 +329,22 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
           state.paymentAttempts.push(created);
           return created;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const pa = state.paymentAttempts.find((x) => x.id === where.id);
-          if (pa) Object.assign(pa, data);
-          const bill = pa ? state.bills.find((b) => b.id === pa.billId) : null;
-          return {
-            ...pa,
-            bill: bill ? { ...bill, session: bill.session || { id: 'sess-1', status: 'ACTIVE', tableId: 't-1' } } : null,
-          };
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const pa = state.paymentAttempts.find((x) => x.id === where.id);
+            if (pa) Object.assign(pa, data);
+            const bill = pa ? state.bills.find((b) => b.id === pa.billId) : null;
+            return {
+              ...pa,
+              bill: bill
+                ? {
+                    ...bill,
+                    session: bill.session || { id: 'sess-1', status: 'ACTIVE', tableId: 't-1' },
+                  }
+                : null,
+            };
+          },
+        ),
       },
       paymentAllocation: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => data),
@@ -571,9 +649,9 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
   it('10. Strict integer calculation of expected drawer cash', () => {
     const expected = calculateDrawerExpectedCash({
       openingFloatPaise: 200000, // ₹2,000.00
-      cashSalesPaise: 145000,    // +₹1,450.00
+      cashSalesPaise: 145000, // +₹1,450.00
       cashAdditionsPaise: 50000, // +₹500.00
-      cashExpensesPaise: 35000,  // -₹350.00
+      cashExpensesPaise: 35000, // -₹350.00
       vendorPayoutsPaise: 65000, // -₹650.00
       cashWithdrawalsPaise: 40000, // -₹400.00
     });
@@ -679,12 +757,12 @@ describe('Cash Drawer Sessions & Daily Z-Report Module (Phase 1)', () => {
       tenantId,
       outletId,
       subtotalPaise: 120000, // ₹1,200
-      discountPaise: 10000,  // ₹100
+      discountPaise: 10000, // ₹100
       refundedPaise: 0,
-      totalPaise: 115500,    // ₹1,100 + ₹55 GST
+      totalPaise: 115500, // ₹1,100 + ₹55 GST
       taxMode: 'EXCLUSIVE',
-      cgstPaise: 2750,       // ₹27.50
-      sgstPaise: 2750,       // ₹27.50
+      cgstPaise: 2750, // ₹27.50
+      sgstPaise: 2750, // ₹27.50
       paidAt: new Date(),
       lines: [],
     });

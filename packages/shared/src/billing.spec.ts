@@ -129,10 +129,20 @@ test('computeItemWiseGstBreakdown reconciles item-level taxable, discount, CGST 
   });
 
   assert.equal(rows.length, 2);
-  assert.equal(rows.reduce((s, r) => s + r.discountSharePaise, 0), totals.discountPaise);
-  assert.equal(rows.reduce((s, r) => s + r.taxablePaise, 0), totals.taxablePaise);
-  assert.equal(rows.reduce((s, r) => s + r.cgstPaise, 0), totals.cgstPaise);
-  assert.equal(rows.reduce((s, r) => s + r.sgstPaise, 0), totals.sgstPaise);
+  assert.equal(
+    rows.reduce((s, r) => s + r.discountSharePaise, 0),
+    totals.discountPaise,
+  );
+  assert.equal(
+    rows.reduce((s, r) => s + r.taxablePaise, 0),
+    totals.taxablePaise,
+  );
+  assert.equal(
+    rows.reduce((s, r) => s + r.cgstPaise, 0),
+    totals.cgstPaise,
+  );
+  assert.equal(
+    rows.reduce((s, r) => s + r.sgstPaise, 0),
+    totals.sgstPaise,
+  );
 });
-
-

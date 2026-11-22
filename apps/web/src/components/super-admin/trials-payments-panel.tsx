@@ -138,9 +138,12 @@ export function PaymentsRevenuePanel({
                       <span className="font-semibold text-slate-800">{inv.tenantName}</span>
                     </div>
                     <p className="text-slate-500">
-                      {inv.planName} ({inv.billingCycle}) • Base {formatInrFromPaise(inv.amountPaise)}{' '}
-                      + GST {formatInrFromPaise(inv.taxPaise)} ={' '}
-                      <strong className="text-slate-900">{formatInrFromPaise(inv.totalPaise)}</strong>
+                      {inv.planName} ({inv.billingCycle}) • Base{' '}
+                      {formatInrFromPaise(inv.amountPaise)} + GST {formatInrFromPaise(inv.taxPaise)}{' '}
+                      ={' '}
+                      <strong className="text-slate-900">
+                        {formatInrFromPaise(inv.totalPaise)}
+                      </strong>
                       {inv.paymentRef ? ` • Ref: ${inv.paymentRef}` : ''}
                     </p>
                   </div>
@@ -190,7 +193,9 @@ export function PaymentsRevenuePanel({
             <IndianRupee className="h-4 w-4 text-emerald-600" />
             Restaurant POS Revenue Breakdown
           </CardTitle>
-          <CardDescription>Today and trailing 30-day collected bill volumes per tenant.</CardDescription>
+          <CardDescription>
+            Today and trailing 30-day collected bill volumes per tenant.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -269,7 +274,12 @@ export function TrialManagementPanel({
               trials.
             </CardDescription>
           </div>
-          <Button size="sm" variant="outline" disabled={busyAction} onClick={() => void onRunSweep()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busyAction}
+            onClick={() => void onRunSweep()}
+          >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             Run Lifecycle Sweep
           </Button>
@@ -386,4 +396,3 @@ export function TrialManagementPanel({
     </div>
   );
 }
-

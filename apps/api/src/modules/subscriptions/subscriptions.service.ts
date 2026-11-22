@@ -66,11 +66,14 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     if (process.env.NODE_ENV === 'test') return;
-    this.sweepInterval = setInterval(() => {
-      void this.sweepExpiredSubscriptions().catch(() => {
-        // Periodic background lifecycle sweep handles errors without crashing API process
-      });
-    }, 60 * 60 * 1000);
+    this.sweepInterval = setInterval(
+      () => {
+        void this.sweepExpiredSubscriptions().catch(() => {
+          // Periodic background lifecycle sweep handles errors without crashing API process
+        });
+      },
+      60 * 60 * 1000,
+    );
     this.sweepInterval.unref();
   }
 
@@ -261,7 +264,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
             : subscription.graceEndsAt,
           suspendedAt:
             evaluation.effectiveSubscriptionStatus === SubscriptionStatus.SUSPENDED
-              ? subscription.suspendedAt ?? now
+              ? (subscription.suspendedAt ?? now)
               : subscription.suspendedAt,
         },
         include: { plan: true },
@@ -613,11 +616,10 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
 
     return this.prisma.runInTenantTx(async (tx) => {
       await this.provisionDefaultTrialTx(tx, { tenantId: ctx.tenantId });
-      const subscription = await this.evaluateAndSyncTenantSubscription(
-        tx,
-        ctx.tenantId,
-        { userId: ctx.userId, role: ctx.role },
-      );
+      const subscription = await this.evaluateAndSyncTenantSubscription(tx, ctx.tenantId, {
+        userId: ctx.userId,
+        role: ctx.role,
+      });
 
       const [tenant, invoices, telemetry, openSupportCasesCount] = await Promise.all([
         tx.tenant.findUniqueOrThrow({
@@ -797,10 +799,11 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
                 currentPeriodStart: now,
                 currentPeriodEnd: periodEnd,
                 trialEndsAt:
-                  nextStatus === PrismaSubscriptionStatus.TRIAL ? periodEnd : existingSub.trialEndsAt,
+                  nextStatus === PrismaSubscriptionStatus.TRIAL
+                    ? periodEnd
+                    : existingSub.trialEndsAt,
                 graceEndsAt,
-                suspendedAt:
-                  nextStatus === PrismaSubscriptionStatus.SUSPENDED ? now : null,
+                suspendedAt: nextStatus === PrismaSubscriptionStatus.SUSPENDED ? now : null,
               },
               include: { plan: true },
             })
@@ -815,8 +818,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
                 currentPeriodStart: now,
                 currentPeriodEnd: periodEnd,
                 graceEndsAt,
-                suspendedAt:
-                  nextStatus === PrismaSubscriptionStatus.SUSPENDED ? now : null,
+                suspendedAt: nextStatus === PrismaSubscriptionStatus.SUSPENDED ? now : null,
               },
               include: { plan: true },
             });
@@ -840,8 +842,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
             data: {
               status: targetTenantStatus,
               pendingSuspensionAfterService: false,
-              suspendedAt:
-                targetTenantStatus === PrismaTenantStatus.SUSPENDED ? now : null,
+              suspendedAt: targetTenantStatus === PrismaTenantStatus.SUSPENDED ? now : null,
             },
           });
         }
@@ -856,8 +857,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
             (billingCycle === PrismaSubscriptionBillingCycle.YEARLY
               ? plan.yearlyPricePaise
               : plan.monthlyPricePaise);
-          const taxPaise =
-            basePaise > 0 ? Math.round((basePaise * SAAS_GST_RATE_BPS) / 10000) : 0;
+          const taxPaise = basePaise > 0 ? Math.round((basePaise * SAAS_GST_RATE_BPS) / 10000) : 0;
           const inv = await tx.subscriptionInvoice.create({
             data: {
               tenantId,
@@ -1107,9 +1107,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       const activeSessMap = mapCount(activeSessionsByTenant);
       const tablesMap = mapCount(tablesByTenant);
       const staffMap = mapCount(staffByTenant);
-      const rev30Map = new Map(
-        revenue30ByTenant.map((r) => [r.tenantId, r._sum.paidPaise ?? 0]),
-      );
+      const rev30Map = new Map(revenue30ByTenant.map((r) => [r.tenantId, r._sum.paidPaise ?? 0]));
 
       let platformOrdersLast30Days = 0;
       let platformSessionsLast30Days = 0;
@@ -1202,8 +1200,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
           where: { tenantId },
           include: { plan: true },
         });
-        const sub =
-          existingSub ?? (await this.provisionDefaultTrialTx(tx, { tenantId }));
+        const sub = existingSub ?? (await this.provisionDefaultTrialTx(tx, { tenantId }));
         if (!sub) {
           throw new NotFoundException({
             code: ErrorCode.PLAN_NOT_FOUND,
@@ -1213,9 +1210,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
 
         const now = new Date();
         const baseEnd =
-          sub.trialEndsAt && sub.trialEndsAt.getTime() > now.getTime()
-            ? sub.trialEndsAt
-            : now;
+          sub.trialEndsAt && sub.trialEndsAt.getTime() > now.getTime() ? sub.trialEndsAt : now;
         const newTrialEnd = new Date(baseEnd.getTime() + safeDays * MS_PER_DAY);
 
         const updatedSub = await tx.subscription.update({
@@ -1447,7 +1442,8 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
           data: {
             status: PrismaSubscriptionInvoiceStatus.PAID,
             paidAt: existing.paidAt ?? now,
-            paymentRef: paymentRef?.trim() || existing.paymentRef || `ADMIN-SETTLED-${now.getTime()}`,
+            paymentRef:
+              paymentRef?.trim() || existing.paymentRef || `ADMIN-SETTLED-${now.getTime()}`,
             notes: notes?.trim() || existing.notes,
           },
           include: { plan: { select: { name: true } } },

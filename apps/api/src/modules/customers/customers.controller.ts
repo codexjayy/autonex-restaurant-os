@@ -1,15 +1,9 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CustomersService } from './customers.service';
 import {
@@ -19,11 +13,7 @@ import {
   UpdateConsentDto,
   UpdateCustomerDto,
 } from './dto/customer.dto';
-import {
-  CreateCouponDto,
-  UpdateCouponDto,
-  ValidateCouponDto,
-} from './dto/coupon.dto';
+import { CreateCouponDto, UpdateCouponDto, ValidateCouponDto } from './dto/coupon.dto';
 import { FeedbackQueryDto } from './dto/feedback.dto';
 import { UpdateLoyaltyConfigDto } from './dto/loyalty-config.dto';
 
@@ -35,12 +25,7 @@ export class CustomersController {
   // CUSTOMER PROFILES & CRM
   // ==========================================================================
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Post()
   findOrCreateCustomer(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -49,12 +34,7 @@ export class CustomersController {
     return this.customersService.findOrCreateCustomer(principal, dto);
   }
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get()
   listCustomers(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -72,12 +52,7 @@ export class CustomersController {
     return this.customersService.getDashboardMetrics(principal, outletId);
   }
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get(':id')
   getCustomerProfile(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -110,12 +85,7 @@ export class CustomersController {
   // ORDER HISTORY & REPEAT ORDERS
   // ==========================================================================
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get(':id/orders')
   getCustomerOrderHistory(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -124,12 +94,7 @@ export class CustomersController {
     return this.customersService.getCustomerOrderHistory(principal, id);
   }
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get(':id/orders/:billId/repeat')
   getCustomerRepeatOrderItems(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -183,10 +148,7 @@ export class CustomersController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post('coupons')
-  createCoupon(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CreateCouponDto,
-  ) {
+  createCoupon(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateCouponDto) {
     return this.customersService.createCoupon(principal, dto);
   }
 
@@ -211,10 +173,7 @@ export class CustomersController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
   @Post('coupons/validate')
-  validateCoupon(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: ValidateCouponDto,
-  ) {
+  validateCoupon(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ValidateCouponDto) {
     return this.customersService.validateCoupon(principal, dto);
   }
 
@@ -224,10 +183,7 @@ export class CustomersController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Get('feedback/list')
-  listFeedback(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Query() query: FeedbackQueryDto,
-  ) {
+  listFeedback(@CurrentUser() principal: AuthenticatedPrincipal, @Query() query: FeedbackQueryDto) {
     return this.customersService.listFeedback(principal, query);
   }
 
@@ -240,4 +196,3 @@ export class CustomersController {
     return this.customersService.getFeedbackSummary(principal, outletId);
   }
 }
-

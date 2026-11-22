@@ -3,7 +3,10 @@
  * Basis points (bps): 500 bps = 5.00%.
  */
 
-export function calculateGstPaise(taxablePaise: number, gstRateBps: number): {
+export function calculateGstPaise(
+  taxablePaise: number,
+  gstRateBps: number,
+): {
   cgstPaise: number;
   sgstPaise: number;
   totalTaxPaise: number;

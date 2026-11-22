@@ -27,11 +27,7 @@ import {
   UpdateConsentDto,
   UpdateCustomerDto,
 } from './dto/customer.dto';
-import {
-  CreateCouponDto,
-  UpdateCouponDto,
-  ValidateCouponDto,
-} from './dto/coupon.dto';
+import { CreateCouponDto, UpdateCouponDto, ValidateCouponDto } from './dto/coupon.dto';
 import { CreateFeedbackDto, FeedbackQueryDto } from './dto/feedback.dto';
 import { UpdateLoyaltyConfigDto } from './dto/loyalty-config.dto';
 
@@ -48,10 +44,7 @@ export class CustomersService {
   // CUSTOMER PROFILES & CRM
   // ==========================================================================
 
-  async findOrCreateCustomer(
-    principal: AuthenticatedPrincipal,
-    dto: CreateCustomerDto,
-  ) {
+  async findOrCreateCustomer(principal: AuthenticatedPrincipal, dto: CreateCustomerDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -88,9 +81,7 @@ export class CustomersService {
             phone: normalizedPhone,
             email: dto.email?.trim().toLowerCase() || null,
             birthdate: dto.birthdate ? new Date(dto.birthdate) : null,
-            anniversaryDate: dto.anniversaryDate
-              ? new Date(dto.anniversaryDate)
-              : null,
+            anniversaryDate: dto.anniversaryDate ? new Date(dto.anniversaryDate) : null,
             notes: dto.notes?.trim() || null,
             marketingConsent: dto.marketingConsent ?? true,
           },
@@ -143,10 +134,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async listCustomers(
-    principal: AuthenticatedPrincipal,
-    query: CustomerQueryDto,
-  ) {
+  async listCustomers(principal: AuthenticatedPrincipal, query: CustomerQueryDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -165,10 +153,7 @@ export class CustomersService {
 
       if (query.search) {
         const s = query.search.trim();
-        where.OR = [
-          { name: { contains: s, mode: 'insensitive' } },
-          { phone: { contains: s } },
-        ];
+        where.OR = [{ name: { contains: s, mode: 'insensitive' } }, { phone: { contains: s } }];
       }
 
       if (query.minSpendPaise) {
@@ -205,10 +190,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async getCustomerProfile(
-    principal: AuthenticatedPrincipal,
-    customerId: string,
-  ) {
+  async getCustomerProfile(principal: AuthenticatedPrincipal, customerId: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -280,15 +262,11 @@ export class CustomersService {
             : {}),
           ...(dto.anniversaryDate !== undefined
             ? {
-                anniversaryDate: dto.anniversaryDate
-                  ? new Date(dto.anniversaryDate)
-                  : null,
+                anniversaryDate: dto.anniversaryDate ? new Date(dto.anniversaryDate) : null,
               }
             : {}),
           ...(dto.notes !== undefined ? { notes: dto.notes ? dto.notes.trim() : null } : {}),
-          ...(dto.marketingConsent !== undefined
-            ? { marketingConsent: dto.marketingConsent }
-            : {}),
+          ...(dto.marketingConsent !== undefined ? { marketingConsent: dto.marketingConsent } : {}),
         },
       });
 
@@ -368,10 +346,7 @@ export class CustomersService {
   // CUSTOMER ORDER HISTORY & REPEAT ORDERING
   // ==========================================================================
 
-  async getCustomerOrderHistory(
-    principal: AuthenticatedPrincipal,
-    customerId: string,
-  ) {
+  async getCustomerOrderHistory(principal: AuthenticatedPrincipal, customerId: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -537,10 +512,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async updateLoyaltyConfig(
-    principal: AuthenticatedPrincipal,
-    dto: UpdateLoyaltyConfigDto,
-  ) {
+  async updateLoyaltyConfig(principal: AuthenticatedPrincipal, dto: UpdateLoyaltyConfigDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -597,10 +569,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async getLoyaltyLedger(
-    principal: AuthenticatedPrincipal,
-    customerId: string,
-  ) {
+  async getLoyaltyLedger(principal: AuthenticatedPrincipal, customerId: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -824,11 +793,7 @@ export class CustomersService {
    * Called within transactional settlement when a Bill is VOIDED or REFUNDED.
    * Reverses earned loyalty points and restores redeemed points.
    */
-  async processBillLoyaltyReversal(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    billId: string,
-  ) {
+  async processBillLoyaltyReversal(tx: Prisma.TransactionClient, tenantId: string, billId: string) {
     const bill = await tx.bill.findUnique({
       where: { id: billId },
       include: { customer: true },
@@ -884,10 +849,7 @@ export class CustomersService {
   // COUPONS & OFFERS
   // ==========================================================================
 
-  async createCoupon(
-    principal: AuthenticatedPrincipal,
-    dto: CreateCouponDto,
-  ) {
+  async createCoupon(principal: AuthenticatedPrincipal, dto: CreateCouponDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -962,10 +924,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async listCoupons(
-    principal: AuthenticatedPrincipal,
-    outletId?: string,
-  ) {
+  async listCoupons(principal: AuthenticatedPrincipal, outletId?: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -990,11 +949,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async updateCoupon(
-    principal: AuthenticatedPrincipal,
-    couponId: string,
-    dto: UpdateCouponDto,
-  ) {
+  async updateCoupon(principal: AuthenticatedPrincipal, couponId: string, dto: UpdateCouponDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -1024,9 +979,7 @@ export class CustomersService {
             : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
           ...(dto.validUntil ? { validUntil: new Date(dto.validUntil) } : {}),
-          ...(dto.usageLimitTotal !== undefined
-            ? { usageLimitTotal: dto.usageLimitTotal }
-            : {}),
+          ...(dto.usageLimitTotal !== undefined ? { usageLimitTotal: dto.usageLimitTotal } : {}),
           ...(dto.usageLimitPerCustomer !== undefined
             ? { usageLimitPerCustomer: dto.usageLimitPerCustomer }
             : {}),
@@ -1035,10 +988,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async validateCoupon(
-    principal: AuthenticatedPrincipal,
-    dto: ValidateCouponDto,
-  ) {
+  async validateCoupon(principal: AuthenticatedPrincipal, dto: ValidateCouponDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -1131,11 +1081,7 @@ export class CustomersService {
   // CUSTOMER DINING FEEDBACK
   // ==========================================================================
 
-  async submitFeedback(
-    tenantId: string,
-    outletId: string,
-    dto: CreateFeedbackDto,
-  ) {
+  async submitFeedback(tenantId: string, outletId: string, dto: CreateFeedbackDto) {
     return this.prisma.runInTenantTx(async (tx) => {
       // Validate billId or sessionId if provided
       let customerId: string | null = null;
@@ -1196,10 +1142,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async listFeedback(
-    principal: AuthenticatedPrincipal,
-    query: FeedbackQueryDto,
-  ) {
+  async listFeedback(principal: AuthenticatedPrincipal, query: FeedbackQueryDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -1236,10 +1179,7 @@ export class CustomersService {
     }, tenantId);
   }
 
-  async getFeedbackSummary(
-    principal: AuthenticatedPrincipal,
-    outletId?: string,
-  ) {
+  async getFeedbackSummary(principal: AuthenticatedPrincipal, outletId?: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -1309,10 +1249,7 @@ export class CustomersService {
   // DASHBOARD METRICS FOR RESTAURANT OWNER
   // ==========================================================================
 
-  async getDashboardMetrics(
-    principal: AuthenticatedPrincipal,
-    outletId?: string,
-  ) {
+  async getDashboardMetrics(principal: AuthenticatedPrincipal, outletId?: string) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({

@@ -7,12 +7,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import {
-  BillStatus,
-  computeBillPaymentProgress,
-  ErrorCode,
-  StaffRole,
-} from '@autonex/shared';
+import { BillStatus, computeBillPaymentProgress, ErrorCode, StaffRole } from '@autonex/shared';
 import {
   BillStatus as PrismaBillStatus,
   CashDrawerStatus as PrismaCashDrawerStatus,
@@ -152,7 +147,11 @@ export class PaymentsService {
         where: { gatewayPaymentId: params.gatewayPaymentId },
       });
       if (existingByGatewayId && existingByGatewayId.id !== attempt.id) {
-        return { attempt: existingByGatewayId, idempotentReplay: true, lateWebhookOverpayment: false };
+        return {
+          attempt: existingByGatewayId,
+          idempotentReplay: true,
+          lateWebhookOverpayment: false,
+        };
       }
     }
 
@@ -338,7 +337,10 @@ export class PaymentsService {
         });
       }
 
-      if (unbilledActiveItemsCount === 0 && bill.session.status !== PrismaDiningSessionStatus.SETTLED) {
+      if (
+        unbilledActiveItemsCount === 0 &&
+        bill.session.status !== PrismaDiningSessionStatus.SETTLED
+      ) {
         await tx.diningSession.update({
           where: { id: bill.sessionId },
           data: {
@@ -660,7 +662,10 @@ export class PaymentsService {
         });
       }
 
-      const duePaise = Math.max(0, bill.totalPaise - Math.max(0, bill.paidPaise - bill.refundedPaise));
+      const duePaise = Math.max(
+        0,
+        bill.totalPaise - Math.max(0, bill.paidPaise - bill.refundedPaise),
+      );
       if (duePaise <= 0 || bill.status === PrismaBillStatus.PAID) {
         throw new ConflictException({
           code: ErrorCode.BILL_ALREADY_PAID,
@@ -744,7 +749,9 @@ export class PaymentsService {
       });
     }, params.tenantId);
 
-    const mockSamplePaymentId = orderRes.isMock ? `pay_mock_${randomBytes(6).toString('hex')}` : undefined;
+    const mockSamplePaymentId = orderRes.isMock
+      ? `pay_mock_${randomBytes(6).toString('hex')}`
+      : undefined;
     const mockSampleSignature =
       orderRes.isMock && mockSamplePaymentId
         ? this.razorpayClient.computeMockCheckoutSignature(
@@ -840,7 +847,10 @@ export class PaymentsService {
     }, resolved.tenant_id);
 
     if (!lookup.bill) {
-      const generated = await this.billingService.generateOrGetCustomerBill(rawToken, rawGuestToken);
+      const generated = await this.billingService.generateOrGetCustomerBill(
+        rawToken,
+        rawGuestToken,
+      );
       return {
         tenantId: resolved.tenant_id,
         outletId: resolved.outlet_id,
@@ -1016,14 +1026,15 @@ export class PaymentsService {
       params.signatureHeader,
     );
 
-    const eventType =
-      typeof parsedPayload.event === 'string' ? parsedPayload.event : 'unknown';
+    const eventType = typeof parsedPayload.event === 'string' ? parsedPayload.event : 'unknown';
     const paymentEntity = (
-      parsedPayload.payload as {
-        payment?: { entity?: Record<string, unknown> };
-        order?: { entity?: Record<string, unknown> };
-        refund?: { entity?: Record<string, unknown> };
-      } | undefined
+      parsedPayload.payload as
+        | {
+            payment?: { entity?: Record<string, unknown> };
+            order?: { entity?: Record<string, unknown> };
+            refund?: { entity?: Record<string, unknown> };
+          }
+        | undefined
     )?.payment?.entity;
     const orderEntity = (
       parsedPayload.payload as { order?: { entity?: Record<string, unknown> } } | undefined
@@ -1036,10 +1047,8 @@ export class PaymentsService {
       (typeof paymentEntity?.order_id === 'string' && paymentEntity.order_id) ||
       (typeof orderEntity?.id === 'string' && orderEntity.id) ||
       null;
-    const gatewayPaymentId =
-      typeof paymentEntity?.id === 'string' ? paymentEntity.id : null;
-    const gatewayRefundId =
-      typeof refundEntity?.id === 'string' ? refundEntity.id : null;
+    const gatewayPaymentId = typeof paymentEntity?.id === 'string' ? paymentEntity.id : null;
+    const gatewayRefundId = typeof refundEntity?.id === 'string' ? refundEntity.id : null;
 
     const providerEventId =
       params.eventIdHeader?.trim() ||
@@ -1147,7 +1156,8 @@ export class PaymentsService {
         });
       } else if (eventType === 'payment.failed') {
         const failureReason =
-          (typeof paymentEntity?.error_description === 'string' && paymentEntity.error_description) ||
+          (typeof paymentEntity?.error_description === 'string' &&
+            paymentEntity.error_description) ||
           (typeof paymentEntity?.error_reason === 'string' && paymentEntity.error_reason) ||
           'Razorpay payment failed webhook';
 
@@ -1189,11 +1199,7 @@ export class PaymentsService {
     return { received: true, status: finalWebhookStatus };
   }
 
-  async issueRefund(
-    principal: AuthenticatedPrincipal,
-    billId: string,
-    dto: CreateRefundDto,
-  ) {
+  async issueRefund(principal: AuthenticatedPrincipal, billId: string, dto: CreateRefundDto) {
     const ctx = requireOutletContext(principal);
     if (!PAYMENT_STAFF_ROLES.has(ctx.role)) {
       throw new ForbiddenException({
@@ -1247,10 +1253,7 @@ export class PaymentsService {
     }, ctx.tenantId);
 
     let gatewayRefundId: string | null = null;
-    if (
-      pre.attempt.provider === PrismaPaymentProvider.RAZORPAY &&
-      pre.attempt.gatewayPaymentId
-    ) {
+    if (pre.attempt.provider === PrismaPaymentProvider.RAZORPAY && pre.attempt.gatewayPaymentId) {
       const gwRefund = await this.razorpayClient.createRefund(
         pre.attempt.gatewayPaymentId,
         pre.refundAmount,
@@ -1292,11 +1295,7 @@ export class PaymentsService {
       });
 
       if (this.customersService) {
-        await this.customersService.processBillLoyaltyReversal(
-          tx,
-          pre.bill.tenantId,
-          pre.bill.id,
-        );
+        await this.customersService.processBillLoyaltyReversal(tx, pre.bill.tenantId, pre.bill.id);
       }
 
       if (

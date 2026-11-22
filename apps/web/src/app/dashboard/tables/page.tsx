@@ -78,10 +78,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-async function generateStickerPngDataUrl(
-  table: TableDto,
-  outletName: string,
-): Promise<string> {
+async function generateStickerPngDataUrl(table: TableDto, outletName: string): Promise<string> {
   if (!table.activeQr) {
     throw new Error('This table has no active QR token.');
   }
@@ -142,7 +139,11 @@ async function generateStickerPngDataUrl(
 
   ctx.fillStyle = '#64748b';
   ctx.font = '16px sans-serif';
-  ctx.fillText(`ORDINO — Powered by AutoNex Technologies • QR v${table.activeQr.qrVersion}`, 300, 700);
+  ctx.fillText(
+    `ORDINO — Powered by AutoNex Technologies • QR v${table.activeQr.qrVersion}`,
+    300,
+    700,
+  );
 
   return canvas.toDataURL('image/png');
 }
@@ -259,9 +260,7 @@ export default function TablesAndQrPage() {
       const activeOutlet = outlets.find((o) => o.id === sessionOutletId) ?? outlets[0] ?? null;
       setActiveOutletName(activeOutlet?.name ?? '');
 
-      setViewQrTable((prev) =>
-        prev ? tablesData.find((t) => t.id === prev.id) ?? null : null,
-      );
+      setViewQrTable((prev) => (prev ? (tablesData.find((t) => t.id === prev.id) ?? null) : null));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load tables');
     } finally {
@@ -426,12 +425,7 @@ export default function TablesAndQrPage() {
     setError(null);
     setSuccessMessage(null);
 
-    const validationError = validateTableFields(
-      editNumber,
-      editCapacity,
-      tables,
-      editingTable.id,
-    );
+    const validationError = validateTableFields(editNumber, editCapacity, tables, editingTable.id);
     if (validationError) {
       setEditError(validationError);
       return;
@@ -451,7 +445,9 @@ export default function TablesAndQrPage() {
         }),
       });
       setEditingTable(null);
-      setSuccessMessage(`Table "${trimmedNumber}" updated. Its permanent QR URL remains unchanged.`);
+      setSuccessMessage(
+        `Table "${trimmedNumber}" updated. Its permanent QR URL remains unchanged.`,
+      );
       await loadTables();
     } catch (err) {
       setEditError(err instanceof ApiError ? err.message : 'Failed to update table');
@@ -722,9 +718,7 @@ export default function TablesAndQrPage() {
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-40"
             >
               <Download className="h-4 w-4" />
-              {downloadingBulkPdf
-                ? 'Generating PDF...'
-                : 'Generate All Table QR Codes (PDF)'}
+              {downloadingBulkPdf ? 'Generating PDF...' : 'Generate All Table QR Codes (PDF)'}
             </button>
           </div>
         </div>
@@ -1451,7 +1445,10 @@ export default function TablesAndQrPage() {
                 to{' '}
                 <span className="font-semibold text-slate-900">
                   {batchPrefix.trim() || 'T'}
-                  {Math.max(1, (Number(batchStart) || 1) + Math.max(1, Number(batchCount) || 1) - 1)}
+                  {Math.max(
+                    1,
+                    (Number(batchStart) || 1) + Math.max(1, Number(batchCount) || 1) - 1,
+                  )}
                 </span>
               </div>
 

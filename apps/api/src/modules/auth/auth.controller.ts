@@ -16,7 +16,10 @@ import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -69,7 +72,11 @@ export class AuthController {
       : { refresh: REFRESH_COOKIE_NAME, csrf: CSRF_COOKIE_NAME };
   }
 
-  private setSessionCookies(res: Response, refreshToken: string, scope: CookieScope = 'tenant'): string {
+  private setSessionCookies(
+    res: Response,
+    refreshToken: string,
+    scope: CookieScope = 'tenant',
+  ): string {
     const isProd = this.configService.get<string>('NODE_ENV') === 'production';
     const days = Number(this.configService.get<number>('JWT_REFRESH_TTL_DAYS') ?? 7);
     const maxAge = days * 24 * 60 * 60 * 1000;

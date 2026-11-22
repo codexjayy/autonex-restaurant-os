@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -37,10 +40,7 @@ export class RecipesController {
   @Get()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
   @RequirePermissions(Permissions.RECIPE_READ)
-  listRecipes(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Query() query: RecipeQueryDto,
-  ) {
+  listRecipes(@CurrentUser() user: AuthenticatedPrincipal, @Query() query: RecipeQueryDto) {
     return this.recipesService.listRecipes(user.tenantId!, user.outletId!, query);
   }
 
@@ -67,10 +67,7 @@ export class RecipesController {
   @Post('consumption/deduct')
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
   @RequirePermissions(Permissions.RECIPE_MANAGE)
-  deductOrderStock(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: DeductOrderStockDto,
-  ) {
+  deductOrderStock(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: DeductOrderStockDto) {
     return this.recipesService.deductOrderStock(
       user.tenantId!,
       user.outletId!,
@@ -118,16 +115,8 @@ export class RecipesController {
   @Post()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.RECIPE_MANAGE)
-  createRecipe(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: CreateRecipeDto,
-  ) {
-    return this.recipesService.createRecipe(
-      user.tenantId!,
-      user.outletId!,
-      dto,
-      user.membershipId,
-    );
+  createRecipe(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: CreateRecipeDto) {
+    return this.recipesService.createRecipe(user.tenantId!, user.outletId!, dto, user.membershipId);
   }
 
   @Patch(':id')
@@ -157,4 +146,3 @@ export class RecipesController {
     return this.recipesService.deleteRecipe(user.tenantId!, id);
   }
 }
-

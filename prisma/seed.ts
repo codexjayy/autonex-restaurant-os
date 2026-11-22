@@ -139,7 +139,11 @@ async function main(): Promise<void> {
         maxStaff: 8,
         trialDays: 14,
         graceDays: 3,
-        featuresJson: ['Permanent Table QRs', 'KDS Real-time Tickets', 'GST Bills & Cash/UPI Tracking'],
+        featuresJson: [
+          'Permanent Table QRs',
+          'KDS Real-time Tickets',
+          'GST Bills & Cash/UPI Tracking',
+        ],
         isActive: true,
         sortOrder: 1,
       },
@@ -162,7 +166,8 @@ async function main(): Promise<void> {
       create: {
         code: 'GROWTH',
         name: 'Growth Family Dining',
-        description: 'Multi-course family restaurants with Razorpay online pay & Gujarati/Hindi KDS.',
+        description:
+          'Multi-course family restaurants with Razorpay online pay & Gujarati/Hindi KDS.',
         monthlyPricePaise: 199900,
         yearlyPricePaise: 1999000,
         maxOutlets: 1,
@@ -222,7 +227,9 @@ async function main(): Promise<void> {
         throw new Error('Refusing to seed development owner credentials in production.');
       }
 
-      const lookupConditions: Array<{ email?: string; phone?: string }> = [{ email: devOwnerEmail }];
+      const lookupConditions: Array<{ email?: string; phone?: string }> = [
+        { email: devOwnerEmail },
+      ];
       if (devOwnerPhone) {
         lookupConditions.push({ phone: devOwnerPhone });
       }
@@ -249,7 +256,9 @@ async function main(): Promise<void> {
             deletedAt: null,
           },
         });
-        console.log(`Synchronized development owner account for ${existingOwner.email ?? existingOwner.phone} (lockout cleared).`);
+        console.log(
+          `Synchronized development owner account for ${existingOwner.email ?? existingOwner.phone} (lockout cleared).`,
+        );
       } else {
         const defaultTenant = await prisma.tenant.findFirst({
           where: { deletedAt: null },
@@ -285,12 +294,16 @@ async function main(): Promise<void> {
               isActive: true,
             },
           });
-          console.log(`Provisioned new development owner account for ${devOwnerEmail} under tenant ${defaultTenant.name}.`);
+          console.log(
+            `Provisioned new development owner account for ${devOwnerEmail} under tenant ${defaultTenant.name}.`,
+          );
         }
       }
     }
 
-    console.log('Seeded system RBAC permissions/roles, Super Admin bootstrap, and SaaS subscription plans (zero dummy restaurants).');
+    console.log(
+      'Seeded system RBAC permissions/roles, Super Admin bootstrap, and SaaS subscription plans (zero dummy restaurants).',
+    );
   } finally {
     await prisma.$disconnect();
   }

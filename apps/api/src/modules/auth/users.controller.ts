@@ -20,10 +20,7 @@ export class UsersController {
   @AllowPendingTenant()
   @RequirePermissions(Permissions.USER_READ)
   @Patch('me')
-  async updateMe(
-    @CurrentUser() user: AuthenticatedPrincipal,
-    @Body() dto: UpdateProfileDto,
-  ) {
+  async updateMe(@CurrentUser() user: AuthenticatedPrincipal, @Body() dto: UpdateProfileDto) {
     return this.authService.updateUserMe(principalOrThrow(user), dto);
   }
 }
@@ -31,4 +28,3 @@ export class UsersController {
 function principalOrThrow(user: AuthenticatedPrincipal): AuthenticatedPrincipal {
   return user;
 }
-

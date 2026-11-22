@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  formatInrFromPaise,
-} from '@autonex/shared';
+import { formatInrFromPaise } from '@autonex/shared';
 import {
   Badge,
   Button,
@@ -54,13 +52,7 @@ import {
 } from '@/lib/api-client';
 
 type TabKey =
-  | 'overview'
-  | 'sales'
-  | 'items'
-  | 'hourly'
-  | 'cash-drawer'
-  | 'gst'
-  | 'discounts-refunds';
+  'overview' | 'sales' | 'items' | 'hourly' | 'cash-drawer' | 'gst' | 'discounts-refunds';
 
 export default function OwnerReportsPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
@@ -159,12 +151,16 @@ export default function OwnerReportsPage() {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                 Business Analytics & Reports
               </h1>
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+              <Badge
+                variant="outline"
+                className="bg-emerald-50 text-emerald-700 border-emerald-200"
+              >
                 Making Small Cities Digital
               </Badge>
             </div>
             <p className="text-sm text-slate-500 mt-1">
-              Clear restaurant performance metrics, sales breakdown, cash reconciliation, and GST tax summaries.
+              Clear restaurant performance metrics, sales breakdown, cash reconciliation, and GST
+              tax summaries.
             </p>
           </div>
 
@@ -282,16 +278,21 @@ export default function OwnerReportsPage() {
               </p>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1 text-[11px] text-blue-800">
                 <div>
-                  <span className="font-semibold text-blue-900">Gross Sales:</span> Value of food & beverages ordered before deductions.
+                  <span className="font-semibold text-blue-900">Gross Sales:</span> Value of food &
+                  beverages ordered before deductions.
                 </div>
                 <div>
-                  <span className="font-semibold text-blue-900">Discounts & Refunds:</span> Price waivers, promo coupons, and returned dish credits.
+                  <span className="font-semibold text-blue-900">Discounts & Refunds:</span> Price
+                  waivers, promo coupons, and returned dish credits.
                 </div>
                 <div>
-                  <span className="font-semibold text-blue-900">Net Sales:</span> Realized business revenue (Gross Sales - Discounts - Refunds).
+                  <span className="font-semibold text-blue-900">Net Sales:</span> Realized business
+                  revenue (Gross Sales - Discounts - Refunds).
                 </div>
                 <div>
-                  <span className="font-semibold text-rose-700">Profit Note:</span> Revenue is NOT profit. Profit equals Net Sales minus ingredient food costs, staff salaries, rent, and electricity.
+                  <span className="font-semibold text-rose-700">Profit Note:</span> Revenue is NOT
+                  profit. Profit equals Net Sales minus ingredient food costs, staff salaries, rent,
+                  and electricity.
                 </div>
               </div>
             </div>
@@ -474,7 +475,9 @@ export default function OwnerReportsPage() {
                   <div className="flex justify-between items-center py-2 border-b border-slate-100">
                     <div className="flex items-center gap-2">
                       <div className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-                      <span className="text-sm text-slate-700">UPI Collected (GPay, PhonePe, Paytm)</span>
+                      <span className="text-sm text-slate-700">
+                        UPI Collected (GPay, PhonePe, Paytm)
+                      </span>
                     </div>
                     <span className="text-sm font-bold text-slate-900">
                       {formatInrFromPaise(overview.paymentBreakdown.upiPaise)}
@@ -499,7 +502,9 @@ export default function OwnerReportsPage() {
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-2.5 bg-slate-100 px-3 rounded-md">
-                    <span className="text-sm font-bold text-slate-900">Total Payments Realized</span>
+                    <span className="text-sm font-bold text-slate-900">
+                      Total Payments Realized
+                    </span>
                     <span className="text-base font-extrabold text-slate-900">
                       {formatInrFromPaise(overview.paymentBreakdown.totalCollectedPaise)}
                     </span>
@@ -555,7 +560,9 @@ export default function OwnerReportsPage() {
                               {formatInrFromPaise(d.grossSalesPaise)}
                             </td>
                             <td className="py-2.5 px-4 text-right text-amber-700">
-                              {d.discountsPaise > 0 ? `- ${formatInrFromPaise(d.discountsPaise)}` : '—'}
+                              {d.discountsPaise > 0
+                                ? `- ${formatInrFromPaise(d.discountsPaise)}`
+                                : '—'}
                             </td>
                             <td className="py-2.5 px-4 text-right text-rose-700">
                               {d.refundsPaise > 0 ? `- ${formatInrFromPaise(d.refundsPaise)}` : '—'}
@@ -586,10 +593,15 @@ export default function OwnerReportsPage() {
                 </CardHeader>
                 <CardContent className="space-y-3 pt-0">
                   {sales.byOutlet.map((o) => (
-                    <div key={o.outletId} className="flex justify-between items-center py-2 border-b border-slate-100 text-xs">
+                    <div
+                      key={o.outletId}
+                      className="flex justify-between items-center py-2 border-b border-slate-100 text-xs"
+                    >
                       <div>
                         <p className="font-semibold text-slate-900">{o.outletName}</p>
-                        <p className="text-[11px] text-slate-500">{o.ordersCount} orders ({ (o.percentageBps / 100).toFixed(1) }%)</p>
+                        <p className="text-[11px] text-slate-500">
+                          {o.ordersCount} orders ({(o.percentageBps / 100).toFixed(1)}%)
+                        </p>
                       </div>
                       <span className="font-bold text-emerald-700">
                         {formatInrFromPaise(o.netSalesPaise)}
@@ -608,16 +620,21 @@ export default function OwnerReportsPage() {
                 </CardHeader>
                 <CardContent className="space-y-3 pt-0">
                   {sales.byOrderType.map((ot) => (
-                    <div key={ot.orderSource} className="flex justify-between items-center py-2 border-b border-slate-100 text-xs">
+                    <div
+                      key={ot.orderSource}
+                      className="flex justify-between items-center py-2 border-b border-slate-100 text-xs"
+                    >
                       <div>
                         <p className="font-semibold text-slate-900">
                           {ot.orderSource === 'QR_CUSTOMER'
                             ? 'Digital QR Menu'
                             : ot.orderSource === 'WAITER_APP'
-                            ? 'Waiter Smartphone'
-                            : 'Cashier POS Counter'}
+                              ? 'Waiter Smartphone'
+                              : 'Cashier POS Counter'}
                         </p>
-                        <p className="text-[11px] text-slate-500">{ot.ordersCount} rounds ({ (ot.percentageBps / 100).toFixed(1) }%)</p>
+                        <p className="text-[11px] text-slate-500">
+                          {ot.ordersCount} rounds ({(ot.percentageBps / 100).toFixed(1)}%)
+                        </p>
                       </div>
                       <span className="font-bold text-slate-900">
                         {formatInrFromPaise(ot.totalPaise)}
@@ -638,7 +655,8 @@ export default function OwnerReportsPage() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold text-emerald-900 flex items-center gap-1.5">
-                    <TrendingUp className="h-4 w-4 text-emerald-600" /> Top-Selling Dishes (Bestsellers)
+                    <TrendingUp className="h-4 w-4 text-emerald-600" /> Top-Selling Dishes
+                    (Bestsellers)
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-500">
                     Highest volume menu items ordered in selected period
@@ -647,18 +665,24 @@ export default function OwnerReportsPage() {
                 <CardContent className="p-0">
                   <div className="divide-y divide-slate-100 text-xs">
                     {items.topSellingItems.map((it, idx) => (
-                      <div key={idx} className="flex justify-between items-center py-2.5 px-4 hover:bg-slate-50">
+                      <div
+                        key={idx}
+                        className="flex justify-between items-center py-2.5 px-4 hover:bg-slate-50"
+                      >
                         <div>
                           <p className="font-semibold text-slate-900">
                             {idx + 1}. {it.name}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {it.categoryName} • Menu Price: {formatInrFromPaise(it.currentPricePaise)}
+                            {it.categoryName} • Menu Price:{' '}
+                            {formatInrFromPaise(it.currentPricePaise)}
                           </p>
                         </div>
                         <div className="text-right">
                           <p className="font-bold text-emerald-700">{it.quantitySold} portions</p>
-                          <p className="text-[11px] text-slate-500">{formatInrFromPaise(it.totalSalesPaise)}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatInrFromPaise(it.totalSalesPaise)}
+                          </p>
                         </div>
                       </div>
                     ))}
@@ -670,7 +694,8 @@ export default function OwnerReportsPage() {
               <Card className="border-slate-200 shadow-sm">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-semibold text-amber-900 flex items-center gap-1.5">
-                    <TrendingDown className="h-4 w-4 text-amber-600" /> Slow-Selling Dishes (Underperformers)
+                    <TrendingDown className="h-4 w-4 text-amber-600" /> Slow-Selling Dishes
+                    (Underperformers)
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-500">
                     Items with low order volume that may need promotion or menu adjustment
@@ -679,14 +704,19 @@ export default function OwnerReportsPage() {
                 <CardContent className="p-0">
                   <div className="divide-y divide-slate-100 text-xs">
                     {items.slowSellingItems.map((it, idx) => (
-                      <div key={idx} className="flex justify-between items-center py-2.5 px-4 hover:bg-slate-50">
+                      <div
+                        key={idx}
+                        className="flex justify-between items-center py-2.5 px-4 hover:bg-slate-50"
+                      >
                         <div>
                           <p className="font-medium text-slate-900">{it.name}</p>
                           <p className="text-[11px] text-slate-500">{it.categoryName}</p>
                         </div>
                         <div className="text-right">
                           <p className="font-semibold text-amber-700">{it.quantitySold} portions</p>
-                          <p className="text-[11px] text-slate-500">{formatInrFromPaise(it.totalSalesPaise)}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatInrFromPaise(it.totalSalesPaise)}
+                          </p>
                         </div>
                       </div>
                     ))}
@@ -708,11 +738,17 @@ export default function OwnerReportsPage() {
                     <div key={idx} className="flex justify-between items-center py-2.5 px-4">
                       <div>
                         <p className="font-semibold text-slate-900">{cat.categoryName}</p>
-                        <p className="text-[11px] text-slate-500">{cat.quantitySold} items ordered</p>
+                        <p className="text-[11px] text-slate-500">
+                          {cat.quantitySold} items ordered
+                        </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-slate-900">{formatInrFromPaise(cat.totalSalesPaise)}</p>
-                        <p className="text-[11px] font-medium text-emerald-600">{(cat.percentageBps / 100).toFixed(1)}% of total</p>
+                        <p className="font-bold text-slate-900">
+                          {formatInrFromPaise(cat.totalSalesPaise)}
+                        </p>
+                        <p className="text-[11px] font-medium text-emerald-600">
+                          {(cat.percentageBps / 100).toFixed(1)}% of total
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -729,14 +765,19 @@ export default function OwnerReportsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-4">
                 <h3 className="text-sm font-bold text-emerald-950 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-emerald-600" /> Peak Business Hours (High Traffic)
+                  <Sparkles className="h-4 w-4 text-emerald-600" /> Peak Business Hours (High
+                  Traffic)
                 </h3>
                 <p className="text-xs text-emerald-800 mt-1">
                   Schedule maximum kitchen and waiting staff during these busiest rush windows:
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {hourly.peakHours.map((p) => (
-                    <Badge key={p.hour} variant="default" className="bg-emerald-700 text-white text-xs">
+                    <Badge
+                      key={p.hour}
+                      variant="default"
+                      className="bg-emerald-700 text-white text-xs"
+                    >
                       {p.label} • {p.orderCount} orders ({formatInrFromPaise(p.salesPaise)})
                     </Badge>
                   ))}
@@ -752,7 +793,11 @@ export default function OwnerReportsPage() {
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {hourly.quietHours.map((q) => (
-                    <Badge key={q.hour} variant="outline" className="text-slate-700 border-slate-300 text-xs">
+                    <Badge
+                      key={q.hour}
+                      variant="outline"
+                      className="text-slate-700 border-slate-300 text-xs"
+                    >
                       {q.label} • {q.orderCount} orders
                     </Badge>
                   ))}
@@ -783,7 +828,9 @@ export default function OwnerReportsPage() {
                     >
                       <p className="text-[11px] font-medium text-slate-500">{b.label}</p>
                       <p className="text-sm font-bold mt-0.5">{b.orderCount} ord</p>
-                      <p className="text-[10px] text-slate-600 mt-0.5">{formatInrFromPaise(b.salesPaise)}</p>
+                      <p className="text-[10px] text-slate-600 mt-0.5">
+                        {formatInrFromPaise(b.salesPaise)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -887,8 +934,8 @@ export default function OwnerReportsPage() {
                       drawer.variancePaise === 0
                         ? 'text-emerald-700'
                         : drawer.variancePaise > 0
-                        ? 'text-blue-700'
-                        : 'text-rose-700'
+                          ? 'text-blue-700'
+                          : 'text-rose-700'
                     }`}
                   >
                     {drawer.variancePaise === 0
@@ -920,25 +967,33 @@ export default function OwnerReportsPage() {
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                  <span className="text-slate-700 font-medium">Expected Closing Cash in Drawer</span>
+                  <span className="text-slate-700 font-medium">
+                    Expected Closing Cash in Drawer
+                  </span>
                   <span className="font-bold text-slate-900">
                     {formatInrFromPaise(drawer.expectedCashPaise)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                  <span className="text-slate-700 font-medium">Actual Cash Counted by Cashiers</span>
+                  <span className="text-slate-700 font-medium">
+                    Actual Cash Counted by Cashiers
+                  </span>
                   <span className="font-bold text-emerald-700">
                     {formatInrFromPaise(drawer.actualCashPaise)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                  <span className="text-slate-700 font-medium">Digital UPI Collections (Bank Account)</span>
+                  <span className="text-slate-700 font-medium">
+                    Digital UPI Collections (Bank Account)
+                  </span>
                   <span className="font-semibold text-blue-700">
                     {formatInrFromPaise(drawer.upiSalesPaise)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                  <span className="text-slate-700 font-medium">Card EDC Machine Collections (Bank Account)</span>
+                  <span className="text-slate-700 font-medium">
+                    Card EDC Machine Collections (Bank Account)
+                  </span>
                   <span className="font-semibold text-purple-700">
                     {formatInrFromPaise(drawer.cardSalesPaise)}
                   </span>
@@ -1043,12 +1098,18 @@ export default function OwnerReportsPage() {
                   <tbody className="divide-y divide-slate-100">
                     {gst.rateWiseBreakdown.map((r) => (
                       <tr key={r.gstRateBps} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-4 font-bold text-slate-900">{r.ratePercent}% GST</td>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">
+                          {r.ratePercent}% GST
+                        </td>
                         <td className="py-2.5 px-4 text-right font-medium text-slate-900">
                           {formatInrFromPaise(r.taxableAmountPaise)}
                         </td>
-                        <td className="py-2.5 px-4 text-right text-slate-600">{formatInrFromPaise(r.cgstPaise)}</td>
-                        <td className="py-2.5 px-4 text-right text-slate-600">{formatInrFromPaise(r.sgstPaise)}</td>
+                        <td className="py-2.5 px-4 text-right text-slate-600">
+                          {formatInrFromPaise(r.cgstPaise)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-600">
+                          {formatInrFromPaise(r.sgstPaise)}
+                        </td>
                         <td className="py-2.5 px-4 text-right font-bold text-emerald-700">
                           {formatInrFromPaise(r.totalTaxPaise)}
                         </td>
@@ -1161,16 +1222,18 @@ export default function OwnerReportsPage() {
                                 ev.type === 'DISCOUNT'
                                   ? 'border-amber-300 text-amber-700 bg-amber-50'
                                   : ev.type === 'COUPON'
-                                  ? 'border-indigo-300 text-indigo-700 bg-indigo-50'
-                                  : ev.type === 'REFUND'
-                                  ? 'border-rose-300 text-rose-700 bg-rose-50'
-                                  : 'border-slate-300 text-slate-700 bg-slate-50'
+                                    ? 'border-indigo-300 text-indigo-700 bg-indigo-50'
+                                    : ev.type === 'REFUND'
+                                      ? 'border-rose-300 text-rose-700 bg-rose-50'
+                                      : 'border-slate-300 text-slate-700 bg-slate-50'
                               }`}
                             >
                               {ev.type}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-4 font-semibold text-slate-900">{ev.referenceNumber}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900">
+                            {ev.referenceNumber}
+                          </td>
                           <td className="py-2.5 px-4 text-slate-600">{ev.reason || '—'}</td>
                           <td className="py-2.5 px-4 text-right font-bold text-slate-900">
                             {ev.amountPaise > 0 ? formatInrFromPaise(ev.amountPaise) : '—'}

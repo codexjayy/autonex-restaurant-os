@@ -20,10 +20,6 @@ test('hasAllPermissions validates multi-permission checks cleanly', () => {
     hasAllPermissions(StaffRole.MANAGER, [Permissions.OUTLET_READ, Permissions.STAFF_MANAGE]),
     true,
   );
-  assert.equal(
-    hasAllPermissions(StaffRole.MANAGER, [Permissions.OUTLET_CREATE]),
-    false,
-  );
+  assert.equal(hasAllPermissions(StaffRole.MANAGER, [Permissions.OUTLET_CREATE]), false);
   assert.ok(getPermissionsForRole(SYSTEM_ROLE_SUPER_ADMIN).includes(Permissions.ADMIN_PLATFORM));
 });
-

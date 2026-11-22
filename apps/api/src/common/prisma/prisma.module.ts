@@ -8,4 +8,3 @@ import { PrismaService } from './prisma.service';
   exports: [TenantContextService, PrismaService],
 })
 export class PrismaModule {}
-

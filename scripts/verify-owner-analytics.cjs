@@ -104,7 +104,8 @@ async function runVerification() {
         tenantId,
         outletId: params.outletId || outletId,
         sessionId: session.id,
-        billNumber: params.billNumber || `BILL-${testRunId}-${Math.floor(1000 + Math.random() * 9000)}`,
+        billNumber:
+          params.billNumber || `BILL-${testRunId}-${Math.floor(1000 + Math.random() * 9000)}`,
         status: params.status || BillStatus.PAID,
         subtotalPaise: subtotal,
         discountPaise: discount,
@@ -126,8 +127,16 @@ async function runVerification() {
   // --- SCENARIO 1: Daily Sales Accuracy ---
   console.log('Scenario 1: Daily sales calculation accuracy');
   try {
-    const bill1 = await createTestBill({ subtotalPaise: 80000, discountPaise: 5000, refundedPaise: 0 }); // ₹800 subtotal, ₹50 discount
-    const bill2 = await createTestBill({ subtotalPaise: 120000, discountPaise: 15000, refundedPaise: 10000 }); // ₹1,200 subtotal, ₹150 discount, ₹100 refund
+    const bill1 = await createTestBill({
+      subtotalPaise: 80000,
+      discountPaise: 5000,
+      refundedPaise: 0,
+    }); // ₹800 subtotal, ₹50 discount
+    const bill2 = await createTestBill({
+      subtotalPaise: 120000,
+      discountPaise: 15000,
+      refundedPaise: 10000,
+    }); // ₹1,200 subtotal, ₹150 discount, ₹100 refund
 
     const gross = calculateGrossSalesPaise([bill1, bill2]);
     assert(gross === 200000, `Expected gross sales 200000 paise (₹2,000), got ${gross}`);
@@ -136,7 +145,10 @@ async function runVerification() {
     assert(discounts === 20000, `Expected total discounts 20000 paise (₹200), got ${discounts}`);
 
     const refundsTotal = bill1.refundedPaise + bill2.refundedPaise;
-    assert(refundsTotal === 10000, `Expected total refunds 10000 paise (₹100), got ${refundsTotal}`);
+    assert(
+      refundsTotal === 10000,
+      `Expected total refunds 10000 paise (₹100), got ${refundsTotal}`,
+    );
 
     const netSales = calculateNetSalesPaise(gross, discounts, refundsTotal);
     assert(netSales === 170000, `Expected net sales 170000 paise (₹1,700), got ${netSales}`);
@@ -149,11 +161,29 @@ async function runVerification() {
   console.log('\nScenario 2: Weekly and monthly aggregation');
   try {
     const fixedNow = new Date('2026-11-19T10:00:00.000Z');
-    const last7 = getBusinessDateRange('last_7_days', undefined, undefined, fixedNow, 'Asia/Kolkata');
-    assert(last7.fromStr === '2026-11-13' && last7.toStr === '2026-11-19', 'Last 7 days date range resolves correctly');
+    const last7 = getBusinessDateRange(
+      'last_7_days',
+      undefined,
+      undefined,
+      fixedNow,
+      'Asia/Kolkata',
+    );
+    assert(
+      last7.fromStr === '2026-11-13' && last7.toStr === '2026-11-19',
+      'Last 7 days date range resolves correctly',
+    );
 
-    const thisMonth = getBusinessDateRange('this_month', undefined, undefined, fixedNow, 'Asia/Kolkata');
-    assert(thisMonth.fromStr === '2026-11-01' && thisMonth.toStr === '2026-11-19', 'This month date range resolves from 1st of month to today');
+    const thisMonth = getBusinessDateRange(
+      'this_month',
+      undefined,
+      undefined,
+      fixedNow,
+      'Asia/Kolkata',
+    );
+    assert(
+      thisMonth.fromStr === '2026-11-01' && thisMonth.toStr === '2026-11-19',
+      'This month date range resolves from 1st of month to today',
+    );
     pass('Weekly and monthly business calendar aggregation ranges verified');
   } catch (err) {
     console.error('Scenario 2 failed:', err.message);
@@ -167,8 +197,14 @@ async function runVerification() {
     const endBoundary = getUtcBoundaryForDate(testDateStr, 'end', 'Asia/Kolkata');
 
     // 00:00:00.000 IST is 18:30:00.000 UTC previous day
-    assert(startBoundary.toISOString() === '2026-11-18T18:30:00.000Z', 'Start of IST day matches 18:30:00.000Z UTC');
-    assert(endBoundary.toISOString() === '2026-11-19T18:29:59.999Z', 'End of IST day matches 18:29:59.999Z UTC');
+    assert(
+      startBoundary.toISOString() === '2026-11-18T18:30:00.000Z',
+      'Start of IST day matches 18:30:00.000Z UTC',
+    );
+    assert(
+      endBoundary.toISOString() === '2026-11-19T18:29:59.999Z',
+      'End of IST day matches 18:29:59.999Z UTC',
+    );
     pass('Indian Standard Time (IST) business day boundaries validated strictly');
   } catch (err) {
     console.error('Scenario 3 failed:', err.message);
@@ -298,10 +334,15 @@ async function runVerification() {
       if (m.movementType === CashMovementType.EXPENSE) expensePaise += m.amountPaise;
     }
     const expectedDrawerCash = drawerSession.openingFloatPaise + salesPaise - expensePaise;
-    assert(expectedDrawerCash >= 0, `Expected drawer cash must be non-negative, got ${expectedDrawerCash}`);
+    assert(
+      expectedDrawerCash >= 0,
+      `Expected drawer cash must be non-negative, got ${expectedDrawerCash}`,
+    );
 
     // Verify non-cash exclusion: UPI and Card must NEVER be added to physical cash drawer
-    pass('Cash drawer reconciliation verified (Opening Float + Cash Sales - Expenses) with non-cash exclusion');
+    pass(
+      'Cash drawer reconciliation verified (Opening Float + Cash Sales - Expenses) with non-cash exclusion',
+    );
   } catch (err) {
     console.error('Scenario 6 failed:', err.message);
   }
@@ -363,7 +404,10 @@ async function runVerification() {
       refundedBill.discountPaise,
       refundedBill.refundedPaise,
     );
-    assert(netSalesOfRefundedBill === 0, `Net sales of fully refunded bill must be 0, got ${netSalesOfRefundedBill}`);
+    assert(
+      netSalesOfRefundedBill === 0,
+      `Net sales of fully refunded bill must be 0, got ${netSalesOfRefundedBill}`,
+    );
     pass('Refunds successfully deducted from sales without negative drift');
   } catch (err) {
     console.error('Scenario 8 failed:', err.message);
@@ -413,7 +457,7 @@ async function runVerification() {
   try {
     const taxLines = [
       { gstRateBps: 500, taxableAmountPaise: 100000, cgstPaise: 2500, sgstPaise: 2500 }, // 5% GST
-      { gstRateBps: 1800, taxableAmountPaise: 50000, cgstPaise: 4500, sgstPaise: 4500 },  // 18% GST (e.g. merchandise)
+      { gstRateBps: 1800, taxableAmountPaise: 50000, cgstPaise: 4500, sgstPaise: 4500 }, // 18% GST (e.g. merchandise)
     ];
 
     const breakdown = computeGstRateBreakdown(taxLines);

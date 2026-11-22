@@ -21,7 +21,11 @@ async function main() {
       maxStaff: 8,
       trialDays: 14,
       graceDays: 3,
-      featuresJson: ['Permanent Table QRs', 'KDS Real-time Tickets', 'GST Bills & Cash/UPI Tracking'],
+      featuresJson: [
+        'Permanent Table QRs',
+        'KDS Real-time Tickets',
+        'GST Bills & Cash/UPI Tracking',
+      ],
       isActive: true,
       sortOrder: 1,
     },
@@ -80,15 +84,18 @@ async function main() {
   });
 
   const plans = await prisma.plan.findMany({ orderBy: { sortOrder: 'asc' } });
-  console.log('Synchronized Plans in DB:', plans.map(p => ({
-    code: p.code,
-    name: p.name,
-    monthlyPaise: p.monthlyPricePaise,
-    monthlyINR: `₹${p.monthlyPricePaise / 100}`,
-    yearlyPaise: p.yearlyPricePaise,
-    yearlyINR: `₹${p.yearlyPricePaise / 100}`,
-    features: p.featuresJson,
-  })));
+  console.log(
+    'Synchronized Plans in DB:',
+    plans.map((p) => ({
+      code: p.code,
+      name: p.name,
+      monthlyPaise: p.monthlyPricePaise,
+      monthlyINR: `₹${p.monthlyPricePaise / 100}`,
+      yearlyPaise: p.yearlyPricePaise,
+      yearlyINR: `₹${p.yearlyPricePaise / 100}`,
+      features: p.featuresJson,
+    })),
+  );
 }
 
 main()

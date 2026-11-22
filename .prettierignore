@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+backups/
+uploads/
+apps/api/uploads/
+test-results/
+playwright-report/
+artifacts/
+pnpm-lock.yaml
+docs/reports/
+prisma/migrations/

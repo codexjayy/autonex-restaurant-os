@@ -22,7 +22,12 @@ function resolveChromiumExecutable(): string | undefined {
   if (cacheRoot && existsSync(cacheRoot)) {
     for (const entry of readdirSync(cacheRoot)) {
       if (entry.startsWith('chromium_headless_shell-')) {
-        const candidate = join(cacheRoot, entry, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
+        const candidate = join(
+          cacheRoot,
+          entry,
+          'chrome-headless-shell-win64',
+          'chrome-headless-shell.exe',
+        );
         if (existsSync(candidate)) return candidate;
       }
       if (entry.startsWith('chromium-')) {

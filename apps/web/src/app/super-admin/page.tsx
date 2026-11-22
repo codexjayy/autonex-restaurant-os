@@ -582,8 +582,7 @@ export default function SuperAdminDashboardPage() {
   const activeRestaurants =
     ov?.approvedRestaurantsCount ??
     (ov?.restaurantsByStatus?.ACTIVE ?? 0) + (ov?.restaurantsByStatus?.TRIAL ?? 0);
-  const pendingCount =
-    ov?.pendingApprovalCount ?? ov?.restaurantsByStatus?.PENDING_APPROVAL ?? 0;
+  const pendingCount = ov?.pendingApprovalCount ?? ov?.restaurantsByStatus?.PENDING_APPROVAL ?? 0;
   const rejectedCount = ov?.rejectedCount ?? ov?.restaurantsByStatus?.REJECTED ?? 0;
   const suspendedCount =
     (ov?.restaurantsByStatus?.SUSPENDED ?? 0) + (ov?.restaurantsByStatus?.LOCKED ?? 0);
@@ -601,9 +600,7 @@ export default function SuperAdminDashboardPage() {
             />
             <div className="border-l border-slate-800 pl-3">
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight">
-                  Super Admin Console
-                </span>
+                <span className="text-base font-bold tracking-tight">Super Admin Console</span>
                 <Badge className="border-orange-500/40 bg-orange-500/20 text-[10px] text-orange-300">
                   SUPER_ADMIN
                 </Badge>
@@ -673,7 +670,10 @@ export default function SuperAdminDashboardPage() {
           </Alert>
         )}
         {notice && (
-          <Alert className="border-emerald-300 bg-emerald-50 text-emerald-900" data-testid="super-admin-notice">
+          <Alert
+            className="border-emerald-300 bg-emerald-50 text-emerald-900"
+            data-testid="super-admin-notice"
+          >
             <AlertDescription>{notice}</AlertDescription>
           </Alert>
         )}
@@ -688,7 +688,10 @@ export default function SuperAdminDashboardPage() {
               <Store className="h-4 w-4 text-slate-400" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-slate-900" data-testid="kpi-total-restaurants">
+              <div
+                className="text-3xl font-bold text-slate-900"
+                data-testid="kpi-total-restaurants"
+              >
                 {totalRestaurants}
               </div>
               <p className="mt-1 text-xs text-slate-500">
@@ -712,7 +715,8 @@ export default function SuperAdminDashboardPage() {
                 {activeRestaurants}
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                {ov?.restaurantsByStatus?.ACTIVE ?? 0} Paid Active • {ov?.restaurantsByStatus?.TRIAL ?? 0} Approved Trial
+                {ov?.restaurantsByStatus?.ACTIVE ?? 0} Paid Active •{' '}
+                {ov?.restaurantsByStatus?.TRIAL ?? 0} Approved Trial
               </p>
             </CardContent>
           </Card>
@@ -740,7 +744,9 @@ export default function SuperAdminDashboardPage() {
                 {pendingCount}
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                {pendingCount > 0 ? 'Click to review pending registrations' : 'All registrations reviewed'}
+                {pendingCount > 0
+                  ? 'Click to review pending registrations'
+                  : 'All registrations reviewed'}
               </p>
             </CardContent>
           </Card>
@@ -754,7 +760,9 @@ export default function SuperAdminDashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-slate-900" data-testid="kpi-revenue">
-                {formatInr(ov?.totalRestaurantRevenuePaise ?? ov?.platformRevenueLast30DaysPaise ?? 0)}
+                {formatInr(
+                  ov?.totalRestaurantRevenuePaise ?? ov?.platformRevenueLast30DaysPaise ?? 0,
+                )}
               </div>
               <p className="mt-1 text-xs text-slate-500">
                 MRR {formatInr(ov?.mrrPaise ?? 0)} • Sub Collected{' '}
@@ -771,7 +779,8 @@ export default function SuperAdminDashboardPage() {
               <div>
                 <CardTitle>Onboard Restaurant (Direct Admin Provisioning)</CardTitle>
                 <CardDescription>
-                  Creates restaurant tenant, primary outlet, owner account, and subscription immediately.
+                  Creates restaurant tenant, primary outlet, owner account, and subscription
+                  immediately.
                 </CardDescription>
               </div>
               <Button size="sm" variant="ghost" onClick={() => setOnboardOpen(false)}>
@@ -779,7 +788,11 @@ export default function SuperAdminDashboardPage() {
               </Button>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleOnboardSubmit} className="grid gap-4 sm:grid-cols-3" autoComplete="off">
+              <form
+                onSubmit={handleOnboardSubmit}
+                className="grid gap-4 sm:grid-cols-3"
+                autoComplete="off"
+              >
                 <div className="space-y-1.5">
                   <Label>Restaurant Name</Label>
                   <Input
@@ -943,14 +956,21 @@ export default function SuperAdminDashboardPage() {
           <div className="space-y-4">
             {/* Separate Filters + Search Bar */}
             <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Restaurant Status Filters">
+              <div
+                className="flex flex-wrap gap-2"
+                role="tablist"
+                aria-label="Restaurant Status Filters"
+              >
                 {(
                   [
                     { id: 'ALL', label: `All (${totalRestaurants})` },
                     { id: 'PENDING_APPROVAL', label: `Pending Approval (${pendingCount})` },
                     { id: 'APPROVED', label: `Approved (${activeRestaurants})` },
                     { id: 'REJECTED', label: `Rejected (${rejectedCount})` },
-                    { id: 'SUSPENDED', label: `Suspended (${ov?.restaurantsByStatus?.SUSPENDED ?? 0})` },
+                    {
+                      id: 'SUSPENDED',
+                      label: `Suspended (${ov?.restaurantsByStatus?.SUSPENDED ?? 0})`,
+                    },
                   ] as const
                 ).map((f) => (
                   <Button
@@ -1000,16 +1020,14 @@ export default function SuperAdminDashboardPage() {
                     rest.status === TenantStatus.PENDING_APPROVAL ||
                     rest.status === TenantStatus.REJECTED ||
                     rest.status === TenantStatus.SUSPENDED;
-                  const canReject =
-                    rest.status !== TenantStatus.REJECTED;
+                  const canReject = rest.status !== TenantStatus.REJECTED;
                   const canSuspend =
                     rest.status === TenantStatus.ACTIVE ||
                     rest.status === TenantStatus.TRIAL ||
                     rest.status === TenantStatus.GRACE ||
                     rest.status === TenantStatus.PENDING_APPROVAL;
                   const canReactivate =
-                    rest.status === TenantStatus.SUSPENDED ||
-                    rest.status === TenantStatus.LOCKED;
+                    rest.status === TenantStatus.SUSPENDED || rest.status === TenantStatus.LOCKED;
 
                   return (
                     <Card
@@ -1185,7 +1203,9 @@ export default function SuperAdminDashboardPage() {
               <Card className="bg-white">
                 <CardHeader>
                   <CardTitle>Active Subscription Tiers</CardTitle>
-                  <CardDescription>Pricing, table & staff quotas managed by Super Admin.</CardDescription>
+                  <CardDescription>
+                    Pricing, table & staff quotas managed by Super Admin.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {plans.map((p) => (
@@ -1235,7 +1255,9 @@ export default function SuperAdminDashboardPage() {
               <Card className="bg-white">
                 <CardHeader>
                   <CardTitle>Create Subscription Plan</CardTitle>
-                  <CardDescription>Define a new commercial tier for AutoNex restaurants.</CardDescription>
+                  <CardDescription>
+                    Define a new commercial tier for AutoNex restaurants.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleCreatePlan} className="grid gap-3 sm:grid-cols-2">
@@ -1424,7 +1446,9 @@ export default function SuperAdminDashboardPage() {
             }}
             onToggleUserActive={async (userId, isActive) => {
               await runAction(
-                isActive ? 'User account activated.' : 'User account deactivated & sessions revoked.',
+                isActive
+                  ? 'User account activated.'
+                  : 'User account deactivated & sessions revoked.',
                 () =>
                   updateAdminUserStatus(userId, {
                     isActive,
@@ -1698,9 +1722,7 @@ export default function SuperAdminDashboardPage() {
               <CardContent className="space-y-4 text-sm text-slate-600">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
                   <p className="font-semibold text-slate-900">Active Security Controls</p>
-                  <p className="text-xs">
-                    • Password hashing: Argon2id (`@autonex/auth`)
-                  </p>
+                  <p className="text-xs">• Password hashing: Argon2id (`@autonex/auth`)</p>
                   <p className="text-xs">
                     • Session management: Short-lived JWT + HTTP-only refresh cookie + CSRF token
                   </p>
@@ -1756,11 +1778,7 @@ export default function SuperAdminDashboardPage() {
                   />
                 </div>
                 <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setApproveTarget(null)}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setApproveTarget(null)}>
                     Cancel
                   </Button>
                   <Button
@@ -1835,8 +1853,8 @@ export default function SuperAdminDashboardPage() {
                 Suspend Restaurant
               </CardTitle>
               <CardDescription>
-                Suspends <strong>{suspendTarget.name}</strong>. If tables are currently open, AutoNex
-                safely enters read-only drain mode until active meals settle.
+                Suspends <strong>{suspendTarget.name}</strong>. If tables are currently open,
+                AutoNex safely enters read-only drain mode until active meals settle.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1909,9 +1927,7 @@ export default function SuperAdminDashboardPage() {
                   <Label>Billing Cycle</Label>
                   <Select
                     value={assignCycle}
-                    onChange={(e) =>
-                      setAssignCycle(e.target.value as SubscriptionBillingCycle)
-                    }
+                    onChange={(e) => setAssignCycle(e.target.value as SubscriptionBillingCycle)}
                   >
                     <option value={SubscriptionBillingCycle.MONTHLY}>Monthly</option>
                     <option value={SubscriptionBillingCycle.YEARLY}>Yearly</option>
@@ -1926,11 +1942,7 @@ export default function SuperAdminDashboardPage() {
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setSubTargetTenant(null)}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setSubTargetTenant(null)}>
                     Cancel
                   </Button>
                   <Button type="submit" disabled={busyAction}>
@@ -1961,9 +1973,7 @@ export default function SuperAdminDashboardPage() {
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-xl font-bold text-slate-900">
-                          {selectedDetail.name}
-                        </h2>
+                        <h2 className="text-xl font-bold text-slate-900">{selectedDetail.name}</h2>
                         <Badge variant={tenantStatusBadgeVariant(selectedDetail.status)}>
                           {tenantStatusDisplay(selectedDetail.status)}
                         </Badge>
@@ -2042,7 +2052,8 @@ export default function SuperAdminDashboardPage() {
                         </div>
                         <div>
                           <strong>Active Staff:</strong>{' '}
-                          {selectedDetail.telemetry?.staffCount ?? selectedDetail.memberships.length}
+                          {selectedDetail.telemetry?.staffCount ??
+                            selectedDetail.memberships.length}
                         </div>
                         <div>
                           <strong>Plan:</strong>{' '}
@@ -2068,7 +2079,10 @@ export default function SuperAdminDashboardPage() {
                         >
                           <div>
                             <span className="font-semibold text-slate-900">{m.user.name}</span>
-                            <Badge variant={m.role === 'OWNER' ? 'default' : 'outline'} className="ml-2">
+                            <Badge
+                              variant={m.role === 'OWNER' ? 'default' : 'outline'}
+                              className="ml-2"
+                            >
                               {m.role}
                             </Badge>
                           </div>

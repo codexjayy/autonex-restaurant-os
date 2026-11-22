@@ -119,4 +119,3 @@ export class UpdateOutletDto {
   @IsOptional()
   socialLinksJson?: Record<string, any>;
 }
-

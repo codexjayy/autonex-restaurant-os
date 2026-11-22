@@ -11,4 +11,3 @@ import { PublicOrderingController } from './public-ordering.controller';
   exports: [OrderingService],
 })
 export class OrderingModule {}
-

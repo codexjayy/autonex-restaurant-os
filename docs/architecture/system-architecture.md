@@ -41,4 +41,3 @@ prisma/
    - `RedisHealthService` surfaces live dependency status at `GET /api/v1/health`.
 4. **Realtime Foundation (`apps/api/src/modules/kitchen/kitchen.gateway.ts`)**:
    - Socket.IO `/kds` namespace enforcing tenant- and outlet-scoped rooms (`tenant:{tenantId}:outlet:{outletId}`).
-

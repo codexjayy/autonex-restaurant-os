@@ -13,4 +13,3 @@ import { ReceiptPdfService } from './receipt-pdf.service';
   exports: [BillingService, ReceiptPdfService],
 })
 export class BillingModule {}
-

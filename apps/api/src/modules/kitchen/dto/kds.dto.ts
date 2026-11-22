@@ -1,4 +1,11 @@
-import { IsBooleanString, IsEnum, IsISO8601, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBooleanString,
+  IsEnum,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { KitchenStation, KitchenStatus } from '@autonex/shared';
 
 export class KdsOrdersQueryDto {
@@ -24,4 +31,3 @@ export class UpdateKdsStatusDto {
   @MaxLength(200)
   reason?: string;
 }
-

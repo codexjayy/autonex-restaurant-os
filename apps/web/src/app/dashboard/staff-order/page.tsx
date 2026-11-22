@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  DietaryType,
-  GuestJoinStatus,
-  KitchenStatus,
-  formatInrFromPaise,
-} from '@autonex/shared';
+import { DietaryType, GuestJoinStatus, KitchenStatus, formatInrFromPaise } from '@autonex/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -109,9 +104,12 @@ export default function StaffAssistedOrderingPage() {
 
   const handleRotateCode = async (sessionId: string) => {
     try {
-      const updated = await apiRequest<{ joinCode: string }>(`/sessions/${sessionId}/rotate-join-code`, {
-        method: 'POST',
-      });
+      const updated = await apiRequest<{ joinCode: string }>(
+        `/sessions/${sessionId}/rotate-join-code`,
+        {
+          method: 'POST',
+        },
+      );
       setFeedback({ type: 'success', text: `New table join code: ${updated.joinCode}` });
       await loadAll();
     } catch (err) {
@@ -198,7 +196,10 @@ export default function StaffAssistedOrderingPage() {
       });
       await loadAll();
     } catch (err) {
-      if (err instanceof ApiError && (err.code === 'STALE_MENU_PRICE' || err.code === 'OUT_OF_STOCK')) {
+      if (
+        err instanceof ApiError &&
+        (err.code === 'STALE_MENU_PRICE' || err.code === 'OUT_OF_STOCK')
+      ) {
         clearIdempotencyKey(idemScope);
         await loadAll();
       }
@@ -567,8 +568,7 @@ export default function StaffAssistedOrderingPage() {
             {/* Waiter Order Cart */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 className="text-sm font-bold text-slate-900">
-                Waiter Order Cart{' '}
-                {selectedTable ? `— Table ${selectedTable.tableNumber}` : ''}
+                Waiter Order Cart {selectedTable ? `— Table ${selectedTable.tableNumber}` : ''}
               </h3>
 
               {staffCart.length === 0 ? (
@@ -674,4 +674,3 @@ export default function StaffAssistedOrderingPage() {
     </DashboardShell>
   );
 }
-

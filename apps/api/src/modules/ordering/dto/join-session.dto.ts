@@ -16,4 +16,3 @@ export class JoinSessionDto {
   @MaxLength(40)
   displayLabel?: string;
 }
-

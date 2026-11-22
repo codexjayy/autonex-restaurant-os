@@ -275,4 +275,3 @@ export class CancelSubscriptionDto {
   @IsBoolean()
   cancelImmediately?: boolean;
 }
-

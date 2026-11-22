@@ -165,7 +165,9 @@ export class AuthService implements OnModuleInit {
     if (!this.prisma?.runAsSystemAdmin) return;
 
     const email = (this.configService?.get<string>('SUPER_ADMIN_EMAIL') ?? '').trim().toLowerCase();
-    const rawPhone = (this.configService?.get<string>('SUPER_ADMIN_PHONE') ?? '+919999999999').trim();
+    const rawPhone = (
+      this.configService?.get<string>('SUPER_ADMIN_PHONE') ?? '+919999999999'
+    ).trim();
     const name = (this.configService?.get<string>('SUPER_ADMIN_NAME') ?? 'Platform Admin').trim();
     const password = this.configService?.get<string>('SUPER_ADMIN_PASSWORD') ?? '';
 
@@ -413,9 +415,7 @@ export class AuthService implements OnModuleInit {
         });
         if (starterPlan && tx.subscription?.create) {
           const now = new Date();
-          const trialEndsAt = new Date(
-            now.getTime() + starterPlan.trialDays * 24 * 60 * 60 * 1000,
-          );
+          const trialEndsAt = new Date(now.getTime() + starterPlan.trialDays * 24 * 60 * 60 * 1000);
           const graceEndsAt = new Date(
             trialEndsAt.getTime() + starterPlan.graceDays * 24 * 60 * 60 * 1000,
           );
@@ -552,7 +552,9 @@ export class AuthService implements OnModuleInit {
       await this.recordAuthAudit({
         actorUserId: user.id,
         actorRole: user.isSuperAdmin ? SYSTEM_ROLE_SUPER_ADMIN : StaffRole.OWNER,
-        action: user.isSuperAdmin ? 'SUPER_ADMIN_LOGIN_BLOCKED_LOCKED' : 'USER_LOGIN_BLOCKED_LOCKED',
+        action: user.isSuperAdmin
+          ? 'SUPER_ADMIN_LOGIN_BLOCKED_LOCKED'
+          : 'USER_LOGIN_BLOCKED_LOCKED',
         afterJson: {
           lockedUntil: user.lockedUntil.toISOString(),
           portal: options.requireSuperAdmin ? 'SUPER_ADMIN' : 'STANDARD',
@@ -822,7 +824,8 @@ export class AuthService implements OnModuleInit {
       if (existingAdmins > 0) {
         throw new ConflictException({
           code: ErrorCode.CONFLICT,
-          message: 'Super Admin account is already initialized. Please sign in or use password reset.',
+          message:
+            'Super Admin account is already initialized. Please sign in or use password reset.',
         });
       }
 
@@ -1130,9 +1133,7 @@ export class AuthService implements OnModuleInit {
           where: { id: membership.id },
           data: {
             failedAttempts: nextAttempts,
-            lockedUntil: shouldLock
-              ? new Date(Date.now() + PIN_LOCK_MINUTES * 60 * 1000)
-              : null,
+            lockedUntil: shouldLock ? new Date(Date.now() + PIN_LOCK_MINUTES * 60 * 1000) : null,
           },
         }),
       );
@@ -1255,7 +1256,10 @@ export class AuthService implements OnModuleInit {
       });
     }
 
-    if (existing.tenantId && (!activeMembership || activeMembership.tenant.status === PrismaTenantStatus.SUSPENDED)) {
+    if (
+      existing.tenantId &&
+      (!activeMembership || activeMembership.tenant.status === PrismaTenantStatus.SUSPENDED)
+    ) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
         message: 'Tenant access revoked or suspended.',
@@ -1567,15 +1571,16 @@ export class AuthService implements OnModuleInit {
   }
 
   async listSessions(principal: AuthenticatedPrincipal) {
-    const sessions = await this.prisma.runAsSystemAdmin((db) =>
-      db.session?.findMany?.({
-        where: {
-          userId: principal.userId,
-          ...(principal.tenantId ? { tenantId: principal.tenantId } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 20,
-      }) ?? Promise.resolve([]),
+    const sessions = await this.prisma.runAsSystemAdmin(
+      (db) =>
+        db.session?.findMany?.({
+          where: {
+            userId: principal.userId,
+            ...(principal.tenantId ? { tenantId: principal.tenantId } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        }) ?? Promise.resolve([]),
     );
 
     return sessions.map((s) => ({
@@ -1724,11 +1729,7 @@ export class AuthService implements OnModuleInit {
     }, principal.tenantId);
   }
 
-  async updateStaff(
-    principal: AuthenticatedPrincipal,
-    membershipId: string,
-    dto: UpdateStaffDto,
-  ) {
+  async updateStaff(principal: AuthenticatedPrincipal, membershipId: string, dto: UpdateStaffDto) {
     if (principal.role === StaffRole.MANAGER && dto.role === StaffRole.OWNER) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
@@ -1758,7 +1759,9 @@ export class AuthService implements OnModuleInit {
         where: { id: target.id },
         data: {
           ...(dto.role ? { role: dto.role as unknown as PrismaStaffRole } : {}),
-          ...(dto.pin ? { staffPinHash: hashSecret(dto.pin), failedAttempts: 0, lockedUntil: null } : {}),
+          ...(dto.pin
+            ? { staffPinHash: hashSecret(dto.pin), failedAttempts: 0, lockedUntil: null }
+            : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
       });
@@ -1772,7 +1775,11 @@ export class AuthService implements OnModuleInit {
           entityType: 'Membership',
           entityId: target.id,
           beforeJson: { role: target.role, isActive: target.isActive },
-          afterJson: { role: updated.role, isActive: updated.isActive, pinRotated: Boolean(dto.pin) },
+          afterJson: {
+            role: updated.role,
+            isActive: updated.isActive,
+            pinRotated: Boolean(dto.pin),
+          },
           ipAddress,
         },
       });
@@ -2089,4 +2096,3 @@ export class AuthService implements OnModuleInit {
     };
   }
 }
-

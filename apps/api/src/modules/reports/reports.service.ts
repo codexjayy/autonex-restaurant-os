@@ -1,8 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import {
   BillLineType,
   BillStatus,
@@ -48,10 +44,7 @@ export class ReportsService {
   /**
    * Resolves the target tenant, outlet scope, timezone, and date range.
    */
-  private async resolveReportContext(
-    principal: AuthenticatedPrincipal,
-    query: ReportQueryDto,
-  ) {
+  private async resolveReportContext(principal: AuthenticatedPrincipal, query: ReportQueryDto) {
     const tenantId = principal.tenantId;
     if (!tenantId) {
       throw new ForbiddenException({
@@ -214,7 +207,10 @@ export class ReportsService {
       const refundsPaise = bills.reduce((acc, b) => acc + (b.refundedPaise || 0), 0);
       const netSalesPaise = calculateNetSalesPaise(grossSalesPaise, discountsPaise, refundsPaise);
       const totalOrdersCount = bills.length;
-      const averageOrderValuePaise = calculateAverageOrderValuePaise(grossSalesPaise, totalOrdersCount);
+      const averageOrderValuePaise = calculateAverageOrderValuePaise(
+        grossSalesPaise,
+        totalOrdersCount,
+      );
 
       // Payment breakdowns
       let cashPaise = 0;
@@ -225,7 +221,10 @@ export class ReportsService {
       for (const p of payments) {
         if (p.method === PaymentMethod.CASH) {
           cashPaise += p.amountPaise;
-        } else if (p.method === PaymentMethod.UPI_GATEWAY || p.method === PaymentMethod.UPI_MANUAL) {
+        } else if (
+          p.method === PaymentMethod.UPI_GATEWAY ||
+          p.method === PaymentMethod.UPI_MANUAL
+        ) {
           upiPaise += p.amountPaise;
         } else if (p.method === PaymentMethod.CARD) {
           cardPaise += p.amountPaise;
@@ -353,9 +352,7 @@ export class ReportsService {
         );
       }
 
-      const dailySales = Array.from(dailyMap.values()).sort((a, b) =>
-        a.date.localeCompare(b.date),
-      );
+      const dailySales = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
       // 2. Sales by Outlet
       const outletMap = new Map<string, OutletSalesRowDto>();
@@ -421,7 +418,10 @@ export class ReportsService {
 
       for (const o of orders) {
         const src = (o.source as string) || 'POS_DESKTOP';
-        const sumOrder = o.items.reduce((acc: number, it: { lineTotalPaise: number }) => acc + (it.lineTotalPaise || 0), 0);
+        const sumOrder = o.items.reduce(
+          (acc: number, it: { lineTotalPaise: number }) => acc + (it.lineTotalPaise || 0),
+          0,
+        );
         let existing = orderTypeMap.get(src);
         if (!existing) {
           existing = { ordersCount: 0, totalPaise: 0 };
@@ -437,9 +437,7 @@ export class ReportsService {
         ordersCount: val.ordersCount,
         totalPaise: val.totalPaise,
         percentageBps:
-          totalOrdersPaise > 0
-            ? Math.round((val.totalPaise * 10000) / totalOrdersPaise)
-            : 0,
+          totalOrdersPaise > 0 ? Math.round((val.totalPaise * 10000) / totalOrdersPaise) : 0,
       }));
 
       // 4. Sales by Payment Method
@@ -490,9 +488,7 @@ export class ReportsService {
           count: val.count,
           amountPaise: val.amountPaise,
           percentageBps:
-            totalPaymentPaise > 0
-              ? Math.round((val.amountPaise * 10000) / totalPaymentPaise)
-              : 0,
+            totalPaymentPaise > 0 ? Math.round((val.amountPaise * 10000) / totalPaymentPaise) : 0,
         }))
         .sort((a, b) => b.amountPaise - a.amountPaise);
 
@@ -581,7 +577,12 @@ export class ReportsService {
 
       const categoryMap = new Map<
         string,
-        { categoryId: string | null; categoryName: string; quantitySold: number; totalSalesPaise: number }
+        {
+          categoryId: string | null;
+          categoryName: string;
+          quantitySold: number;
+          totalSalesPaise: number;
+        }
       >();
 
       let totalItemsSold = 0;
@@ -590,7 +591,8 @@ export class ReportsService {
       for (const line of billLines) {
         const orderItem = line.orderItem;
         const menuItem = orderItem?.menuItem;
-        const itemName = line.description || orderItem?.itemNameSnapshot || menuItem?.name || 'Custom Item';
+        const itemName =
+          line.description || orderItem?.itemNameSnapshot || menuItem?.name || 'Custom Item';
         const catName = menuItem?.category?.name || 'General';
         const catId = menuItem?.category?.id || null;
         const currentPrice = menuItem?.basePricePaise ?? line.unitAmountPaise;
@@ -1208,26 +1210,40 @@ export class ReportsService {
     // Section 1: Executive KPI Summary
     lines.push(`1. EXECUTIVE SALES SUMMARY (All currency in INR)`);
     lines.push(`Metric,Amount (INR),Notes`);
-    lines.push(`Gross Sales,${formatInrFromPaise(overview.grossSalesPaise)},Total menu sales before deductions`);
-    lines.push(`Discounts,${formatInrFromPaise(overview.discountsPaise)},Manual waivers & coupon discounts`);
+    lines.push(
+      `Gross Sales,${formatInrFromPaise(overview.grossSalesPaise)},Total menu sales before deductions`,
+    );
+    lines.push(
+      `Discounts,${formatInrFromPaise(overview.discountsPaise)},Manual waivers & coupon discounts`,
+    );
     lines.push(`Refunds,${formatInrFromPaise(overview.refundsPaise)},Payments returned to patrons`);
-    lines.push(`Net Sales,${formatInrFromPaise(overview.netSalesPaise)},True food & beverage revenue`);
+    lines.push(
+      `Net Sales,${formatInrFromPaise(overview.netSalesPaise)},True food & beverage revenue`,
+    );
     lines.push(`Total Settled Orders,${overview.totalOrdersCount},Bills completed`);
-    lines.push(`Average Order Value (AOV),${formatInrFromPaise(overview.averageOrderValuePaise)},Gross sales / orders`);
-    lines.push(`Total Tax (GST),${formatInrFromPaise(overview.taxSummary.totalTaxPaise)},CGST + SGST collected`);
+    lines.push(
+      `Average Order Value (AOV),${formatInrFromPaise(overview.averageOrderValuePaise)},Gross sales / orders`,
+    );
+    lines.push(
+      `Total Tax (GST),${formatInrFromPaise(overview.taxSummary.totalTaxPaise)},CGST + SGST collected`,
+    );
     lines.push(``);
 
     // Section 2: Payment Methods
     lines.push(`2. PAYMENT METHOD BREAKDOWN`);
     lines.push(`Method,Transactions,Amount (INR),Share (%)`);
     for (const p of sales.byPaymentMethod) {
-      lines.push(`${p.label},${p.count},${formatInrFromPaise(p.amountPaise)},${(p.percentageBps / 100).toFixed(1)}%`);
+      lines.push(
+        `${p.label},${p.count},${formatInrFromPaise(p.amountPaise)},${(p.percentageBps / 100).toFixed(1)}%`,
+      );
     }
     lines.push(``);
 
     // Section 3: Daily Sales Trends
     lines.push(`3. DAILY SALES BREAKDOWN`);
-    lines.push(`Date,Orders,Gross Sales (INR),Discounts (INR),Refunds (INR),Net Sales (INR),Tax (INR)`);
+    lines.push(
+      `Date,Orders,Gross Sales (INR),Discounts (INR),Refunds (INR),Net Sales (INR),Tax (INR)`,
+    );
     for (const d of sales.dailySales) {
       lines.push(
         `${d.date},${d.ordersCount},${formatInrFromPaise(d.grossSalesPaise)},${formatInrFromPaise(d.discountsPaise)},${formatInrFromPaise(d.refundsPaise)},${formatInrFromPaise(d.netSalesPaise)},${formatInrFromPaise(d.taxPaise)}`,
@@ -1298,7 +1314,11 @@ export class ReportsService {
       doc.moveDown(1);
 
       // Section 1: Executive KPI Table
-      doc.fontSize(12).font('Helvetica-Bold').fillColor('#0f172a').text('1. Executive Sales Summary');
+      doc
+        .fontSize(12)
+        .font('Helvetica-Bold')
+        .fillColor('#0f172a')
+        .text('1. Executive Sales Summary');
       doc.fontSize(9).font('Helvetica').fillColor('#334155');
 
       const kpis = [

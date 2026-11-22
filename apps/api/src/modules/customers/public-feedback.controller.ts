@@ -15,16 +15,8 @@ export class PublicFeedbackController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':token/feedback')
-  async submitPublicFeedback(
-    @Param('token') rawToken: string,
-    @Body() dto: CreateFeedbackDto,
-  ) {
+  async submitPublicFeedback(@Param('token') rawToken: string, @Body() dto: CreateFeedbackDto) {
     const resolved = await this.tablesService.verifyQrTokenAndGetTable(rawToken);
-    return this.customersService.submitFeedback(
-      resolved.tenant_id,
-      resolved.outlet_id,
-      dto,
-    );
+    return this.customersService.submitFeedback(resolved.tenant_id, resolved.outlet_id, dto);
   }
 }
-

@@ -2,7 +2,10 @@ import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UpdateTenantDto } from './dto/milestone1-tenancy.dto';
@@ -23,11 +26,7 @@ export class TenantsController {
   @Roles(StaffRole.OWNER)
   @RequirePermissions(Permissions.TENANT_UPDATE)
   @Patch('current')
-  updateCurrent(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: UpdateTenantDto,
-  ) {
+  updateCurrent(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: UpdateTenantDto) {
     return this.tenancyService.updateCurrentTenant(principal, dto);
   }
 }
-

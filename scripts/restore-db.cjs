@@ -3,7 +3,7 @@
  * ORDINO — Platform-Independent Automated Database Restore Utility
  * Brand: ORDINO — Powered by AutoNex Technologies
  * Tagline: Every Order. Every Operation. One Platform.
- * 
+ *
  * Usage:
  *   node scripts/restore-db.cjs [backup_file] [target_db] [--force]
  */
@@ -14,8 +14,12 @@ const { spawnSync } = require('child_process');
 const readline = require('readline');
 
 const args = process.argv.slice(2);
-let backupFileArg = args.find(a => !a.startsWith('--') && (a.endsWith('.dump') || a.endsWith('.sql')));
-let targetDbArg = args.find(a => !a.startsWith('--') && !a.endsWith('.dump') && !a.endsWith('.sql'));
+let backupFileArg = args.find(
+  (a) => !a.startsWith('--') && (a.endsWith('.dump') || a.endsWith('.sql')),
+);
+let targetDbArg = args.find(
+  (a) => !a.startsWith('--') && !a.endsWith('.dump') && !a.endsWith('.sql'),
+);
 const isForce = args.includes('--force');
 
 console.log('==================================================');
@@ -29,7 +33,8 @@ const envFile = fs.existsSync(path.join(projectRoot, '.env'))
   ? path.join(projectRoot, '.env')
   : path.join(projectRoot, '.env.example');
 
-let dbUrl = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
+let dbUrl =
+  process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
 
 if (!dbUrl && fs.existsSync(envFile)) {
   const envContent = fs.readFileSync(envFile, 'utf8');
@@ -55,9 +60,10 @@ const targetDb = targetDbArg || parsed.pathname.replace(/^\//, '') || 'autonex';
 if (!backupFileArg) {
   const backupsDir = path.join(projectRoot, 'backups');
   if (fs.existsSync(backupsDir)) {
-    const files = fs.readdirSync(backupsDir)
-      .filter(f => f.endsWith('.dump') || f.endsWith('.sql'))
-      .map(f => ({ name: f, time: fs.statSync(path.join(backupsDir, f)).mtimeMs }))
+    const files = fs
+      .readdirSync(backupsDir)
+      .filter((f) => f.endsWith('.dump') || f.endsWith('.sql'))
+      .map((f) => ({ name: f, time: fs.statSync(path.join(backupsDir, f)).mtimeMs }))
       .sort((a, b) => b.time - a.time);
     if (files.length > 0) {
       backupFileArg = path.join(backupsDir, files[0].name);
@@ -99,7 +105,9 @@ function findPgRestore() {
 
 const pgRestoreBin = findPgRestore();
 if (!pgRestoreBin) {
-  console.error('Error: pg_restore executable not found on system PATH or default installation locations.');
+  console.error(
+    'Error: pg_restore executable not found on system PATH or default installation locations.',
+  );
   process.exit(1);
 }
 
@@ -108,10 +116,14 @@ async function executeRestore() {
   const startTime = Date.now();
 
   const restoreArgs = [
-    '-h', dbHost,
-    '-p', dbPort,
-    '-U', dbUser,
-    '-d', targetDb,
+    '-h',
+    dbHost,
+    '-p',
+    dbPort,
+    '-U',
+    dbUser,
+    '-d',
+    targetDb,
     '--clean',
     '--if-exists',
     '--no-owner',
@@ -140,12 +152,15 @@ if (isForce) {
   executeRestore();
 } else {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  rl.question(`\nWARNING: Restoring will overwrite data in target database "${targetDb}".\nType "CONFIRM_RESTORE" to proceed: `, (answer) => {
-    rl.close();
-    if (answer.trim() === 'CONFIRM_RESTORE') {
-      executeRestore();
-    } else {
-      console.log('Restore aborted by user.');
-    }
-  });
+  rl.question(
+    `\nWARNING: Restoring will overwrite data in target database "${targetDb}".\nType "CONFIRM_RESTORE" to proceed: `,
+    (answer) => {
+      rl.close();
+      if (answer.trim() === 'CONFIRM_RESTORE') {
+        executeRestore();
+      } else {
+        console.log('Restore aborted by user.');
+      }
+    },
+  );
 }

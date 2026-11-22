@@ -149,7 +149,9 @@ export default function RecipesPage() {
 
   // Order Consumption Simulator / Execution
   const [simulatorOrderId, setSimulatorOrderId] = useState('');
-  const [consumptionPreview, setConsumptionPreview] = useState<OrderConsumptionPreviewDto | null>(null);
+  const [consumptionPreview, setConsumptionPreview] = useState<OrderConsumptionPreviewDto | null>(
+    null,
+  );
   const [previewLoading, setPreviewLoading] = useState(false);
   const [deductingStock, setDeductingStock] = useState(false);
   const [reversalReason, setReversalReason] = useState('');
@@ -216,7 +218,8 @@ export default function RecipesPage() {
       if (filterType === 'high_cost' && r.foodCostPercentage <= 35) return false;
       if (filterType === 'low_margin' && r.grossMarginPercentage >= 65) return false;
 
-      if (selectedCategoryFilter !== 'ALL' && r.categoryName !== selectedCategoryFilter) return false;
+      if (selectedCategoryFilter !== 'ALL' && r.categoryName !== selectedCategoryFilter)
+        return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -288,7 +291,11 @@ export default function RecipesPage() {
 
   // Delete Recipe
   const handleDeleteRecipe = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete the recipe '${name}'? This cannot be undone.`)) {
+    if (
+      !window.confirm(
+        `Are you sure you want to delete the recipe '${name}'? This cannot be undone.`,
+      )
+    ) {
       return;
     }
     try {
@@ -340,7 +347,9 @@ export default function RecipesPage() {
 
     const grossProfitPaise = sellingPricePaise > 0 ? sellingPricePaise - costPerServingPaise : 0;
     const foodCostPercentage =
-      sellingPricePaise > 0 ? Math.round((costPerServingPaise / sellingPricePaise) * 10000) / 100 : 0;
+      sellingPricePaise > 0
+        ? Math.round((costPerServingPaise / sellingPricePaise) * 10000) / 100
+        : 0;
     const grossMarginPercentage =
       sellingPricePaise > 0 ? Math.round((grossProfitPaise / sellingPricePaise) * 10000) / 100 : 0;
 
@@ -373,7 +382,8 @@ export default function RecipesPage() {
     }
 
     const validLines = recipeForm.items.filter(
-      (line) => (line.isSubRecipe && line.subRecipeId) || (!line.isSubRecipe && line.inventoryItemId),
+      (line) =>
+        (line.isSubRecipe && line.subRecipeId) || (!line.isSubRecipe && line.inventoryItemId),
     );
     if (validLines.length === 0) {
       setModalError('Each line must specify an inventory item or a sub-recipe.');
@@ -440,7 +450,9 @@ export default function RecipesPage() {
       setConsumptionPreview(data);
       setSimulatorOrderId(id);
     } catch (err: unknown) {
-      setErrorMsg((err as Error).message || `No active recipe ingredients found for Order ID ${id}`);
+      setErrorMsg(
+        (err as Error).message || `No active recipe ingredients found for Order ID ${id}`,
+      );
       setConsumptionPreview(null);
     } finally {
       setPreviewLoading(false);
@@ -500,7 +512,8 @@ export default function RecipesPage() {
                   Recipes & Food Costing
                 </h1>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                  Formulate dish recipes, track ingredient yields, analyze profit margins, and manage controlled inventory consumption.
+                  Formulate dish recipes, track ingredient yields, analyze profit margins, and
+                  manage controlled inventory consumption.
                 </p>
               </div>
             </div>
@@ -522,8 +535,7 @@ export default function RecipesPage() {
               onClick={() => handleOpenCreateRecipe(true)}
               className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800"
             >
-              <Layers className="h-4 w-4" />
-              + Prep Batch (Sub-Recipe)
+              <Layers className="h-4 w-4" />+ Prep Batch (Sub-Recipe)
             </Button>
             <Button
               size="sm"
@@ -594,8 +606,8 @@ export default function RecipesPage() {
                     dashboard.averageFoodCostPercentage <= 30
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : dashboard.averageFoodCostPercentage <= 35
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-rose-600 dark:text-rose-400'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-rose-600 dark:text-rose-400'
                   }`}
                 >
                   {dashboard.averageFoodCostPercentage}%
@@ -605,16 +617,16 @@ export default function RecipesPage() {
                     dashboard.averageFoodCostPercentage <= 30
                       ? 'success'
                       : dashboard.averageFoodCostPercentage <= 35
-                      ? 'warning'
-                      : 'destructive'
+                        ? 'warning'
+                        : 'destructive'
                   }
                   className="text-[10px] px-1.5 py-0"
                 >
                   {dashboard.averageFoodCostPercentage <= 30
                     ? 'OPTIMAL'
                     : dashboard.averageFoodCostPercentage <= 35
-                    ? 'MODERATE'
-                    : 'HIGH'}
+                      ? 'MODERATE'
+                      : 'HIGH'}
                 </Badge>
               </div>
               <p className="mt-1 text-xs text-neutral-500">Benchmark target: 28% – 32%</p>
@@ -847,7 +859,9 @@ export default function RecipesPage() {
                             <div className="font-medium">
                               {r.yieldServings} {r.isSubRecipe ? 'unit yield' : 'serving(s)'}
                             </div>
-                            <div className="text-neutral-400 text-[11px]">{r.servingSize || '1 portion'}</div>
+                            <div className="text-neutral-400 text-[11px]">
+                              {r.servingSize || '1 portion'}
+                            </div>
                           </td>
                           <td className="py-3 px-3 font-semibold text-neutral-900 dark:text-neutral-100">
                             {formatInrFromPaise(r.costPerServingPaise)}
@@ -872,8 +886,8 @@ export default function RecipesPage() {
                                 r.foodCostPercentage <= 30
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : r.foodCostPercentage <= 35
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-rose-600 dark:text-rose-400'
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-rose-600 dark:text-rose-400'
                               }`}
                             >
                               {r.foodCostPercentage}%
@@ -888,8 +902,8 @@ export default function RecipesPage() {
                                   r.grossMarginPercentage >= 65
                                     ? 'text-emerald-600 dark:text-emerald-400'
                                     : r.grossMarginPercentage >= 55
-                                    ? 'text-amber-600 dark:text-amber-400'
-                                    : 'text-rose-600 dark:text-rose-400'
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-rose-600 dark:text-rose-400'
                                 }`}
                               >
                                 {r.grossMarginPercentage}%
@@ -902,8 +916,8 @@ export default function RecipesPage() {
                                 r.costHealthTier === 'OPTIMAL'
                                   ? 'success'
                                   : r.costHealthTier === 'MODERATE'
-                                  ? 'warning'
-                                  : 'destructive'
+                                    ? 'warning'
+                                    : 'destructive'
                               }
                               className="text-[10px]"
                             >
@@ -967,7 +981,8 @@ export default function RecipesPage() {
                     Target Menu Price & Profit Margin Calculator
                   </h3>
                   <p className="text-xs text-neutral-500">
-                    Input raw food cost and desired food cost % to determine optimal menu selling price.
+                    Input raw food cost and desired food cost % to determine optimal menu selling
+                    price.
                   </p>
                 </div>
               </div>
@@ -1007,7 +1022,9 @@ export default function RecipesPage() {
                   </div>
                 </div>
                 <div>
-                  <Label className="text-xs text-neutral-500">Estimated Gross Profit / Serving</Label>
+                  <Label className="text-xs text-neutral-500">
+                    Estimated Gross Profit / Serving
+                  </Label>
                   <div className="mt-1.5 text-2xl font-black text-emerald-600 dark:text-emerald-400">
                     ₹
                     {(
@@ -1021,7 +1038,8 @@ export default function RecipesPage() {
 
               <div className="mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500">
                 <span>
-                  Formula: Selling Price = Raw Cost ÷ (Target Food Cost % / 100). Gross Margin = 100% − Food Cost %.
+                  Formula: Selling Price = Raw Cost ÷ (Target Food Cost % / 100). Gross Margin =
+                  100% − Food Cost %.
                 </span>
                 <span className="font-medium text-neutral-700 dark:text-neutral-300">
                   Target Gross Margin: {100 - (parseFloat(calcTargetFoodCostPct) || 30)}%
@@ -1037,7 +1055,8 @@ export default function RecipesPage() {
                     Dishes Needing Price or Recipe Revision (Margin &lt; 65%)
                   </h3>
                   <p className="text-xs text-neutral-500">
-                    These dishes yield less than 65% gross margin after ingredient costs. Consider reducing portion waste or adjusting price.
+                    These dishes yield less than 65% gross margin after ingredient costs. Consider
+                    reducing portion waste or adjusting price.
                   </p>
                 </div>
               </div>
@@ -1067,7 +1086,10 @@ export default function RecipesPage() {
                         const recPricePaise = Math.round(r.costPerServingPaise / 0.3);
                         const deltaPaise = recPricePaise - r.sellingPricePaise;
                         return (
-                          <tr key={r.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/40">
+                          <tr
+                            key={r.id}
+                            className="hover:bg-neutral-50 dark:hover:bg-neutral-900/40"
+                          >
                             <td className="py-3 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
                               {r.menuItemName || r.name}
                             </td>
@@ -1115,17 +1137,17 @@ export default function RecipesPage() {
                   <span className="font-semibold text-neutral-900 dark:text-neutral-200 block mb-1">
                     Gross Profit (Food & Beverage Margin):
                   </span>
-                  Calculated as Menu Selling Price minus Raw Food Cost (COGS). It measures ingredient efficiency,
-                  portion yield, and vendor purchasing economics. Target gross margin in fine & casual dining is
-                  65% – 72%.
+                  Calculated as Menu Selling Price minus Raw Food Cost (COGS). It measures
+                  ingredient efficiency, portion yield, and vendor purchasing economics. Target
+                  gross margin in fine & casual dining is 65% – 72%.
                 </div>
                 <div>
                   <span className="font-semibold text-neutral-900 dark:text-neutral-200 block mb-1">
                     Net Restaurant Profit:
                   </span>
-                  Deducts commercial kitchen labor, electricity, cooking LPG, commercial rent, packaging, and
-                  royalties from gross profit. Maintaining 68%+ gross margin ensures adequate contribution to
-                  cover fixed restaurant operating overheads.
+                  Deducts commercial kitchen labor, electricity, cooking LPG, commercial rent,
+                  packaging, and royalties from gross profit. Maintaining 68%+ gross margin ensures
+                  adequate contribution to cover fixed restaurant operating overheads.
                 </div>
               </div>
             </Card>
@@ -1144,7 +1166,8 @@ export default function RecipesPage() {
                     Order Ingredient Consumption & Stock Deduction
                   </h3>
                   <p className="text-xs text-neutral-500">
-                    Preview exact recipe ingredient consumption for live or completed orders and execute controlled, idempotent stock deductions.
+                    Preview exact recipe ingredient consumption for live or completed orders and
+                    execute controlled, idempotent stock deductions.
                   </p>
                 </div>
               </div>
@@ -1297,8 +1320,8 @@ export default function RecipesPage() {
                       {recipeForm.id
                         ? `Edit Recipe: ${recipeForm.name}`
                         : recipeForm.isSubRecipe
-                        ? 'New Prep Batch (Sub-Recipe)'
-                        : 'New Menu Item Recipe'}
+                          ? 'New Prep Batch (Sub-Recipe)'
+                          : 'New Menu Item Recipe'}
                     </h2>
                     <p className="text-xs text-neutral-500">
                       Specify ingredients, unit quantities, preparation waste, and yield.
@@ -1362,13 +1385,17 @@ export default function RecipesPage() {
                   )}
 
                   <div>
-                    <Label className="text-xs font-semibold">Batch Yield Servings / Portions *</Label>
+                    <Label className="text-xs font-semibold">
+                      Batch Yield Servings / Portions *
+                    </Label>
                     <Input
                       type="number"
                       min="0.1"
                       step="0.1"
                       value={recipeForm.yieldServings}
-                      onChange={(e) => setRecipeForm({ ...recipeForm, yieldServings: e.target.value })}
+                      onChange={(e) =>
+                        setRecipeForm({ ...recipeForm, yieldServings: e.target.value })
+                      }
                       className="mt-1.5 h-9 text-xs font-medium"
                     />
                   </div>
@@ -1378,7 +1405,9 @@ export default function RecipesPage() {
                     <Input
                       placeholder="e.g. 1 Handi (350g) or 1 Litre"
                       value={recipeForm.servingSize}
-                      onChange={(e) => setRecipeForm({ ...recipeForm, servingSize: e.target.value })}
+                      onChange={(e) =>
+                        setRecipeForm({ ...recipeForm, servingSize: e.target.value })
+                      }
                       className="mt-1.5 h-9 text-xs"
                     />
                   </div>
@@ -1435,7 +1464,10 @@ export default function RecipesPage() {
                       </thead>
                       <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                         {recipeForm.items.map((line, idx) => (
-                          <tr key={idx} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/30">
+                          <tr
+                            key={idx}
+                            className="hover:bg-neutral-50 dark:hover:bg-neutral-900/30"
+                          >
                             <td className="py-2 px-3">
                               <Select
                                 value={line.isSubRecipe ? 'SUB' : 'RAW'}
@@ -1476,7 +1508,8 @@ export default function RecipesPage() {
                                   <option value="">Select ingredient...</option>
                                   {inventoryItems.map((inv) => (
                                     <option key={inv.id} value={inv.id}>
-                                      {inv.name} ({inv.unit}) — ₹{(inv.defaultCostPaise / 100).toFixed(2)}
+                                      {inv.name} ({inv.unit}) — ₹
+                                      {(inv.defaultCostPaise / 100).toFixed(2)}
                                     </option>
                                   ))}
                                 </Select>
@@ -1493,7 +1526,8 @@ export default function RecipesPage() {
                                   <option value="">Select sub-recipe batch...</option>
                                   {subRecipes.map((sub) => (
                                     <option key={sub.id} value={sub.id}>
-                                      {sub.name} (₹{(sub.costPerServingPaise / 100).toFixed(2)}/unit)
+                                      {sub.name} (₹{(sub.costPerServingPaise / 100).toFixed(2)}
+                                      /unit)
                                     </option>
                                   ))}
                                 </Select>
@@ -1579,21 +1613,27 @@ export default function RecipesPage() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
                     <div className="bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] text-neutral-500 uppercase block">Total Batch Cost</span>
+                      <span className="text-[10px] text-neutral-500 uppercase block">
+                        Total Batch Cost
+                      </span>
                       <span className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
                         {formatInrFromPaise(computedDraftFinancials.totalCostPaise)}
                       </span>
                     </div>
 
                     <div className="bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] text-neutral-500 uppercase block">Cost / Serving</span>
+                      <span className="text-[10px] text-neutral-500 uppercase block">
+                        Cost / Serving
+                      </span>
                       <span className="text-sm font-bold text-orange-600 dark:text-orange-400">
                         {formatInrFromPaise(computedDraftFinancials.costPerServingPaise)}
                       </span>
                     </div>
 
                     <div className="bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] text-neutral-500 uppercase block">Menu Price</span>
+                      <span className="text-[10px] text-neutral-500 uppercase block">
+                        Menu Price
+                      </span>
                       <span className="text-sm font-bold text-neutral-800 dark:text-neutral-200">
                         {computedDraftFinancials.sellingPricePaise > 0
                           ? formatInrFromPaise(computedDraftFinancials.sellingPricePaise)
@@ -1602,14 +1642,16 @@ export default function RecipesPage() {
                     </div>
 
                     <div className="bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] text-neutral-500 uppercase block">Food Cost %</span>
+                      <span className="text-[10px] text-neutral-500 uppercase block">
+                        Food Cost %
+                      </span>
                       <span
                         className={`text-sm font-black ${
                           computedDraftFinancials.foodCostPercentage <= 30
                             ? 'text-emerald-600'
                             : computedDraftFinancials.foodCostPercentage <= 35
-                            ? 'text-amber-600'
-                            : 'text-rose-600'
+                              ? 'text-amber-600'
+                              : 'text-rose-600'
                         }`}
                       >
                         {computedDraftFinancials.foodCostPercentage}%
@@ -1617,7 +1659,9 @@ export default function RecipesPage() {
                     </div>
 
                     <div className="bg-white dark:bg-neutral-900 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] text-neutral-500 uppercase block">Gross Margin %</span>
+                      <span className="text-[10px] text-neutral-500 uppercase block">
+                        Gross Margin %
+                      </span>
                       <span
                         className={`text-sm font-black ${
                           computedDraftFinancials.grossMarginPercentage >= 65
@@ -1634,11 +1678,15 @@ export default function RecipesPage() {
                 {/* Edit Reason field (if updating existing recipe) */}
                 {recipeForm.id && (
                   <div>
-                    <Label className="text-xs font-semibold">Revision Reason (Version Archiving)</Label>
+                    <Label className="text-xs font-semibold">
+                      Revision Reason (Version Archiving)
+                    </Label>
                     <Input
                       placeholder="e.g. Adjusted paneer quantity from 220g to 200g after kitchen audit"
                       value={recipeForm.changeReason || ''}
-                      onChange={(e) => setRecipeForm({ ...recipeForm, changeReason: e.target.value })}
+                      onChange={(e) =>
+                        setRecipeForm({ ...recipeForm, changeReason: e.target.value })
+                      }
                       className="mt-1 h-9 text-xs"
                     />
                   </div>
@@ -1646,12 +1694,16 @@ export default function RecipesPage() {
 
                 {/* Kitchen Instructions */}
                 <div>
-                  <Label className="text-xs font-semibold">Preparation Instructions & Chef Notes</Label>
+                  <Label className="text-xs font-semibold">
+                    Preparation Instructions & Chef Notes
+                  </Label>
                   <textarea
                     rows={2}
                     placeholder="Instructions for prep line, cooking duration, heat levels..."
                     value={recipeForm.prepInstructions}
-                    onChange={(e) => setRecipeForm({ ...recipeForm, prepInstructions: e.target.value })}
+                    onChange={(e) =>
+                      setRecipeForm({ ...recipeForm, prepInstructions: e.target.value })
+                    }
                     className="mt-1 w-full rounded-md border border-neutral-300 dark:border-neutral-700 bg-transparent p-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-600"
                   />
                 </div>
@@ -1759,12 +1811,15 @@ export default function RecipesPage() {
                 Reverse Stock Deduction
               </h3>
               <p className="text-xs text-neutral-500 mt-1">
-                Restores the exact deducted ingredient quantities back to your live outlet inventory with an audit trail.
+                Restores the exact deducted ingredient quantities back to your live outlet inventory
+                with an audit trail.
               </p>
 
               <form onSubmit={handleReverseStock} className="mt-4 space-y-4">
                 <div>
-                  <Label className="text-xs font-semibold">Reason for Cancellation / Reversal *</Label>
+                  <Label className="text-xs font-semibold">
+                    Reason for Cancellation / Reversal *
+                  </Label>
                   <Input
                     required
                     placeholder="e.g. Order cancelled by customer before kitchen prep"

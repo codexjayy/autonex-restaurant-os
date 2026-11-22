@@ -150,7 +150,8 @@ export class InventoryService {
     if (existing._count.items > 0) {
       throw new BadRequestException({
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'Cannot delete category that contains inventory items. Reassign or delete items first.',
+        message:
+          'Cannot delete category that contains inventory items. Reassign or delete items first.',
       });
     }
 
@@ -480,7 +481,11 @@ export class InventoryService {
         where: { id },
         data: { isActive: false },
       });
-      return { ok: true, deactivated: true, message: 'Item deactivated to preserve stock ledger history.' };
+      return {
+        ok: true,
+        deactivated: true,
+        message: 'Item deactivated to preserve stock ledger history.',
+      };
     }
 
     await this.prisma.inventoryItem.delete({ where: { id } });
@@ -521,7 +526,8 @@ export class InventoryService {
     }
 
     const incomingBaseQty = conversion.convertedQuantity;
-    const unitCostPaise = incomingBaseQty > 0 ? Math.round(dto.totalCostPaise / incomingBaseQty) : 0;
+    const unitCostPaise =
+      incomingBaseQty > 0 ? Math.round(dto.totalCostPaise / incomingBaseQty) : 0;
 
     return this.prisma.$transaction(async (tx) => {
       let outletStock = await tx.outletStock.findUnique({
@@ -661,7 +667,10 @@ export class InventoryService {
         };
       }
 
-      const totalCostPaise = calculateStockValuationPaise(Math.abs(delta), outletStock.avgCostPaise);
+      const totalCostPaise = calculateStockValuationPaise(
+        Math.abs(delta),
+        outletStock.avgCostPaise,
+      );
 
       await tx.outletStock.update({
         where: { id: outletStock.id },
@@ -818,7 +827,8 @@ export class InventoryService {
     return transfers.map((t) => {
       const itemCount = t.items.length;
       const totalValuePaise = t.items.reduce(
-        (sum, item) => sum + calculateStockValuationPaise(Number(item.quantity), item.unitCostPaise),
+        (sum, item) =>
+          sum + calculateStockValuationPaise(Number(item.quantity), item.unitCostPaise),
         0,
       );
 
@@ -1018,7 +1028,10 @@ export class InventoryService {
       });
     }
 
-    if (transfer.status !== StockTransferStatus.PENDING && transfer.status !== StockTransferStatus.IN_TRANSIT) {
+    if (
+      transfer.status !== StockTransferStatus.PENDING &&
+      transfer.status !== StockTransferStatus.IN_TRANSIT
+    ) {
       throw new BadRequestException({
         code: ErrorCode.INVALID_TRANSFER_STATE,
         message: `Transfer cannot be received because it is already ${transfer.status}.`,
@@ -1100,7 +1113,9 @@ export class InventoryService {
           status: StockTransferStatus.COMPLETED,
           completedAt,
           receivedByMembershipId: actorMembershipId || null,
-          notes: dto?.notes?.trim() ? `${transfer.notes || ''} | Received: ${dto.notes.trim()}` : transfer.notes,
+          notes: dto?.notes?.trim()
+            ? `${transfer.notes || ''} | Received: ${dto.notes.trim()}`
+            : transfer.notes,
         },
       });
 
@@ -1260,4 +1275,3 @@ export class InventoryService {
     };
   }
 }
-

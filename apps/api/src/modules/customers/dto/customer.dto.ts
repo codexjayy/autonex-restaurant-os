@@ -114,4 +114,3 @@ export class UpdateConsentDto {
   @IsBoolean()
   marketingConsent!: boolean;
 }
-

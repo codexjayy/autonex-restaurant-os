@@ -118,7 +118,9 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
     };
 
     const prismaMock = {
-      runAsSystemAdmin: jest.fn(async (cb: (db: typeof dbTxMock) => Promise<unknown>) => cb(dbTxMock)),
+      runAsSystemAdmin: jest.fn(async (cb: (db: typeof dbTxMock) => Promise<unknown>) =>
+        cb(dbTxMock),
+      ),
       runInTenantTx: jest.fn(async (cb: (tx: typeof dbTxMock) => Promise<unknown>) => cb(dbTxMock)),
     } as unknown as PrismaService;
 
@@ -143,9 +145,13 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
       {} as TablesService,
     );
 
-    const closeRes = await sessionsService.closeAndResetSession(cashierPrincipal, 'session-open-1', {
-      reason: 'Party finished dining & settled bill',
-    });
+    const closeRes = await sessionsService.closeAndResetSession(
+      cashierPrincipal,
+      'session-open-1',
+      {
+        reason: 'Party finished dining & settled bill',
+      },
+    );
 
     expect(closeRes.status).toBe(DiningSessionStatus.CLOSED);
     expect(closeRes.suspensionAutoCompleted).toBe(true);
@@ -175,7 +181,12 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
     ]);
     expect(requiredRoles).toContain(SYSTEM_ROLE_SUPER_ADMIN);
 
-    for (const deniedRole of [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN, StaffRole.WAITER]) {
+    for (const deniedRole of [
+      StaffRole.OWNER,
+      StaffRole.MANAGER,
+      StaffRole.KITCHEN,
+      StaffRole.WAITER,
+    ]) {
       expect(() =>
         rolesGuard.canActivate(
           makeAdminCtx({
@@ -305,9 +316,7 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
         ]),
       },
       bill: {
-        groupBy: jest.fn(async () => [
-          { tenantId: 'tenant-1', _sum: { paidPaise: 2450000 } },
-        ]),
+        groupBy: jest.fn(async () => [{ tenantId: 'tenant-1', _sum: { paidPaise: 2450000 } }]),
       },
       restaurantTable: {
         groupBy: jest.fn(async () => [{ tenantId: 'tenant-1', _count: { _all: 16 } }]),
@@ -357,9 +366,13 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
     expect(offboarded.status).toBe(TenantStatus.SUSPENDED);
     expect(auditLogs.some((a) => a.action === 'RESTAURANT_OFFBOARDED')).toBe(true);
 
-    const reactivated = await adminService.reactivateRestaurant(superAdminPrincipal, 'tenant-new-1', {
-      reason: 'Re-opened under new renewal',
-    });
+    const reactivated = await adminService.reactivateRestaurant(
+      superAdminPrincipal,
+      'tenant-new-1',
+      {
+        reason: 'Re-opened under new renewal',
+      },
+    );
     expect(reactivated.status).toBe(TenantStatus.ACTIVE);
     expect(auditLogs.some((a) => a.action === 'RESTAURANT_REACTIVATED')).toBe(true);
 
@@ -471,4 +484,3 @@ describe('Admin Phase 7 — Mid-Meal Safe Suspension Drain, On/Offboarding, RBAC
     expect(auditLogs.some((a) => a.action === 'RESTAURANT_APPROVED')).toBe(true);
   });
 });
-

@@ -1,5 +1,11 @@
 import { SYSTEM_ROLE_DEFINITIONS } from '@autonex/permissions';
-import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { ErrorCode, TenantStatus } from '@autonex/shared';
 import {
   BillStatus as PrismaBillStatus,
@@ -118,18 +124,26 @@ export class TenancyService {
             openingHours: dto.openingHours ?? null,
             isPureVeg: dto.isPureVeg ?? false,
             themeColor: dto.themeColor ?? null,
-            socialLinksJson: dto.socialLinksJson ? (dto.socialLinksJson as Prisma.InputJsonValue) : Prisma.JsonNull,
+            socialLinksJson: dto.socialLinksJson
+              ? (dto.socialLinksJson as Prisma.InputJsonValue)
+              : Prisma.JsonNull,
           },
           update: {
-            ...(dto.qrOrderingEnabled !== undefined ? { qrOrderingEnabled: dto.qrOrderingEnabled } : {}),
-            ...(dto.serviceRequestsEnabled !== undefined ? { serviceRequestsEnabled: dto.serviceRequestsEnabled } : {}),
+            ...(dto.qrOrderingEnabled !== undefined
+              ? { qrOrderingEnabled: dto.qrOrderingEnabled }
+              : {}),
+            ...(dto.serviceRequestsEnabled !== undefined
+              ? { serviceRequestsEnabled: dto.serviceRequestsEnabled }
+              : {}),
             ...(dto.defaultLanguage !== undefined ? { defaultLanguage: dto.defaultLanguage } : {}),
             ...(dto.kdsLanguage !== undefined ? { kdsLanguage: dto.kdsLanguage } : {}),
             ...(dto.receiptFooter !== undefined ? { receiptFooter: dto.receiptFooter } : {}),
             ...(dto.gstRateBps !== undefined ? { gstRateBps: dto.gstRateBps } : {}),
             ...(dto.taxMode !== undefined ? { taxMode: dto.taxMode as PrismaTaxMode } : {}),
             ...(dto.roundOffEnabled !== undefined ? { roundOffEnabled: dto.roundOffEnabled } : {}),
-            ...(dto.requireWaiterApproval !== undefined ? { requireWaiterApproval: dto.requireWaiterApproval } : {}),
+            ...(dto.requireWaiterApproval !== undefined
+              ? { requireWaiterApproval: dto.requireWaiterApproval }
+              : {}),
             ...(dto.tablePinEnabled !== undefined ? { tablePinEnabled: dto.tablePinEnabled } : {}),
             ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl } : {}),
             ...(dto.description !== undefined ? { description: dto.description } : {}),
@@ -502,7 +516,11 @@ export class TenancyService {
     }, principal.tenantId);
   }
 
-  async updateOutletById(principal: AuthenticatedPrincipal, outletId: string, dto: UpdateOutletDto) {
+  async updateOutletById(
+    principal: AuthenticatedPrincipal,
+    outletId: string,
+    dto: UpdateOutletDto,
+  ) {
     if (!principal.tenantId) {
       throw new ForbiddenException({
         code: ErrorCode.TENANT_CONTEXT_MISSING,
@@ -562,7 +580,9 @@ export class TenancyService {
           openingHours: dto.openingHours ?? null,
           isPureVeg: dto.isPureVeg ?? false,
           themeColor: dto.themeColor ?? null,
-          socialLinksJson: dto.socialLinksJson ? (dto.socialLinksJson as Prisma.InputJsonValue) : Prisma.JsonNull,
+          socialLinksJson: dto.socialLinksJson
+            ? (dto.socialLinksJson as Prisma.InputJsonValue)
+            : Prisma.JsonNull,
         },
         update: {
           taxMode: updated.taxMode,
@@ -571,11 +591,13 @@ export class TenancyService {
           requireWaiterApproval: updated.requireWaiterApproval,
           tablePinEnabled: updated.tablePinEnabled,
           ...(dto.kdsLanguage !== undefined ? { kdsLanguage: dto.kdsLanguage } : {}),
-          ...(dto.receiptFooter !== undefined
-            ? { receiptFooter: dto.receiptFooter.trim() }
+          ...(dto.receiptFooter !== undefined ? { receiptFooter: dto.receiptFooter.trim() } : {}),
+          ...(dto.qrOrderingEnabled !== undefined
+            ? { qrOrderingEnabled: dto.qrOrderingEnabled }
             : {}),
-          ...(dto.qrOrderingEnabled !== undefined ? { qrOrderingEnabled: dto.qrOrderingEnabled } : {}),
-          ...(dto.serviceRequestsEnabled !== undefined ? { serviceRequestsEnabled: dto.serviceRequestsEnabled } : {}),
+          ...(dto.serviceRequestsEnabled !== undefined
+            ? { serviceRequestsEnabled: dto.serviceRequestsEnabled }
+            : {}),
           ...(dto.defaultLanguage !== undefined ? { defaultLanguage: dto.defaultLanguage } : {}),
           ...(dto.coverImageUrl !== undefined ? { coverImageUrl: dto.coverImageUrl } : {}),
           ...(dto.description !== undefined ? { description: dto.description } : {}),
@@ -937,10 +959,10 @@ export class TenancyService {
 
       const expiryRef =
         subscription?.status === 'TRIAL'
-          ? subscription.trialEndsAt ?? subscription.currentPeriodEnd
+          ? (subscription.trialEndsAt ?? subscription.currentPeriodEnd)
           : subscription?.status === 'GRACE'
-            ? subscription.graceEndsAt ?? subscription.currentPeriodEnd
-            : subscription?.currentPeriodEnd ?? subscription?.trialEndsAt ?? null;
+            ? (subscription.graceEndsAt ?? subscription.currentPeriodEnd)
+            : (subscription?.currentPeriodEnd ?? subscription?.trialEndsAt ?? null);
       const daysRemaining = expiryRef
         ? Math.max(0, Math.ceil((expiryRef.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
         : null;
@@ -1024,4 +1046,3 @@ export class TenancyService {
     }, principal.tenantId);
   }
 }
-

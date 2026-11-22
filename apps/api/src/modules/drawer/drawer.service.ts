@@ -165,18 +165,20 @@ export class DrawerService {
         cashWithdrawalsPaise,
       });
 
-      const recentMovements: CashMovementSummaryDto[] = session.movements.map((m: typeof session.movements[number]) => ({
-        id: m.id,
-        drawerSessionId: m.drawerSessionId,
-        membershipId: m.membershipId,
-        staffName: m.membership?.user?.name,
-        staffRole: m.membership?.role,
-        movementType: m.movementType as CashMovementType,
-        amountPaise: m.amountPaise,
-        paymentAttemptId: m.paymentAttemptId,
-        reason: m.reason,
-        createdAt: m.createdAt.toISOString(),
-      }));
+      const recentMovements: CashMovementSummaryDto[] = session.movements.map(
+        (m: (typeof session.movements)[number]) => ({
+          id: m.id,
+          drawerSessionId: m.drawerSessionId,
+          membershipId: m.membershipId,
+          staffName: m.membership?.user?.name,
+          staffRole: m.membership?.role,
+          movementType: m.movementType as CashMovementType,
+          amountPaise: m.amountPaise,
+          paymentAttemptId: m.paymentAttemptId,
+          reason: m.reason,
+          createdAt: m.createdAt.toISOString(),
+        }),
+      );
 
       return {
         active: true,
@@ -387,7 +389,10 @@ export class DrawerService {
       let inPaise = session.openingFloatPaise;
       let outPaise = 0;
       for (const m of allMovements) {
-        if (m.movementType === CashMovementType.SALE || m.movementType === CashMovementType.ADDITION) {
+        if (
+          m.movementType === CashMovementType.SALE ||
+          m.movementType === CashMovementType.ADDITION
+        ) {
           inPaise += m.amountPaise;
         } else {
           outPaise += m.amountPaise;
@@ -498,8 +503,7 @@ export class DrawerService {
         }
       }
 
-      const totalCashExpensesPaise =
-        cashExpensesPaise + vendorPayoutsPaise + cashWithdrawalsPaise;
+      const totalCashExpensesPaise = cashExpensesPaise + vendorPayoutsPaise + cashWithdrawalsPaise;
       const expectedCashPaise = calculateDrawerExpectedCash({
         openingFloatPaise: session.openingFloatPaise,
         cashSalesPaise,
@@ -575,13 +579,17 @@ export class DrawerService {
         netSalesPaise += bill.totalPaise;
         cgstPaise += bill.cgstPaise;
         sgstPaise += bill.sgstPaise;
-        const billTaxable = bill.taxMode === 'INCLUSIVE'
-          ? Math.max(0, bill.totalPaise - bill.cgstPaise - bill.sgstPaise)
-          : Math.max(0, bill.subtotalPaise - bill.discountPaise);
+        const billTaxable =
+          bill.taxMode === 'INCLUSIVE'
+            ? Math.max(0, bill.totalPaise - bill.cgstPaise - bill.sgstPaise)
+            : Math.max(0, bill.subtotalPaise - bill.discountPaise);
         taxablePaise += billTaxable;
       }
 
-      if (paidBills.length === 0 && (cashSalesPaise > 0 || upiSalesPaise > 0 || cardSalesPaise > 0)) {
+      if (
+        paidBills.length === 0 &&
+        (cashSalesPaise > 0 || upiSalesPaise > 0 || cardSalesPaise > 0)
+      ) {
         netSalesPaise = cashSalesPaise + upiSalesPaise + cardSalesPaise + otherSalesPaise;
         grossSalesPaise = netSalesPaise;
       }
@@ -774,7 +782,7 @@ export class DrawerService {
       ]);
 
       return {
-        items: items.map((r: typeof items[number]) => ({
+        items: items.map((r: (typeof items)[number]) => ({
           id: r.id,
           reportNumber: r.reportNumber,
           tenantId: r.tenantId,
@@ -868,10 +876,7 @@ export class DrawerService {
     }, ctx.tenantId);
   }
 
-  async getZReportPdfBuffer(
-    principal: AuthenticatedPrincipal,
-    reportId: string,
-  ): Promise<Buffer> {
+  async getZReportPdfBuffer(principal: AuthenticatedPrincipal, reportId: string): Promise<Buffer> {
     const ctx = requireOutletContext(principal);
     const report = await this.getZReport(principal, reportId);
 
@@ -938,7 +943,7 @@ export class DrawerService {
       ]);
 
       return {
-        items: items.map((s: typeof items[number]) => ({
+        items: items.map((s: (typeof items)[number]) => ({
           id: s.id,
           tenantId: s.tenantId,
           outletId: s.outletId,

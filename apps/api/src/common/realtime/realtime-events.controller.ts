@@ -1,11 +1,4 @@
-import {
-  Controller,
-  MessageEvent,
-  Query,
-  Req,
-  Sse,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Controller, MessageEvent, Query, Req, Sse, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -104,33 +97,33 @@ export class RealtimeEventsController {
     });
 
     const heartbeat$ = interval(25_000).pipe(
-      map(
-        (): MessageEvent => ({
-          type: 'ping',
-          data: { ts: new Date().toISOString() },
-        }),
-      ),
+      map((): MessageEvent => ({
+        type: 'ping',
+        data: { ts: new Date().toISOString() },
+      })),
     );
 
     const events$ = this.realtimeEvents.events$.pipe(
       filter((event: PlatformRealtimeEvent) => {
         if (isSuperAdmin) return true;
         if (event.tenantId !== payload.tenantId) return false;
-        if (!event.tenantWide && event.outletId && payload.outletId && event.outletId !== payload.outletId) {
+        if (
+          !event.tenantWide &&
+          event.outletId &&
+          payload.outletId &&
+          event.outletId !== payload.outletId
+        ) {
           return false;
         }
         return true;
       }),
-      map(
-        (event: PlatformRealtimeEvent): MessageEvent => ({
-          id: event.id,
-          type: event.type,
-          data: event,
-        }),
-      ),
+      map((event: PlatformRealtimeEvent): MessageEvent => ({
+        id: event.id,
+        type: event.type,
+        data: event,
+      })),
     );
 
     return merge(connected$, heartbeat$, events$);
   }
 }
-

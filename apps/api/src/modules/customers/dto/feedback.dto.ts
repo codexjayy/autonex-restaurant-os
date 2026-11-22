@@ -1,13 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateFeedbackDto {
   @IsOptional()
@@ -83,4 +75,3 @@ export class FeedbackQueryDto {
   @Min(0)
   offset?: number;
 }
-

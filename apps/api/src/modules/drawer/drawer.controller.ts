@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import type { Response } from 'express';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
@@ -38,10 +29,7 @@ export class DrawerController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
   @Post('open')
-  openSession(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: OpenDrawerDto,
-  ) {
+  openSession(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: OpenDrawerDto) {
     return this.drawerService.openSession(principal, dto);
   }
 
@@ -56,10 +44,7 @@ export class DrawerController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
   @Post('close')
-  closeSession(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CloseDrawerDto,
-  ) {
+  closeSession(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CloseDrawerDto) {
     return this.drawerService.closeSession(principal, dto);
   }
 
@@ -104,4 +89,3 @@ export class DrawerController {
     res.end(pdfBuffer);
   }
 }
-

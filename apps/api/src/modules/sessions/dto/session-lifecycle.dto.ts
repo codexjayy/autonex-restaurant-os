@@ -51,4 +51,3 @@ export class CloseSessionDto {
   @MaxLength(200)
   reason?: string;
 }
-

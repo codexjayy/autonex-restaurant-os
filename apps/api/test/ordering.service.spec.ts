@@ -227,8 +227,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         ),
       },
       sessionGuest: {
-        count: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
-          state.guests.filter((g) => g.sessionId === where.sessionId).length,
+        count: jest.fn(
+          async ({ where }: { where: { sessionId: string } }) =>
+            state.guests.filter((g) => g.sessionId === where.sessionId).length,
         ),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const created = {
@@ -267,11 +268,13 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         ),
       },
       menuItem: {
-        findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; outletId: string } }) => {
-          return state.menuItems.filter(
-            (m) => where.id.in.includes(m.id) && m.outletId === where.outletId,
-          );
-        }),
+        findMany: jest.fn(
+          async ({ where }: { where: { id: { in: string[] }; outletId: string } }) => {
+            return state.menuItems.filter(
+              (m) => where.id.in.includes(m.id) && m.outletId === where.outletId,
+            );
+          },
+        ),
       },
       outlet: {
         update: jest.fn(async () => {
@@ -293,14 +296,15 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         findMany: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
           state.orders.filter((o) => o.sessionId === where.sessionId),
         ),
-        count: jest.fn(async ({ where }: { where: { sessionId: string } }) =>
-          state.orders.filter(
-            (o) =>
-              o.sessionId === where.sessionId && o.kitchenStatus !== KitchenStatus.CANCELLED,
-          ).length,
+        count: jest.fn(
+          async ({ where }: { where: { sessionId: string } }) =>
+            state.orders.filter(
+              (o) => o.sessionId === where.sessionId && o.kitchenStatus !== KitchenStatus.CANCELLED,
+            ).length,
         ),
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-          const itemsData = (data.items as { create: Array<Record<string, unknown>> })?.create ?? [];
+          const itemsData =
+            (data.items as { create: Array<Record<string, unknown>> })?.create ?? [];
           const orderId = `order-${state.orders.length + 1}`;
           const created = {
             id: orderId,
@@ -372,9 +376,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
       const { session } = await service.openTableSession(waiterPrincipal, tableId);
 
       // Wrong join code
-      await expect(
-        service.joinSessionViaQr(rawQrToken, { joinCode: '0000' }),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.joinSessionViaQr(rawQrToken, { joinCode: '0000' })).rejects.toThrow(
+        ForbiddenException,
+      );
 
       // Valid join code -> APPROVED + stores hashed token only
       const joined = await service.joinSessionViaQr(rawQrToken, {
@@ -403,7 +407,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         waiterPrincipal,
         {
           tableId,
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'staff-order-initial-001',
       );
@@ -658,7 +664,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
           waiterPrincipal,
           {
             tableId,
-            items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+            items: [
+              { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+            ],
           },
           'short',
         ),
@@ -676,7 +684,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         rawQrToken,
         guest.guestToken,
         {
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'retry-safe-key-0001',
       );
@@ -686,7 +696,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         rawQrToken,
         guest.guestToken,
         {
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'retry-safe-key-0001',
       );
@@ -712,7 +724,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
           waiterPrincipal,
           {
             tableId: 'table-2',
-            items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+            items: [
+              { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+            ],
           },
           'retry-safe-key-0001',
         ),
@@ -752,7 +766,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         rawQrToken,
         guest.guestToken,
         {
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'race-idem-key-0001',
       );
@@ -774,7 +790,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         rawQrToken,
         guest.guestToken,
         {
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'round-1-order-key-001',
       );
@@ -791,7 +809,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
         rawQrToken,
         guest.guestToken,
         {
-          items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+          items: [
+            { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+          ],
         },
         'round-2-order-key-002',
       );
@@ -842,7 +862,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
           {
             tableId,
             openIfAvailable: false,
-            items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+            items: [
+              { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+            ],
           },
           'staff-no-auto-open-001',
         ),
@@ -859,7 +881,9 @@ describe('OrderingService — QR Join, Idempotent Ordering, Repeat Orders & Staf
           waiterPrincipal,
           {
             tableId,
-            items: [{ menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 }],
+            items: [
+              { menuItemId: 'item-paneer-tikka', selectedOptionIds: ['opt-medium'], quantity: 1 },
+            ],
           },
           'staff-locked-bill-001',
         ),

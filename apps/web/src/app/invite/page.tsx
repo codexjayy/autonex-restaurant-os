@@ -114,7 +114,8 @@ function AcceptInviteForm() {
         </div>
         <CardTitle className="text-2xl">Accept Staff Invitation</CardTitle>
         <CardDescription>
-          Enter your one-time invite token and set a 4–6 digit terminal PIN to join your outlet team.
+          Enter your one-time invite token and set a 4–6 digit terminal PIN to join your outlet
+          team.
         </CardDescription>
       </CardHeader>
 
@@ -138,9 +139,7 @@ function AcceptInviteForm() {
               placeholder="Paste your 16+ char invitation token"
               className="font-mono text-xs"
             />
-            {fieldErrors.token && (
-              <p className="text-xs text-destructive">{fieldErrors.token}</p>
-            )}
+            {fieldErrors.token && <p className="text-xs text-destructive">{fieldErrors.token}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -154,9 +153,7 @@ function AcceptInviteForm() {
               onChange={(e) => setName(e.target.value)}
               placeholder="Full display name"
             />
-            {fieldErrors.name && (
-              <p className="text-xs text-destructive">{fieldErrors.name}</p>
-            )}
+            {fieldErrors.name && <p className="text-xs text-destructive">{fieldErrors.name}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -191,9 +188,7 @@ function AcceptInviteForm() {
               onChange={(e) => setPin(e.target.value)}
               placeholder="4–6 digit counter PIN"
             />
-            {fieldErrors.pin && (
-              <p className="text-xs text-destructive">{fieldErrors.pin}</p>
-            )}
+            {fieldErrors.pin && <p className="text-xs text-destructive">{fieldErrors.pin}</p>}
           </div>
 
           <Button
@@ -220,14 +215,9 @@ function AcceptInviteForm() {
 export default function AcceptInvitePage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <Suspense
-        fallback={
-          <Card className="h-96 w-full max-w-md animate-pulse bg-secondary/40" />
-        }
-      >
+      <Suspense fallback={<Card className="h-96 w-full max-w-md animate-pulse bg-secondary/40" />}>
         <AcceptInviteForm />
       </Suspense>
     </div>
   );
 }
-

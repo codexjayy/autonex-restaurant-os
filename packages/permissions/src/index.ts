@@ -1,9 +1,4 @@
-import {
-  ActorRole,
-  RoleDefinitionDto,
-  StaffRole,
-  SYSTEM_ROLE_SUPER_ADMIN,
-} from '@autonex/types';
+import { ActorRole, RoleDefinitionDto, StaffRole, SYSTEM_ROLE_SUPER_ADMIN } from '@autonex/types';
 
 export const Permissions = {
   TENANT_READ: 'tenant:read',
@@ -52,42 +47,222 @@ export const PERMISSION_CATALOG: Array<{
   module: string;
   description: string;
 }> = [
-  { code: Permissions.TENANT_READ, name: 'View Restaurant', module: 'tenancy', description: 'View restaurant tenant details and settings' },
-  { code: Permissions.TENANT_UPDATE, name: 'Update Restaurant', module: 'tenancy', description: 'Update restaurant profile and tenant settings' },
-  { code: Permissions.OUTLET_CREATE, name: 'Create Outlet', module: 'outlets', description: 'Create new restaurant outlets or branches' },
-  { code: Permissions.OUTLET_READ, name: 'View Outlets', module: 'outlets', description: 'List and inspect outlet configurations' },
-  { code: Permissions.OUTLET_UPDATE, name: 'Update Outlets', module: 'outlets', description: 'Modify outlet profile, GST, and service settings' },
-  { code: Permissions.USER_READ, name: 'View Profile', module: 'users', description: 'View own user profile and active memberships' },
-  { code: Permissions.STAFF_READ, name: 'View Staff', module: 'staff', description: 'List outlet staff memberships' },
-  { code: Permissions.STAFF_MANAGE, name: 'Manage Staff', module: 'staff', description: 'Create, update, and deactivate staff accounts' },
-  { code: Permissions.INVITATION_MANAGE, name: 'Manage Invitations', module: 'staff', description: 'Create and revoke staff invitations' },
-  { code: Permissions.ROLE_READ, name: 'View Roles', module: 'rbac', description: 'Inspect available roles and permission matrix' },
-  { code: Permissions.SESSION_MANAGE, name: 'Manage Auth Sessions', module: 'auth', description: 'Inspect and revoke active login sessions' },
-  { code: Permissions.MENU_READ, name: 'View Menu', module: 'menus', description: 'Browse categories and menu items' },
-  { code: Permissions.MENU_WRITE, name: 'Edit Menu', module: 'menus', description: 'Create and modify categories, items, and stock' },
-  { code: Permissions.TABLE_READ, name: 'View Tables', module: 'tables', description: 'View dining floor tables and QR status' },
-  { code: Permissions.TABLE_WRITE, name: 'Manage Tables & QR', module: 'tables', description: 'Create tables and generate/rotate QR codes' },
-  { code: Permissions.ORDER_CREATE, name: 'Place Orders', module: 'ordering', description: 'Submit and modify customer or staff orders' },
-  { code: Permissions.ORDER_READ, name: 'View Orders', module: 'ordering', description: 'View table session orders' },
-  { code: Permissions.KITCHEN_UPDATE, name: 'Update Kitchen Tickets', module: 'kitchen', description: 'Acknowledge and advance KDS ticket states' },
-  { code: Permissions.BILLING_MANAGE, name: 'Manage Bills', module: 'billing', description: 'Generate consolidated bills and discounts' },
-  { code: Permissions.PAYMENT_MANAGE, name: 'Record Payments', module: 'payments', description: 'Process cash/card/UPI settlements and refunds' },
-  { code: Permissions.DRAWER_READ, name: 'View Cash Drawer', module: 'drawer', description: 'View drawer session status, cash movements, and Z-reports' },
-  { code: Permissions.DRAWER_MANAGE, name: 'Manage Cash Drawer', module: 'drawer', description: 'Open/close drawer sessions, perform float additions, payouts, and cash drops' },
-  { code: Permissions.INVENTORY_READ, name: 'View Inventory', module: 'inventory', description: 'View stock levels, valuation, ingredients, and movement history' },
-  { code: Permissions.INVENTORY_MANAGE, name: 'Manage Inventory', module: 'inventory', description: 'Add stock, adjust physical counts, record wastage, and manage ingredients' },
-  { code: Permissions.INVENTORY_TRANSFER, name: 'Transfer Stock', module: 'inventory', description: 'Initiate and receive inter-branch stock transfers between outlets' },
-  { code: Permissions.RECIPE_READ, name: 'View Recipes', module: 'recipes', description: 'Browse menu recipes, ingredients, and prep instructions' },
-  { code: Permissions.RECIPE_MANAGE, name: 'Manage Recipes', module: 'recipes', description: 'Create and update recipes, versions, and prep specifications' },
-  { code: Permissions.RECIPE_COST_READ, name: 'View Food Cost & Margins', module: 'recipes', description: 'Access food cost percentages, gross margins, and cost sensitivity analysis' },
-  { code: Permissions.CUSTOMER_READ, name: 'View Customers', module: 'customers', description: 'Access customer profiles, order history, and visit stats' },
-  { code: Permissions.CUSTOMER_MANAGE, name: 'Manage Customers', module: 'customers', description: 'Create, update customer profiles, notes, and marketing consent' },
-  { code: Permissions.LOYALTY_READ, name: 'View Loyalty & Coupons', module: 'customers', description: 'View loyalty ledger, point balances, and active coupons' },
-  { code: Permissions.LOYALTY_MANAGE, name: 'Manage Loyalty & Coupons', module: 'customers', description: 'Configure loyalty rules, issue manual adjustments, and create coupons' },
-  { code: Permissions.FEEDBACK_READ, name: 'View Customer Feedback', module: 'customers', description: 'Inspect dining feedback and rating distributions' },
-  { code: Permissions.REPORTS_READ, name: 'View Business Reports & Analytics', module: 'reports', description: 'Access executive sales summaries, tax reports, and performance analytics' },
-  { code: Permissions.REPORTS_EXPORT, name: 'Export Reports', module: 'reports', description: 'Download CSV and PDF business intelligence reports' },
-  { code: Permissions.ADMIN_PLATFORM, name: 'Platform Super Admin', module: 'admin', description: 'Manage tenants, plans, and platform telemetry' },
+  {
+    code: Permissions.TENANT_READ,
+    name: 'View Restaurant',
+    module: 'tenancy',
+    description: 'View restaurant tenant details and settings',
+  },
+  {
+    code: Permissions.TENANT_UPDATE,
+    name: 'Update Restaurant',
+    module: 'tenancy',
+    description: 'Update restaurant profile and tenant settings',
+  },
+  {
+    code: Permissions.OUTLET_CREATE,
+    name: 'Create Outlet',
+    module: 'outlets',
+    description: 'Create new restaurant outlets or branches',
+  },
+  {
+    code: Permissions.OUTLET_READ,
+    name: 'View Outlets',
+    module: 'outlets',
+    description: 'List and inspect outlet configurations',
+  },
+  {
+    code: Permissions.OUTLET_UPDATE,
+    name: 'Update Outlets',
+    module: 'outlets',
+    description: 'Modify outlet profile, GST, and service settings',
+  },
+  {
+    code: Permissions.USER_READ,
+    name: 'View Profile',
+    module: 'users',
+    description: 'View own user profile and active memberships',
+  },
+  {
+    code: Permissions.STAFF_READ,
+    name: 'View Staff',
+    module: 'staff',
+    description: 'List outlet staff memberships',
+  },
+  {
+    code: Permissions.STAFF_MANAGE,
+    name: 'Manage Staff',
+    module: 'staff',
+    description: 'Create, update, and deactivate staff accounts',
+  },
+  {
+    code: Permissions.INVITATION_MANAGE,
+    name: 'Manage Invitations',
+    module: 'staff',
+    description: 'Create and revoke staff invitations',
+  },
+  {
+    code: Permissions.ROLE_READ,
+    name: 'View Roles',
+    module: 'rbac',
+    description: 'Inspect available roles and permission matrix',
+  },
+  {
+    code: Permissions.SESSION_MANAGE,
+    name: 'Manage Auth Sessions',
+    module: 'auth',
+    description: 'Inspect and revoke active login sessions',
+  },
+  {
+    code: Permissions.MENU_READ,
+    name: 'View Menu',
+    module: 'menus',
+    description: 'Browse categories and menu items',
+  },
+  {
+    code: Permissions.MENU_WRITE,
+    name: 'Edit Menu',
+    module: 'menus',
+    description: 'Create and modify categories, items, and stock',
+  },
+  {
+    code: Permissions.TABLE_READ,
+    name: 'View Tables',
+    module: 'tables',
+    description: 'View dining floor tables and QR status',
+  },
+  {
+    code: Permissions.TABLE_WRITE,
+    name: 'Manage Tables & QR',
+    module: 'tables',
+    description: 'Create tables and generate/rotate QR codes',
+  },
+  {
+    code: Permissions.ORDER_CREATE,
+    name: 'Place Orders',
+    module: 'ordering',
+    description: 'Submit and modify customer or staff orders',
+  },
+  {
+    code: Permissions.ORDER_READ,
+    name: 'View Orders',
+    module: 'ordering',
+    description: 'View table session orders',
+  },
+  {
+    code: Permissions.KITCHEN_UPDATE,
+    name: 'Update Kitchen Tickets',
+    module: 'kitchen',
+    description: 'Acknowledge and advance KDS ticket states',
+  },
+  {
+    code: Permissions.BILLING_MANAGE,
+    name: 'Manage Bills',
+    module: 'billing',
+    description: 'Generate consolidated bills and discounts',
+  },
+  {
+    code: Permissions.PAYMENT_MANAGE,
+    name: 'Record Payments',
+    module: 'payments',
+    description: 'Process cash/card/UPI settlements and refunds',
+  },
+  {
+    code: Permissions.DRAWER_READ,
+    name: 'View Cash Drawer',
+    module: 'drawer',
+    description: 'View drawer session status, cash movements, and Z-reports',
+  },
+  {
+    code: Permissions.DRAWER_MANAGE,
+    name: 'Manage Cash Drawer',
+    module: 'drawer',
+    description: 'Open/close drawer sessions, perform float additions, payouts, and cash drops',
+  },
+  {
+    code: Permissions.INVENTORY_READ,
+    name: 'View Inventory',
+    module: 'inventory',
+    description: 'View stock levels, valuation, ingredients, and movement history',
+  },
+  {
+    code: Permissions.INVENTORY_MANAGE,
+    name: 'Manage Inventory',
+    module: 'inventory',
+    description: 'Add stock, adjust physical counts, record wastage, and manage ingredients',
+  },
+  {
+    code: Permissions.INVENTORY_TRANSFER,
+    name: 'Transfer Stock',
+    module: 'inventory',
+    description: 'Initiate and receive inter-branch stock transfers between outlets',
+  },
+  {
+    code: Permissions.RECIPE_READ,
+    name: 'View Recipes',
+    module: 'recipes',
+    description: 'Browse menu recipes, ingredients, and prep instructions',
+  },
+  {
+    code: Permissions.RECIPE_MANAGE,
+    name: 'Manage Recipes',
+    module: 'recipes',
+    description: 'Create and update recipes, versions, and prep specifications',
+  },
+  {
+    code: Permissions.RECIPE_COST_READ,
+    name: 'View Food Cost & Margins',
+    module: 'recipes',
+    description: 'Access food cost percentages, gross margins, and cost sensitivity analysis',
+  },
+  {
+    code: Permissions.CUSTOMER_READ,
+    name: 'View Customers',
+    module: 'customers',
+    description: 'Access customer profiles, order history, and visit stats',
+  },
+  {
+    code: Permissions.CUSTOMER_MANAGE,
+    name: 'Manage Customers',
+    module: 'customers',
+    description: 'Create, update customer profiles, notes, and marketing consent',
+  },
+  {
+    code: Permissions.LOYALTY_READ,
+    name: 'View Loyalty & Coupons',
+    module: 'customers',
+    description: 'View loyalty ledger, point balances, and active coupons',
+  },
+  {
+    code: Permissions.LOYALTY_MANAGE,
+    name: 'Manage Loyalty & Coupons',
+    module: 'customers',
+    description: 'Configure loyalty rules, issue manual adjustments, and create coupons',
+  },
+  {
+    code: Permissions.FEEDBACK_READ,
+    name: 'View Customer Feedback',
+    module: 'customers',
+    description: 'Inspect dining feedback and rating distributions',
+  },
+  {
+    code: Permissions.REPORTS_READ,
+    name: 'View Business Reports & Analytics',
+    module: 'reports',
+    description: 'Access executive sales summaries, tax reports, and performance analytics',
+  },
+  {
+    code: Permissions.REPORTS_EXPORT,
+    name: 'Export Reports',
+    module: 'reports',
+    description: 'Download CSV and PDF business intelligence reports',
+  },
+  {
+    code: Permissions.ADMIN_PLATFORM,
+    name: 'Platform Super Admin',
+    module: 'admin',
+    description: 'Manage tenants, plans, and platform telemetry',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -178,7 +353,8 @@ export const SYSTEM_ROLE_DEFINITIONS: RoleDefinitionDto[] = [
   {
     code: StaffRole.MANAGER,
     name: 'Outlet Manager',
-    description: 'Manages daily outlet operations, non-owner staff, menus, tables, and settlements.',
+    description:
+      'Manages daily outlet operations, non-owner staff, menus, tables, and settlements.',
     isSystem: true,
     permissions: SYSTEM_ROLE_PERMISSIONS[StaffRole.MANAGER],
   },
@@ -210,7 +386,10 @@ export function getPermissionsForRole(role: ActorRole | string | undefined): Per
   return SYSTEM_ROLE_PERMISSIONS[role as ActorRole] ?? [];
 }
 
-export function hasPermission(role: ActorRole | string | undefined, permission: Permission): boolean {
+export function hasPermission(
+  role: ActorRole | string | undefined,
+  permission: Permission,
+): boolean {
   const perms = getPermissionsForRole(role);
   return perms.includes(permission);
 }
@@ -223,4 +402,3 @@ export function hasAllPermissions(
   const perms = getPermissionsForRole(role);
   return required.every((p) => perms.includes(p));
 }
-

@@ -10,7 +10,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_ACCESS_SECRET') ?? 'test_access_secret_min_32_characters_long_001',
+      secretOrKey:
+        configService.get<string>('JWT_ACCESS_SECRET') ??
+        'test_access_secret_min_32_characters_long_001',
     });
   }
 
@@ -26,4 +28,3 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     };
   }
 }
-

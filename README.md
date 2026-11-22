@@ -26,8 +26,8 @@ For RLS role setup, Docker full-stack mode, and troubleshooting, see [setup.md](
 
 - [Product Requirements (PRD)](./prd.md) · [System Architecture](./docs/architecture/system-architecture.md) · [90-Day Execution Plan](./plan.md)
 - [Database Design](./docs/database/schema.md) · [Authentication & Sessions](./docs/security/authentication.md) · [Tenant Isolation & RLS](./docs/security/tenant-isolation.md)
-- [Milestone 1 Audit](./docs/audit/milestone-1-audit.md) · [Milestone 1 Completion Report](./docs/product/milestone-1-completion.md)
-- [API Contract](./api.md) · [Local & Docker Setup](./setup.md) · [Prisma Schema](./prisma/schema.prisma) · [PostgreSQL RLS Policies](./prisma/rls-policies.sql)
+- [Milestone 1 Audit](./docs/audit/milestone-1-audit.md) · [Milestone 1 Completion Report](./docs/product/milestone-1-completion.md) · [System Reports & Audits](./docs/reports/)
+- [API Contract](./api.md) · [Local & Docker Setup](./setup.md) · [Prisma Schema](./prisma/schema.prisma) · [PostgreSQL RLS Policies](./prisma/rls-policies.sql) · [Contributing Guidelines](./docs/CONTRIBUTING.md)
 
 ## Project Structure
 
@@ -45,10 +45,12 @@ autonex-restaurant-os/
 │   ├── ui/                 # Shared Tailwind + Radix UI primitives
 │   └── shared/             # Domain enums, paise/GST math helpers, legacy compat
 ├── prisma/                 # schema.prisma, migrations, rls-policies.sql, seed.ts
-└── docs/                   # Architecture, database, security & milestone reports
+└── docs/                   # Architecture, database, security, product & reports (docs/reports/)
 ```
 
 ## Contributing
+
+Please review [Contributing Guidelines](./docs/CONTRIBUTING.md) before submitting code.
 
 - Fork or branch off `main` (`feat/<module>-<short-desc>` or `fix/<issue>`).
 - Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm --filter @autonex/api test:rls` before opening a PR.

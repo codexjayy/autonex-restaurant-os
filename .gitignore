@@ -4,18 +4,36 @@ dist/
 build/
 coverage/
 .turbo/
+**/.turbo/
 *.tsbuildinfo
+**/*.tsbuildinfo
+
+# Uploads & Media
 uploads/
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+
+# Test & Playwright outputs
 test-results/
+**/test-results/
 playwright-report/
+**/playwright-report/
+
+# Environment configs & secrets
 .env
 .env.local
 .env.*.local
+
+# Logs
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# System & OS
 .DS_Store
 Thumbs.db
-backups/*.dump*
-artifacts/
 
+# Database Backups & Artifacts
+backups/*
+!backups/.gitkeep
+artifacts/

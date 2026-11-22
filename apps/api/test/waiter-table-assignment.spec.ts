@@ -256,9 +256,8 @@ describe('Waiter & Staff Mobile Table Assignment', () => {
     const { service, mockTx } = createHarness();
     mockTx.restaurantTable.findFirst.mockResolvedValue(null);
 
-    await expect(service.assignWaiter(waiterPrincipal, 'non-existent', waiter1MembershipId)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service.assignWaiter(waiterPrincipal, 'non-existent', waiter1MembershipId),
+    ).rejects.toThrow(NotFoundException);
   });
 });
-

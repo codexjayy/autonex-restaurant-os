@@ -10,4 +10,3 @@ import { TablesService } from './tables.service';
   exports: [TablesService, QrPdfService],
 })
 export class TablesModule {}
-

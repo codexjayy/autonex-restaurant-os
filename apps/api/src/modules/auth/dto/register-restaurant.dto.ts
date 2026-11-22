@@ -27,7 +27,9 @@ export class RegisterRestaurantDto {
   email!: string;
 
   @IsString()
-  @Matches(/^\+?[1-9]\d{9,14}$/, { message: 'phone must be a valid E.164 or 10-15 digit phone number' })
+  @Matches(/^\+?[1-9]\d{9,14}$/, {
+    message: 'phone must be a valid E.164 or 10-15 digit phone number',
+  })
   phone!: string;
 
   @IsString()
@@ -73,4 +75,3 @@ export class RegisterRestaurantDto {
   @Length(2, 20)
   locale?: string;
 }
-

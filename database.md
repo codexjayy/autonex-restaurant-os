@@ -503,6 +503,7 @@ CREATE INDEX idx_audit_logs_tenant_time ON audit_logs (tenant_id, created_at DES
 ## 7. Snapshot Strategy
 
 Menu names, prices, modifiers, and outlet GSTIN can change anytime. Historical orders and bills must remain immutable:
+
 - **`order_items`:** Copies `item_name_snapshot`, `dietary_type_snapshot`, `base_price_paise_snapshot`, `modifiers_snapshot_json` (selected options + price deltas at order time), and locked `unit_price_paise` / `line_total_paise`.
 - **`bills` & `bill_lines`:** Freezes `gstin_snapshot`, itemized `bill_lines`, discounts, and tax amounts at checkout so later menu/GST edits never mutate past GST records.
 
@@ -527,9 +528,9 @@ Menu names, prices, modifiers, and outlet GSTIN can change anytime. Historical o
 ## 10. Seed Data Strategy
 
 `prisma/seed.ts` runs idempotently (`upsert` on natural keys) for local dev, staging, and pilot demos:
+
 1. **Plans & Super Admin:** Upsert `STARTER` (`₹999/mo`) and `GROWTH` (`₹1,999/mo`) plans + initial `SUPER_ADMIN` user from `.env`.
 2. **Demo Indian Outlet:** Upsert `"Spice Junction"` tenant (`TRIAL` subscription) and primary outlet (`gst_rate_bps = 500`).
 3. **Staff Memberships:** Seed 4 roles (`OWNER`, `CASHIER`, `WAITER`, `KITCHEN`) with hashed demo PINs (dev-only).
-4. **Menu & Modifiers:** Seed 4 categories (*Starters*, *Main Course*, *Breads*, *Beverages*), 12 Veg/Non-Veg/Egg dishes with realistic INR paise prices (e.g., *Paneer Tikka* `26000`, *Butter Naan* `5500`), and modifier groups (*Half/Full*, *Spice Level*).
+4. **Menu & Modifiers:** Seed 4 categories (_Starters_, _Main Course_, _Breads_, _Beverages_), 12 Veg/Non-Veg/Egg dishes with realistic INR paise prices (e.g., _Paneer Tikka_ `26000`, _Butter Naan_ `5500`), and modifier groups (_Half/Full_, _Spice Level_).
 5. **Tables & QR Tokens:** Seed 8 `restaurant_tables` (`T1`–`T8`) and pre-signed active `table_qr_tokens` ready for immediate QR testing.
-

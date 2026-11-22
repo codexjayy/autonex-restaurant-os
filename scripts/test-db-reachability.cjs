@@ -2,16 +2,18 @@ const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 
 const env = {};
-fs.readFileSync('.env', 'utf8').split('\n').forEach(line => {
-  const [k, ...v] = line.split('=');
-  if (k && !k.startsWith('#')) env[k.trim()] = v.join('=').trim();
-});
+fs.readFileSync('.env', 'utf8')
+  .split('\n')
+  .forEach((line) => {
+    const [k, ...v] = line.split('=');
+    if (k && !k.startsWith('#')) env[k.trim()] = v.join('=').trim();
+  });
 
 const prismaApp = new PrismaClient({
-  datasources: { db: { url: env.DATABASE_URL } }
+  datasources: { db: { url: env.DATABASE_URL } },
 });
 const prismaAdmin = new PrismaClient({
-  datasources: { db: { url: env.DATABASE_ADMIN_URL } }
+  datasources: { db: { url: env.DATABASE_ADMIN_URL } },
 });
 
 async function main() {

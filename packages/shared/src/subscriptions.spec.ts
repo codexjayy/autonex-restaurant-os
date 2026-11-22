@@ -153,4 +153,3 @@ test('evaluateSubscriptionLifecycle handles CANCELLED state with mid-meal drain 
   assert.equal(cancelledDrained.orderingBlocked, true);
   assert.equal(cancelledDrained.canSettleExistingSessions, false);
 });
-

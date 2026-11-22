@@ -102,7 +102,10 @@ interface KdsTicket {
 // Synthesized audio chime using Web Audio API (zero external assets needed)
 function playNotificationChime(frequency = 587.33, durationSeconds = 0.25) {
   try {
-    const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const ctx = new (
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    )();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -128,7 +131,9 @@ export default function WaiterStaffMobilePage() {
   const [staffMembers, setStaffMembers] = useState<StaffMemberRecordDto[]>([]);
 
   // Navigation tab filter: 'MY_TABLES' | 'ALL_TABLES' | 'OCCUPIED' | 'AVAILABLE' | 'REQUESTS' | 'READY'
-  const [activeTab, setActiveTab] = useState<'MY_TABLES' | 'ALL_TABLES' | 'OCCUPIED' | 'AVAILABLE' | 'REQUESTS' | 'READY'>('MY_TABLES');
+  const [activeTab, setActiveTab] = useState<
+    'MY_TABLES' | 'ALL_TABLES' | 'OCCUPIED' | 'AVAILABLE' | 'REQUESTS' | 'READY'
+  >('MY_TABLES');
 
   // Active table interaction modals
   const [orderTable, setOrderTable] = useState<FloorSessionTableDto | null>(null);
@@ -148,7 +153,9 @@ export default function WaiterStaffMobilePage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [vibrateEnabled, setVibrateEnabled] = useState(true);
   const [qrAlerts, setQrAlerts] = useState<QrAlertNotification[]>([]);
-  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
 
   const socketRef = useRef<Socket | null>(null);
@@ -173,7 +180,9 @@ export default function WaiterStaffMobilePage() {
         apiRequest<FloorSessionTableDto[]>('/sessions').catch(() => []),
         apiRequest<{ categories: MenuCategoryDto[] }>('/menus').catch(() => ({ categories: [] })),
         listStaffServiceRequests({ limit: 30 }).catch(() => ({ total: 0, items: [] })),
-        apiRequest<{ tickets: KdsTicket[] }>('/kds/orders?status=READY').catch(() => ({ tickets: [] })),
+        apiRequest<{ tickets: KdsTicket[] }>('/kds/orders?status=READY').catch(() => ({
+          tickets: [],
+        })),
       ]);
 
       if (userProfile) setCurrentUser(userProfile);
@@ -183,7 +192,10 @@ export default function WaiterStaffMobilePage() {
       setReadyTickets(kdsData.tickets || []);
 
       // If user is owner or manager, fetch staff list for table assignment delegation
-      if (userProfile && (userProfile.role === StaffRole.OWNER || userProfile.role === StaffRole.MANAGER)) {
+      if (
+        userProfile &&
+        (userProfile.role === StaffRole.OWNER || userProfile.role === StaffRole.MANAGER)
+      ) {
         listStaffMembers()
           .then((members) => setStaffMembers(members.filter((m) => m.isActive)))
           .catch(() => {});
@@ -254,50 +266,59 @@ export default function WaiterStaffMobilePage() {
       });
 
       // Handle Kitchen Display & Order Events
-      socket.on('kds.event', (envelope: { eventId?: string; topic?: string; ticket?: KdsTicket }) => {
-        if (!active || !envelope?.ticket) return;
-        const eventKey = envelope.eventId || `${envelope.topic}-${envelope.ticket.id}-${Date.now()}`;
-        if (processedEventIds.current.has(eventKey)) return;
-        processedEventIds.current.add(eventKey);
+      socket.on(
+        'kds.event',
+        (envelope: { eventId?: string; topic?: string; ticket?: KdsTicket }) => {
+          if (!active || !envelope?.ticket) return;
+          const eventKey =
+            envelope.eventId || `${envelope.topic}-${envelope.ticket.id}-${Date.now()}`;
+          if (processedEventIds.current.has(eventKey)) return;
+          processedEventIds.current.add(eventKey);
 
-        const { topic, ticket } = envelope;
+          const { topic, ticket } = envelope;
 
-        // New customer QR order placed
-        if (topic === 'order.created') {
-          const newAlert: QrAlertNotification = {
-            id: ticket.id,
-            tableNumber: ticket.tableNumber,
-            orderNumber: ticket.orderNumber,
-            kotNumber: ticket.kotNumber,
-            itemsCount: ticket.items?.length || 1,
-            timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-          };
+          // New customer QR order placed
+          if (topic === 'order.created') {
+            const newAlert: QrAlertNotification = {
+              id: ticket.id,
+              tableNumber: ticket.tableNumber,
+              orderNumber: ticket.orderNumber,
+              kotNumber: ticket.kotNumber,
+              itemsCount: ticket.items?.length || 1,
+              timestamp: new Date().toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+            };
 
-          setQrAlerts((prev) => [newAlert, ...prev.slice(0, 4)]);
-          if (soundEnabled) playNotificationChime(523.25, 0.3); // High alert chime
-          triggerHaptic();
+            setQrAlerts((prev) => [newAlert, ...prev.slice(0, 4)]);
+            if (soundEnabled) playNotificationChime(523.25, 0.3); // High alert chime
+            triggerHaptic();
 
-          // Refresh floor sessions
-          apiRequest<FloorSessionTableDto[]>('/sessions')
-            .then(setFloorTables)
-            .catch(() => {});
-        }
+            // Refresh floor sessions
+            apiRequest<FloorSessionTableDto[]>('/sessions')
+              .then(setFloorTables)
+              .catch(() => {});
+          }
 
-        // Kitchen ticket marked READY
-        if (topic === 'kot.updated' && ticket.kitchenStatus === KitchenStatus.READY) {
-          setReadyTickets((prev) => {
-            const exists = prev.some((t) => t.id === ticket.id);
-            return exists ? prev.map((t) => (t.id === ticket.id ? ticket : t)) : [ticket, ...prev];
-          });
-          if (soundEnabled) playNotificationChime(659.25, 0.25);
-          triggerHaptic();
-        }
+          // Kitchen ticket marked READY
+          if (topic === 'kot.updated' && ticket.kitchenStatus === KitchenStatus.READY) {
+            setReadyTickets((prev) => {
+              const exists = prev.some((t) => t.id === ticket.id);
+              return exists
+                ? prev.map((t) => (t.id === ticket.id ? ticket : t))
+                : [ticket, ...prev];
+            });
+            if (soundEnabled) playNotificationChime(659.25, 0.25);
+            triggerHaptic();
+          }
 
-        // Kitchen ticket moved away from READY (e.g. SERVED)
-        if (topic === 'kot.updated' && ticket.kitchenStatus === KitchenStatus.SERVED) {
-          setReadyTickets((prev) => prev.filter((t) => t.id !== ticket.id));
-        }
-      });
+          // Kitchen ticket moved away from READY (e.g. SERVED)
+          if (topic === 'kot.updated' && ticket.kitchenStatus === KitchenStatus.SERVED) {
+            setReadyTickets((prev) => prev.filter((t) => t.id !== ticket.id));
+          }
+        },
+      );
 
       // Floor & Dining Session Events
       socket.on('floor.event', () => {
@@ -308,17 +329,20 @@ export default function WaiterStaffMobilePage() {
       });
 
       // Service Request Events (Call Waiter, Water, Bill, etc.)
-      socket.on('service_request.event', (event: { type?: string; request?: ServiceRequestDto }) => {
-        if (!active) return;
-        listStaffServiceRequests({ limit: 30 })
-          .then((res) => setServiceRequests(res.items || []))
-          .catch(() => {});
+      socket.on(
+        'service_request.event',
+        (event: { type?: string; request?: ServiceRequestDto }) => {
+          if (!active) return;
+          listStaffServiceRequests({ limit: 30 })
+            .then((res) => setServiceRequests(res.items || []))
+            .catch(() => {});
 
-        if (event?.type === 'created') {
-          if (soundEnabled) playNotificationChime(440.0, 0.35);
-          triggerHaptic();
-        }
-      });
+          if (event?.type === 'created') {
+            if (soundEnabled) playNotificationChime(440.0, 0.35);
+            triggerHaptic();
+          }
+        },
+      );
     }
 
     void initSocket();
@@ -341,11 +365,15 @@ export default function WaiterStaffMobilePage() {
   }, [floorTables, myMembershipId]);
 
   const occupiedTables = useMemo(() => {
-    return floorTables.filter((t) => t.activeSession && t.activeSession.status !== DiningSessionStatus.CLOSED);
+    return floorTables.filter(
+      (t) => t.activeSession && t.activeSession.status !== DiningSessionStatus.CLOSED,
+    );
   }, [floorTables]);
 
   const availableTables = useMemo(() => {
-    return floorTables.filter((t) => !t.activeSession || t.activeSession.status === DiningSessionStatus.CLOSED);
+    return floorTables.filter(
+      (t) => !t.activeSession || t.activeSession.status === DiningSessionStatus.CLOSED,
+    );
   }, [floorTables]);
 
   const pendingRequests = useMemo(() => {
@@ -648,7 +676,8 @@ export default function WaiterStaffMobilePage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                {currentUser?.memberships?.[0]?.outletName || 'Main Dining Hall'} • ORDINO Mobile Terminal
+                {currentUser?.memberships?.[0]?.outletName || 'Main Dining Hall'} • ORDINO Mobile
+                Terminal
               </p>
             </div>
           </div>
@@ -664,7 +693,11 @@ export default function WaiterStaffMobilePage() {
               }`}
               title={socketConnected ? 'Live Real-time Socket Connected' : 'Reconnecting...'}
             >
-              {socketConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5 animate-pulse" />}
+              {socketConnected ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 animate-pulse" />
+              )}
               <span className="hidden sm:inline">{socketConnected ? 'Live' : 'Reconnecting'}</span>
             </div>
 
@@ -728,7 +761,8 @@ export default function WaiterStaffMobilePage() {
                       Table {alert.tableNumber}
                     </span>
                     <span>
-                      KOT #{alert.kotNumber} ({alert.itemsCount} {alert.itemsCount === 1 ? 'item' : 'items'})
+                      KOT #{alert.kotNumber} ({alert.itemsCount}{' '}
+                      {alert.itemsCount === 1 ? 'item' : 'items'})
                     </span>
                     <span className="text-amber-700/70 text-[11px]">• {alert.timestamp}</span>
                   </div>
@@ -833,7 +867,9 @@ export default function WaiterStaffMobilePage() {
           <span>Available</span>
           <span
             className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-              activeTab === 'AVAILABLE' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+              activeTab === 'AVAILABLE'
+                ? 'bg-white/20 text-white'
+                : 'bg-emerald-100 text-emerald-800'
             }`}
           >
             {availableTables.length}
@@ -894,7 +930,11 @@ export default function WaiterStaffMobilePage() {
             </h2>
             <button
               type="button"
-              onClick={() => listStaffServiceRequests({ limit: 30 }).then((res) => setServiceRequests(res.items || []))}
+              onClick={() =>
+                listStaffServiceRequests({ limit: 30 }).then((res) =>
+                  setServiceRequests(res.items || []),
+                )
+              }
               className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
             >
               <RefreshCw className="h-3 w-3" /> Refresh Calls
@@ -1003,7 +1043,11 @@ export default function WaiterStaffMobilePage() {
             </h2>
             <button
               type="button"
-              onClick={() => apiRequest<{ tickets: KdsTicket[] }>('/kds/orders?status=READY').then((r) => setReadyTickets(r.tickets || []))}
+              onClick={() =>
+                apiRequest<{ tickets: KdsTicket[] }>('/kds/orders?status=READY').then((r) =>
+                  setReadyTickets(r.tickets || []),
+                )
+              }
               className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
             >
               <RefreshCw className="h-3 w-3" /> Refresh
@@ -1037,7 +1081,10 @@ export default function WaiterStaffMobilePage() {
 
                     <div className="mt-3 divide-y divide-slate-100">
                       {ticket.items.map((item) => (
-                        <div key={item.id} className="py-1.5 flex items-start justify-between text-xs">
+                        <div
+                          key={item.id}
+                          className="py-1.5 flex items-start justify-between text-xs"
+                        >
                           <span className="font-bold text-slate-800">
                             {item.quantity} × {item.itemName}
                           </span>
@@ -1083,10 +1130,10 @@ export default function WaiterStaffMobilePage() {
               {activeTab === 'MY_TABLES'
                 ? `My Assigned Tables (${myTables.length})`
                 : activeTab === 'OCCUPIED'
-                ? `Occupied Tables (${occupiedTables.length})`
-                : activeTab === 'AVAILABLE'
-                ? `Available Tables (${availableTables.length})`
-                : `All Outlet Tables (${floorTables.length})`}
+                  ? `Occupied Tables (${occupiedTables.length})`
+                  : activeTab === 'AVAILABLE'
+                    ? `Available Tables (${availableTables.length})`
+                    : `All Outlet Tables (${floorTables.length})`}
             </h2>
             <span className="text-xs text-slate-500">Tap card to take order or view session</span>
           </div>
@@ -1129,9 +1176,7 @@ export default function WaiterStaffMobilePage() {
                   <div
                     key={table.id}
                     className={`flex flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all ${
-                      isOccupied
-                        ? 'border-amber-200 bg-white'
-                        : 'border-slate-200 bg-white'
+                      isOccupied ? 'border-amber-200 bg-white' : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div>
@@ -1275,15 +1320,15 @@ export default function WaiterStaffMobilePage() {
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 bg-slate-900 text-white">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold">
-                    Order for Table {orderTable.tableNumber}
-                  </h2>
+                  <h2 className="text-base font-bold">Order for Table {orderTable.tableNumber}</h2>
                   <span className="rounded-full bg-white/20 px-2 py-0.2 text-[10px] font-bold">
                     {orderTable.capacity} Seats
                   </span>
                 </div>
                 <p className="text-xs text-slate-300">
-                  {orderTable.activeSession ? 'Adding items to active dining session' : 'New table session'}
+                  {orderTable.activeSession
+                    ? 'Adding items to active dining session'
+                    : 'New table session'}
                 </p>
               </div>
               <button
@@ -1366,7 +1411,9 @@ export default function WaiterStaffMobilePage() {
                             {formatInrFromPaise(item.basePricePaise)}
                           </p>
                           {item.description && (
-                            <p className="text-[11px] text-slate-400 truncate">{item.description}</p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {item.description}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -1422,16 +1469,20 @@ export default function WaiterStaffMobilePage() {
               {/* Quick Cooking Instructions Input */}
               <div className="space-y-1">
                 <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
-                  {['Less Spicy', 'Extra Crispy', 'No Onion/Garlic', 'Serve Fast', 'Jain Prep'].map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => setCookingNotes((prev) => (prev ? `${prev}, ${chip}` : chip))}
-                      className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200 active:scale-95"
-                    >
-                      + {chip}
-                    </button>
-                  ))}
+                  {['Less Spicy', 'Extra Crispy', 'No Onion/Garlic', 'Serve Fast', 'Jain Prep'].map(
+                    (chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() =>
+                          setCookingNotes((prev) => (prev ? `${prev}, ${chip}` : chip))
+                        }
+                        className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200 active:scale-95"
+                      >
+                        + {chip}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <input
                   type="text"
@@ -1480,11 +1531,10 @@ export default function WaiterStaffMobilePage() {
           <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-900 px-4 py-3 text-white">
               <div>
-                <h3 className="text-sm font-bold">
-                  Table {viewDetailTable.tableNumber} Session
-                </h3>
+                <h3 className="text-sm font-bold">Table {viewDetailTable.tableNumber} Session</h3>
                 <p className="text-xs text-slate-300">
-                  {viewDetailTable.capacity} Seats • {viewDetailTable.floorSection || 'Dining Floor'}
+                  {viewDetailTable.capacity} Seats •{' '}
+                  {viewDetailTable.floorSection || 'Dining Floor'}
                 </p>
               </div>
               <button
@@ -1539,8 +1589,8 @@ export default function WaiterStaffMobilePage() {
                             order.kitchenStatus === KitchenStatus.SERVED
                               ? 'bg-slate-100 text-slate-600'
                               : order.kitchenStatus === KitchenStatus.READY
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           {order.kitchenStatus}
@@ -1645,10 +1695,7 @@ export default function WaiterStaffMobilePage() {
           lang="en"
           onClose={() => setCustomizingItem(null)}
           onConfirm={(selectedOptions, quantity, prepNotes) => {
-            const extraPaise = selectedOptions.reduce(
-              (s, o) => s + (o.priceDeltaPaise || 0),
-              0,
-            );
+            const extraPaise = selectedOptions.reduce((s, o) => s + (o.priceDeltaPaise || 0), 0);
             const unitPrice = customizingItem.basePricePaise + extraPaise;
             setMobileCart((prev) => [
               ...prev,

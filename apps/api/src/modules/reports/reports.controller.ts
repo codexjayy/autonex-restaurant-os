@@ -1,12 +1,10 @@
-import {
-  Controller,
-  Get,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { StaffRole } from '@autonex/shared';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ReportsService } from './reports.service';
 import { ReportQueryDto } from './dto/reports.dto';
@@ -26,10 +24,7 @@ export class ReportsController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Get('sales')
-  getSalesReport(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Query() query: ReportQueryDto,
-  ) {
+  getSalesReport(@CurrentUser() principal: AuthenticatedPrincipal, @Query() query: ReportQueryDto) {
     return this.reportsService.getSalesReport(principal, query);
   }
 
@@ -91,4 +86,3 @@ export class ReportsController {
     res.send(result.buffer);
   }
 }
-

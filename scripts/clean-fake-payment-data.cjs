@@ -1,6 +1,12 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient({
-  datasources: { db: { url: process.env.DATABASE_MIGRATION_URL || 'postgresql://postgres:1234@localhost:5432/autonex?schema=public' } }
+  datasources: {
+    db: {
+      url:
+        process.env.DATABASE_MIGRATION_URL ||
+        'postgresql://postgres:1234@localhost:5432/autonex?schema=public',
+    },
+  },
 });
 
 async function runCleanup(isDryRun = false) {
@@ -22,7 +28,9 @@ async function runCleanup(isDryRun = false) {
   if (!genuineBill) {
     throw new Error('SAFETY CHECK FAILED: Genuine demo bill INV-202611-00035 not found! Aborting.');
   }
-  console.log(`Found genuine demo bill: #${genuineBill.billNumber} (ID: ${genuineBill.id}, Status: ${genuineBill.status}, Total: ₹${genuineBill.totalPaise / 100}, Paid: ₹${genuineBill.paidPaise / 100})`);
+  console.log(
+    `Found genuine demo bill: #${genuineBill.billNumber} (ID: ${genuineBill.id}, Status: ${genuineBill.status}, Total: ₹${genuineBill.totalPaise / 100}, Paid: ₹${genuineBill.paidPaise / 100})`,
+  );
 
   // 2. Collect fake/test bills
   const fakeBills = await prisma.bill.findMany({
@@ -43,10 +51,7 @@ async function runCleanup(isDryRun = false) {
   // 3. Collect fake payment attempts
   const fakeAttempts = await prisma.paymentAttempt.findMany({
     where: {
-      OR: [
-        { billId: { in: fakeBillIds } },
-        { outletId: { not: targetOutletId } },
-      ],
+      OR: [{ billId: { in: fakeBillIds } }, { outletId: { not: targetOutletId } }],
     },
     select: { id: true, receiptRef: true, gatewayPaymentId: true },
   });
@@ -56,10 +61,7 @@ async function runCleanup(isDryRun = false) {
   // 4. Closed cash drawer sessions from test runs
   const closedDrawers = await prisma.cashDrawerSession.findMany({
     where: {
-      OR: [
-        { status: 'CLOSED' },
-        { outletId: { not: targetOutletId } },
-      ],
+      OR: [{ status: 'CLOSED' }, { outletId: { not: targetOutletId } }],
     },
     select: { id: true },
   });
@@ -96,10 +98,7 @@ async function runCleanup(isDryRun = false) {
     // b. Delete payment allocations
     const delAllocations = await tx.paymentAllocation.deleteMany({
       where: {
-        OR: [
-          { billId: { in: fakeBillIds } },
-          { paymentAttemptId: { in: fakeAttemptIds } },
-        ],
+        OR: [{ billId: { in: fakeBillIds } }, { paymentAttemptId: { in: fakeAttemptIds } }],
       },
     });
     console.log(`Deleted ${delAllocations.count} payment allocations.`);
@@ -107,10 +106,7 @@ async function runCleanup(isDryRun = false) {
     // c. Delete refunds
     const delRefunds = await tx.refund.deleteMany({
       where: {
-        OR: [
-          { billId: { in: fakeBillIds } },
-          { paymentAttemptId: { in: fakeAttemptIds } },
-        ],
+        OR: [{ billId: { in: fakeBillIds } }, { paymentAttemptId: { in: fakeAttemptIds } }],
       },
     });
     console.log(`Deleted ${delRefunds.count} refunds.`);
@@ -155,9 +151,9 @@ async function runCleanup(isDryRun = false) {
     // (Only non-Main Branch and non-Station Road)
     const testOutlets = await tx.outlet.findMany({
       where: {
-        id: { notIn: [targetOutletId, '3aaeecd1-38c2-4ace-81b3-8cb3313238fd'] }
+        id: { notIn: [targetOutletId, '3aaeecd1-38c2-4ace-81b3-8cb3313238fd'] },
       },
-      select: { id: true, name: true }
+      select: { id: true, name: true },
     });
     console.log(`Found ${testOutlets.length} ephemeral test outlets.`);
   });
@@ -182,7 +178,9 @@ async function runCleanup(isDryRun = false) {
   });
   console.log(`Remaining cash drawers in Main Branch: ${remainingDrawers.length}`);
   for (const d of remainingDrawers) {
-    console.log(`  Drawer ${d.id}: status=${d.status}, float=₹${d.openingFloatPaise / 100}, movements=${d.movements.length}`);
+    console.log(
+      `  Drawer ${d.id}: status=${d.status}, float=₹${d.openingFloatPaise / 100}, movements=${d.movements.length}`,
+    );
   }
 }
 

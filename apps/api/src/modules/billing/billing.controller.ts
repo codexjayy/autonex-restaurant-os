@@ -1,17 +1,11 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import type { Response } from 'express';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   ApplyDiscountDto,
@@ -111,4 +105,3 @@ export class BillingController {
     res.send(buffer);
   }
 }
-

@@ -46,10 +46,7 @@ export class ZReportPdfService {
         .text(meta?.restaurantName || 'AutoNex Restaurant', { align: 'center', width });
 
       if (meta?.outletName) {
-        doc
-          .font('Helvetica')
-          .fontSize(9)
-          .text(meta.outletName, { align: 'center', width });
+        doc.font('Helvetica').fontSize(9).text(meta.outletName, { align: 'center', width });
       }
 
       if (meta?.outletAddress) {
@@ -96,10 +93,22 @@ export class ZReportPdfService {
       printRow('Business Date:', report.businessDate);
       printRow('Session ID:', report.drawerSessionId.slice(0, 8));
       if (meta?.openedAt) {
-        printRow('Opened At:', new Date(meta.openedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+        printRow(
+          'Opened At:',
+          new Date(meta.openedAt).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        );
       }
       if (meta?.closedAt) {
-        printRow('Closed At:', new Date(meta.closedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+        printRow(
+          'Closed At:',
+          new Date(meta.closedAt).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        );
       }
       if (meta?.openedByStaffName) {
         printRow('Opened By:', meta.openedByStaffName);
@@ -109,7 +118,10 @@ export class ZReportPdfService {
       }
 
       doc.moveDown(0.5);
-      doc.font('Helvetica-Bold').fontSize(8.5).text('--- SALES SUMMARY ---', { align: 'center', width });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8.5)
+        .text('--- SALES SUMMARY ---', { align: 'center', width });
       doc.fontSize(8);
       printRow('Gross Sales', formatInrFromPaise(report.grossSalesPaise));
       printRow('Discounts', `-${formatInrFromPaise(report.discountPaise)}`);
@@ -117,7 +129,10 @@ export class ZReportPdfService {
       printRow('Net Sales', formatInrFromPaise(report.netSalesPaise), true);
 
       doc.moveDown(0.5);
-      doc.font('Helvetica-Bold').fontSize(8.5).text('--- TAX SUMMARY ---', { align: 'center', width });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8.5)
+        .text('--- TAX SUMMARY ---', { align: 'center', width });
       doc.fontSize(8);
       printRow('Taxable Amount', formatInrFromPaise(report.taxablePaise));
       printRow('CGST', formatInrFromPaise(report.cgstPaise));
@@ -125,16 +140,31 @@ export class ZReportPdfService {
       printRow('Total GST', formatInrFromPaise(report.cgstPaise + report.sgstPaise), true);
 
       doc.moveDown(0.5);
-      doc.font('Helvetica-Bold').fontSize(8.5).text('--- PAYMENT BREAKDOWN ---', { align: 'center', width });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8.5)
+        .text('--- PAYMENT BREAKDOWN ---', { align: 'center', width });
       doc.fontSize(8);
       printRow('Cash', formatInrFromPaise(report.cashSalesPaise));
       printRow('UPI', formatInrFromPaise(report.upiSalesPaise));
       printRow('Card', formatInrFromPaise(report.cardSalesPaise));
       printRow('Other', formatInrFromPaise(report.otherSalesPaise));
-      printRow('Total Tendered', formatInrFromPaise(report.cashSalesPaise + report.upiSalesPaise + report.cardSalesPaise + report.otherSalesPaise), true);
+      printRow(
+        'Total Tendered',
+        formatInrFromPaise(
+          report.cashSalesPaise +
+            report.upiSalesPaise +
+            report.cardSalesPaise +
+            report.otherSalesPaise,
+        ),
+        true,
+      );
 
       doc.moveDown(0.5);
-      doc.font('Helvetica-Bold').fontSize(8.5).text('--- CASH DRAWER RECONCILIATION ---', { align: 'center', width });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(8.5)
+        .text('--- CASH DRAWER RECONCILIATION ---', { align: 'center', width });
       doc.fontSize(8);
       printRow('Opening Float', formatInrFromPaise(report.openingFloatPaise));
       printRow('Cash Sales (+)', formatInrFromPaise(report.cashSalesPaise));
@@ -143,11 +173,12 @@ export class ZReportPdfService {
       printRow('Expected In Drawer', formatInrFromPaise(report.expectedCashPaise), true);
       printRow('Actual Counted', formatInrFromPaise(report.actualCashPaise), true);
 
-      const varianceLabel = report.variancePaise === 0
-        ? 'BALANCED (₹0.00)'
-        : report.variancePaise > 0
-          ? `OVER (+${formatInrFromPaise(report.variancePaise)})`
-          : `SHORT (${formatInrFromPaise(report.variancePaise)})`;
+      const varianceLabel =
+        report.variancePaise === 0
+          ? 'BALANCED (₹0.00)'
+          : report.variancePaise > 0
+            ? `OVER (+${formatInrFromPaise(report.variancePaise)})`
+            : `SHORT (${formatInrFromPaise(report.variancePaise)})`;
 
       printRow('Cash Variance', varianceLabel, true);
 
@@ -164,8 +195,10 @@ export class ZReportPdfService {
         .fontSize(7)
         .fillColor('#64748b')
         .text('Generated by AutoNex Restaurant OS', { align: 'center', width })
-        .text(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), { align: 'center', width });
+        .text(new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }), {
+          align: 'center',
+          width,
+        });
     });
   }
 }
-

@@ -1,17 +1,11 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Req,
-} from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -46,10 +40,7 @@ export class SubscriptionsController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post('change-plan')
-  changePlan(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: ChangePlanDto,
-  ) {
+  changePlan(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ChangePlanDto) {
     return this.subscriptionsService.ownerChangePlan(principal, dto);
   }
 
@@ -136,4 +127,3 @@ export class SubscriptionsController {
     return this.supportCasesService.addTenantSupportNote(principal, caseId, dto);
   }
 }
-

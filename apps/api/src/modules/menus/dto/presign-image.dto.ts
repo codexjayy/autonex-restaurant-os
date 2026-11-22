@@ -13,4 +13,3 @@ export class PresignImageDto {
   @Max(5 * 1024 * 1024)
   fileSizeBytes!: number;
 }
-

@@ -74,7 +74,12 @@ describe('OutboxRelayService & KitchenGateway — Transactional Outbox, SKIP LOC
   }
 
   function createOutboxHarness(initialQueue: ClaimedOutboxRow[] = []) {
-    const queue = initialQueue.map((row) => ({ ...row, status: 'PENDING', sentAt: null as Date | null, lastError: null as string | null }));
+    const queue = initialQueue.map((row) => ({
+      ...row,
+      status: 'PENDING',
+      sentAt: null as Date | null,
+      lastError: null as string | null,
+    }));
     const executedRawSqlStrings: string[] = [];
     const emittedEnvelopes: KdsEventEnvelope[] = [];
     let failEmitCount = 0;
@@ -103,18 +108,22 @@ describe('OutboxRelayService & KitchenGateway — Transactional Outbox, SKIP LOC
         return stuck.length;
       }),
       outboxEvent: {
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const row = queue.find((r) => r.id === where.id);
-          if (row) {
-            Object.assign(row, data);
-          }
-          return row;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = queue.find((r) => r.id === where.id);
+            if (row) {
+              Object.assign(row, data);
+            }
+            return row;
+          },
+        ),
       },
     };
 
     const mockPrisma = {
-      runAsSystemAdmin: jest.fn(async (fn: (db: typeof adminDb) => Promise<unknown>) => fn(adminDb)),
+      runAsSystemAdmin: jest.fn(async (fn: (db: typeof adminDb) => Promise<unknown>) =>
+        fn(adminDb),
+      ),
     } as unknown as PrismaService;
 
     const mockGateway = {
@@ -296,9 +305,11 @@ describe('OutboxRelayService & KitchenGateway — Transactional Outbox, SKIP LOC
         aggregateId: 'ord-b',
         createdAt: '2026-11-11T10:00:00.000Z',
         ticket: {
-          ...((makeSampleOutboxRow().payloadJson as unknown as {
-            ticket: KdsEventEnvelope['ticket'];
-          }).ticket),
+          ...(
+            makeSampleOutboxRow().payloadJson as unknown as {
+              ticket: KdsEventEnvelope['ticket'];
+            }
+          ).ticket,
           tenantId: tenantB,
           outletId: outletB,
         },
@@ -310,4 +321,3 @@ describe('OutboxRelayService & KitchenGateway — Transactional Outbox, SKIP LOC
     });
   });
 });
-

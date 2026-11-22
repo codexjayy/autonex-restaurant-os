@@ -13,7 +13,9 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
-  const [dbSize] = await prisma.$queryRawUnsafe(`SELECT pg_size_pretty(pg_database_size(current_database())) as size, pg_database_size(current_database()) as bytes;`);
+  const [dbSize] = await prisma.$queryRawUnsafe(
+    `SELECT pg_size_pretty(pg_database_size(current_database())) as size, pg_database_size(current_database()) as bytes;`,
+  );
   const [dbVer] = await prisma.$queryRawUnsafe(`SELECT version() as ver;`);
   const tables = await prisma.$queryRawUnsafe(`
     SELECT table_name, 
@@ -37,15 +39,16 @@ async function main() {
   console.log('Table Count       :', tables.length);
   console.log('Top 10 Tables by Size:');
   tables.slice(0, 10).forEach((t, i) => {
-    console.log(`  ${i+1}. ${t.table_name.padEnd(30)} ${t.total_size.padStart(10)} (${t.col_count} cols)`);
+    console.log(
+      `  ${i + 1}. ${t.table_name.padEnd(30)} ${t.total_size.padStart(10)} (${t.col_count} cols)`,
+    );
   });
   console.log('RLS Policies Count:', rlsPolicies.length);
 
   await prisma.$disconnect();
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-

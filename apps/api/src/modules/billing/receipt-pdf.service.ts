@@ -1,10 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  BillLineType,
-  BillSummaryDto,
-  TaxMode,
-  formatInrFromPaise,
-} from '@autonex/shared';
+import { BillLineType, BillSummaryDto, TaxMode, formatInrFromPaise } from '@autonex/shared';
 import PDFDocument from 'pdfkit';
 
 @Injectable()
@@ -192,12 +187,7 @@ export class ReceiptPdfService {
 
       if (bill.refundedPaise > 0) {
         doc.font('Helvetica').fontSize(7.5).fillColor('#be123c');
-        this.drawSummaryRow(
-          doc,
-          width,
-          'Refunded',
-          `-${formatInrFromPaise(bill.refundedPaise)}`,
-        );
+        this.drawSummaryRow(doc, width, 'Refunded', `-${formatInrFromPaise(bill.refundedPaise)}`);
       }
 
       doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8);
@@ -237,4 +227,3 @@ export class ReceiptPdfService {
     doc.moveDown(0.2);
   }
 }
-

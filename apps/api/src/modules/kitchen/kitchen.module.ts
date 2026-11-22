@@ -12,4 +12,3 @@ import { OutboxRelayService } from './outbox-relay.service';
   exports: [KitchenService, KitchenGateway, OutboxRelayService],
 })
 export class KitchenModule {}
-

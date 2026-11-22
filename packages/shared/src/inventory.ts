@@ -121,4 +121,3 @@ export function calculateStockValuationPaise(quantity: number, avgCostPaise: num
   if (quantity <= 0 || avgCostPaise <= 0) return 0;
   return Math.round(quantity * avgCostPaise);
 }
-

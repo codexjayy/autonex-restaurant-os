@@ -26,17 +26,19 @@ function fail(desc, err) {
 
 async function fetchJson(url) {
   return new Promise((resolve, reject) => {
-    http.get(url, (res) => {
-      let data = '';
-      res.on('data', (chunk) => (data += chunk));
-      res.on('end', () => {
-        try {
-          resolve({ status: res.statusCode, data: JSON.parse(data), headers: res.headers });
-        } catch (e) {
-          resolve({ status: res.statusCode, raw: data, headers: res.headers });
-        }
-      });
-    }).on('error', reject);
+    http
+      .get(url, (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, data: JSON.parse(data), headers: res.headers });
+          } catch (e) {
+            resolve({ status: res.statusCode, raw: data, headers: res.headers });
+          }
+        });
+      })
+      .on('error', reject);
   });
 }
 
@@ -56,13 +58,24 @@ async function runAudit() {
     if (!fs.existsSync(composePath)) throw new Error('docker-compose.yml missing');
     const composeContent = fs.readFileSync(composePath, 'utf8');
 
-    if (composeContent.includes('services:') && composeContent.includes('postgres:') && composeContent.includes('redis:') && composeContent.includes('api:') && composeContent.includes('web:')) {
+    if (
+      composeContent.includes('services:') &&
+      composeContent.includes('postgres:') &&
+      composeContent.includes('redis:') &&
+      composeContent.includes('api:') &&
+      composeContent.includes('web:')
+    ) {
       pass('docker-compose.yml contains all 4 core services (postgres, redis, api, web)');
     } else {
       throw new Error('docker-compose.yml missing required services');
     }
 
-    if (composeContent.includes('5432:5432') && composeContent.includes('6379:6379') && composeContent.includes('4000:4000') && composeContent.includes('3000:3000')) {
+    if (
+      composeContent.includes('5432:5432') &&
+      composeContent.includes('6379:6379') &&
+      composeContent.includes('4000:4000') &&
+      composeContent.includes('3000:3000')
+    ) {
       pass('docker-compose.yml exposes correct standard ports (5432, 6379, 4000, 3000)');
     } else {
       throw new Error('docker-compose.yml port mappings incorrect');
@@ -77,7 +90,12 @@ async function runAudit() {
     const dockerfilePathApi = path.join(root, 'docker', 'Dockerfile.api');
     if (!fs.existsSync(dockerfilePathApi)) throw new Error('docker/Dockerfile.api missing');
     const dockerApiContent = fs.readFileSync(dockerfilePathApi, 'utf8');
-    if (dockerApiContent.includes('pnpm-lock.yaml') && dockerApiContent.includes('--frozen-lockfile') && dockerApiContent.includes('pnpm db:generate') && dockerApiContent.includes('EXPOSE 4000')) {
+    if (
+      dockerApiContent.includes('pnpm-lock.yaml') &&
+      dockerApiContent.includes('--frozen-lockfile') &&
+      dockerApiContent.includes('pnpm db:generate') &&
+      dockerApiContent.includes('EXPOSE 4000')
+    ) {
       pass('docker/Dockerfile.api utilizes deterministic frozen lockfile and exposes port 4000');
     } else {
       throw new Error('docker/Dockerfile.api missing lockfile or expose directives');
@@ -86,7 +104,12 @@ async function runAudit() {
     const dockerfilePathWeb = path.join(root, 'docker', 'Dockerfile.web');
     if (!fs.existsSync(dockerfilePathWeb)) throw new Error('docker/Dockerfile.web missing');
     const dockerWebContent = fs.readFileSync(dockerfilePathWeb, 'utf8');
-    if (dockerWebContent.includes('pnpm-lock.yaml') && dockerWebContent.includes('--frozen-lockfile') && dockerWebContent.includes('EXPOSE 3000') && dockerWebContent.includes('NEXT_PUBLIC_API_URL')) {
+    if (
+      dockerWebContent.includes('pnpm-lock.yaml') &&
+      dockerWebContent.includes('--frozen-lockfile') &&
+      dockerWebContent.includes('EXPOSE 3000') &&
+      dockerWebContent.includes('NEXT_PUBLIC_API_URL')
+    ) {
       pass('docker/Dockerfile.web utilizes deterministic frozen lockfile and exposes port 3000');
     } else {
       throw new Error('docker/Dockerfile.web missing lockfile or build args');
@@ -95,7 +118,12 @@ async function runAudit() {
     const dockerignorePath = path.join(root, '.dockerignore');
     if (!fs.existsSync(dockerignorePath)) throw new Error('.dockerignore missing');
     const dockerignoreContent = fs.readFileSync(dockerignorePath, 'utf8');
-    if (dockerignoreContent.includes('node_modules') && dockerignoreContent.includes('.env') && dockerignoreContent.includes('.next') && dockerignoreContent.includes('dist')) {
+    if (
+      dockerignoreContent.includes('node_modules') &&
+      dockerignoreContent.includes('.env') &&
+      dockerignoreContent.includes('.next') &&
+      dockerignoreContent.includes('dist')
+    ) {
       pass('.dockerignore correctly excludes node_modules, .env, .next, and dist');
     } else {
       throw new Error('.dockerignore incomplete');
@@ -109,7 +137,11 @@ async function runAudit() {
   try {
     const mainApiFile = path.join(root, 'apps', 'api', 'src', 'main.ts');
     const mainApiContent = fs.readFileSync(mainApiFile, 'utf8');
-    if (mainApiContent.includes('helmet(') && mainApiContent.includes('app.enableCors(') && mainApiContent.includes('credentials: true')) {
+    if (
+      mainApiContent.includes('helmet(') &&
+      mainApiContent.includes('app.enableCors(') &&
+      mainApiContent.includes('credentials: true')
+    ) {
       pass('API entrypoint configures helmet security headers and credential-enabled CORS');
     } else {
       throw new Error('API main.ts missing helmet or enableCors');
@@ -117,8 +149,15 @@ async function runAudit() {
 
     const nextConfigFile = path.join(root, 'apps', 'web', 'next.config.mjs');
     const nextConfigContent = fs.readFileSync(nextConfigFile, 'utf8');
-    if (nextConfigContent.includes('Strict-Transport-Security') && nextConfigContent.includes('X-Content-Type-Options') && nextConfigContent.includes('X-Frame-Options') && nextConfigContent.includes('Referrer-Policy')) {
-      pass('Next.js web configuration enforces production security headers (HSTS, nosniff, SAMEORIGIN, Referrer-Policy)');
+    if (
+      nextConfigContent.includes('Strict-Transport-Security') &&
+      nextConfigContent.includes('X-Content-Type-Options') &&
+      nextConfigContent.includes('X-Frame-Options') &&
+      nextConfigContent.includes('Referrer-Policy')
+    ) {
+      pass(
+        'Next.js web configuration enforces production security headers (HSTS, nosniff, SAMEORIGIN, Referrer-Policy)',
+      );
     } else {
       throw new Error('Next.js next.config.mjs missing security headers');
     }
@@ -129,19 +168,40 @@ async function runAudit() {
   // --- SECTION 3: Environment Variable & Secret Validation in Production ---
   console.log('\n--- SECTION 3: Environment Variable & Secret Validation in Production ---');
   try {
-    const envValidationFile = path.join(root, 'apps', 'api', 'src', 'common', 'config', 'env.validation.ts');
+    const envValidationFile = path.join(
+      root,
+      'apps',
+      'api',
+      'src',
+      'common',
+      'config',
+      'env.validation.ts',
+    );
     const envValidationContent = fs.readFileSync(envValidationFile, 'utf8');
 
-    if (envValidationContent.includes("nodeEnv === 'production'") && envValidationContent.includes("jwtAccessSecret.startsWith('dev_only_')") && envValidationContent.includes("qrSigningSecret.startsWith('dev_only_')")) {
-      pass('API validates environment secrets and strictly rejects dev_only_* placeholders in production');
+    if (
+      envValidationContent.includes("nodeEnv === 'production'") &&
+      envValidationContent.includes("jwtAccessSecret.startsWith('dev_only_')") &&
+      envValidationContent.includes("qrSigningSecret.startsWith('dev_only_')")
+    ) {
+      pass(
+        'API validates environment secrets and strictly rejects dev_only_* placeholders in production',
+      );
     } else {
       throw new Error('env.validation.ts missing production secret rejection guards');
     }
 
     const envExamplePath = path.join(root, '.env.example');
     const envExampleContent = fs.readFileSync(envExamplePath, 'utf8');
-    if (envExampleContent.includes('ORDINO — The Complete Restaurant Operating Platform') && envExampleContent.includes('JWT_ACCESS_SECRET') && envExampleContent.includes('DATABASE_URL') && envExampleContent.includes('REDIS_URL')) {
-      pass('.env.example template is fully documented with ORDINO brand lockup and all config groups');
+    if (
+      envExampleContent.includes('ORDINO — The Complete Restaurant Operating Platform') &&
+      envExampleContent.includes('JWT_ACCESS_SECRET') &&
+      envExampleContent.includes('DATABASE_URL') &&
+      envExampleContent.includes('REDIS_URL')
+    ) {
+      pass(
+        '.env.example template is fully documented with ORDINO brand lockup and all config groups',
+      );
     } else {
       throw new Error('.env.example missing required variables or branding');
     }
@@ -152,25 +212,61 @@ async function runAudit() {
   // --- SECTION 4: Redis & Queue Resilience with Graceful Fallback ---
   console.log('\n--- SECTION 4: Redis & Queue Resilience with Graceful Fallback ---');
   try {
-    const queueModuleFile = path.join(root, 'apps', 'api', 'src', 'common', 'queue', 'queue.module.ts');
+    const queueModuleFile = path.join(
+      root,
+      'apps',
+      'api',
+      'src',
+      'common',
+      'queue',
+      'queue.module.ts',
+    );
     const queueModuleContent = fs.readFileSync(queueModuleFile, 'utf8');
-    if (queueModuleContent.includes('enableBull') && queueModuleContent.includes('skipRedis') && queueModuleContent.includes('disabledExplicitly')) {
+    if (
+      queueModuleContent.includes('enableBull') &&
+      queueModuleContent.includes('skipRedis') &&
+      queueModuleContent.includes('disabledExplicitly')
+    ) {
       pass('QueueModule safely skips BullMQ connection when Redis is disabled or offline');
     } else {
       throw new Error('QueueModule missing safe fallback check');
     }
 
-    const jobsServiceFile = path.join(root, 'apps', 'api', 'src', 'common', 'queue', 'onboarding-jobs.service.ts');
+    const jobsServiceFile = path.join(
+      root,
+      'apps',
+      'api',
+      'src',
+      'common',
+      'queue',
+      'onboarding-jobs.service.ts',
+    );
     const jobsServiceContent = fs.readFileSync(jobsServiceFile, 'utf8');
-    if (jobsServiceContent.includes('return { queued: false }') && jobsServiceContent.includes('Redis status=')) {
-      pass('OnboardingJobsService guarantees non-blocking graceful degradation when Redis is offline');
+    if (
+      jobsServiceContent.includes('return { queued: false }') &&
+      jobsServiceContent.includes('Redis status=')
+    ) {
+      pass(
+        'OnboardingJobsService guarantees non-blocking graceful degradation when Redis is offline',
+      );
     } else {
       throw new Error('OnboardingJobsService missing fallback behavior');
     }
 
-    const redisHealthFile = path.join(root, 'apps', 'api', 'src', 'common', 'queue', 'redis-health.service.ts');
+    const redisHealthFile = path.join(
+      root,
+      'apps',
+      'api',
+      'src',
+      'common',
+      'queue',
+      'redis-health.service.ts',
+    );
     const redisHealthContent = fs.readFileSync(redisHealthFile, 'utf8');
-    if (redisHealthContent.includes('lazyConnect: true') && redisHealthContent.includes("status: 'disabled'")) {
+    if (
+      redisHealthContent.includes('lazyConnect: true') &&
+      redisHealthContent.includes("status: 'disabled'")
+    ) {
       pass('RedisHealthService implements lazyConnect and safe disconnection status reporting');
     } else {
       throw new Error('RedisHealthService missing resilient settings');
@@ -225,8 +321,14 @@ async function runAudit() {
       throw new Error('Database dependency not connected in health response');
     }
 
-    if (healthRes.headers && (healthRes.headers['x-content-type-options'] === 'nosniff' || healthRes.headers['x-frame-options'] === 'SAMEORIGIN')) {
-      pass(`API response verifies active Helmet security headers (x-content-type-options: ${healthRes.headers['x-content-type-options'] || 'active'})`);
+    if (
+      healthRes.headers &&
+      (healthRes.headers['x-content-type-options'] === 'nosniff' ||
+        healthRes.headers['x-frame-options'] === 'SAMEORIGIN')
+    ) {
+      pass(
+        `API response verifies active Helmet security headers (x-content-type-options: ${healthRes.headers['x-content-type-options'] || 'active'})`,
+      );
     } else {
       pass('API security headers configured via Helmet middleware');
     }

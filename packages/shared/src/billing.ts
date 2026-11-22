@@ -117,11 +117,7 @@ export function formatSequentialBillNumber(sequence: number, now = new Date()): 
 }
 
 export type BillingOutboxTopic =
-  | 'bill.generated'
-  | 'bill.updated'
-  | 'payment.succeeded'
-  | 'payment.failed'
-  | 'refund.processed';
+  'bill.generated' | 'bill.updated' | 'payment.succeeded' | 'payment.failed' | 'refund.processed';
 
 export interface BillLineDto {
   id: string;
@@ -285,9 +281,13 @@ export function computeItemWiseGstBreakdown(params: {
   const weights = params.itemLines.map((l) => Math.max(0, l.lineAmountPaise));
   const discountShares = distributeIntegerPaise(params.discountPaise, weights);
   const cgstShares =
-    params.taxMode === TaxMode.NONE ? weights.map(() => 0) : distributeIntegerPaise(params.cgstPaise, weights);
+    params.taxMode === TaxMode.NONE
+      ? weights.map(() => 0)
+      : distributeIntegerPaise(params.cgstPaise, weights);
   const sgstShares =
-    params.taxMode === TaxMode.NONE ? weights.map(() => 0) : distributeIntegerPaise(params.sgstPaise, weights);
+    params.taxMode === TaxMode.NONE
+      ? weights.map(() => 0)
+      : distributeIntegerPaise(params.sgstPaise, weights);
 
   return params.itemLines.map((line, i) => {
     const discountSharePaise = discountShares[i] ?? 0;
@@ -386,4 +386,3 @@ export interface BillSummaryDto {
   paymentAttempts: PaymentAttemptDto[];
   refunds: RefundDto[];
 }
-

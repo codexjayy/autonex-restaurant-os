@@ -54,14 +54,19 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
   const mockPrisma = {
     tenant: {
       findUnique: jest.fn().mockImplementation(({ where }) => {
-        if (where.id === mockTenantId) return Promise.resolve({ id: mockTenantId, name: 'Sagar Ratna' });
+        if (where.id === mockTenantId)
+          return Promise.resolve({ id: mockTenantId, name: 'Sagar Ratna' });
         return Promise.resolve(null);
       }),
     },
     outlet: {
       findFirst: jest.fn().mockImplementation(({ where }) => {
         if (where.id === mockOutletId) {
-          return Promise.resolve({ id: mockOutletId, name: 'Main Branch', timezone: 'Asia/Kolkata' });
+          return Promise.resolve({
+            id: mockOutletId,
+            name: 'Main Branch',
+            timezone: 'Asia/Kolkata',
+          });
         }
         return Promise.resolve(null);
       }),
@@ -139,10 +144,7 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ReportsService,
-        { provide: PrismaService, useValue: mockPrisma },
-      ],
+      providers: [ReportsService, { provide: PrismaService, useValue: mockPrisma }],
     }).compile();
 
     service = module.get<ReportsService>(ReportsService);
@@ -157,9 +159,9 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
         billNumber: 'BILL-001',
         status: BillStatus.PAID,
         subtotalPaise: 100000, // ₹1,000
-        discountPaise: 10000,  // ₹100
+        discountPaise: 10000, // ₹100
         refundedPaise: 0,
-        totalPaise: 94500,     // ₹945 (with GST)
+        totalPaise: 94500, // ₹945 (with GST)
         paidPaise: 94500,
         cgstPaise: 2250,
         sgstPaise: 2250,
@@ -175,8 +177,8 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
         billNumber: 'BILL-002',
         status: BillStatus.PAID,
         subtotalPaise: 50000, // ₹500
-        discountPaise: 5000,  // ₹50
-        refundedPaise: 5000,  // ₹50 refund
+        discountPaise: 5000, // ₹50
+        refundedPaise: 5000, // ₹50 refund
         totalPaise: 47250,
         paidPaise: 47250,
         cgstPaise: 1125,
@@ -305,8 +307,8 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
   it('1. correctly computes gross sales, discounts, refunds, and net sales', async () => {
     const res = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
     expect(res.grossSalesPaise).toBe(150000); // 100,000 + 50,000 = ₹1,500
-    expect(res.discountsPaise).toBe(15000);   // 10,000 + 5,000 = ₹150
-    expect(res.refundsPaise).toBe(5000);      // ₹50
+    expect(res.discountsPaise).toBe(15000); // 10,000 + 5,000 = ₹150
+    expect(res.refundsPaise).toBe(5000); // ₹50
     // Net sales = Gross (150,000) - Discounts (15,000) - Refunds (5,000) = 130,000 (₹1,300)
     expect(res.netSalesPaise).toBe(130000);
     expect(res.totalOrdersCount).toBe(2);
@@ -323,7 +325,7 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
   it('3. breaks down payments into cash, UPI, and card accurately', async () => {
     const res = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
     expect(res.paymentBreakdown.cashPaise).toBe(50000); // ₹500
-    expect(res.paymentBreakdown.upiPaise).toBe(44500);  // ₹445
+    expect(res.paymentBreakdown.upiPaise).toBe(44500); // ₹445
     expect(res.paymentBreakdown.cardPaise).toBe(47250); // ₹472.50
     expect(res.paymentBreakdown.totalCollectedPaise).toBe(50000 + 44500 + 47250);
   });

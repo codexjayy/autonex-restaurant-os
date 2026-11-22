@@ -8,13 +8,13 @@ Step-by-step setup guide for the **AutoNex Restaurant OS** monorepo (**Next.js +
 
 Ensure the following tools are installed on your machine:
 
-| Tool | Minimum / Recommended Version | Check Command |
-| :--- | :--- | :--- |
-| **Node.js** | `v20.11+` (LTS) | `node -v` |
-| **pnpm** *(recommended)* | `v9.x` (via Corepack) or `npm v10+` | `pnpm -v` |
-| **PostgreSQL** | `16.x` (via Docker or local install) | `psql --version` |
-| **Docker & Compose** | Docker `24+` & Compose `v2+` | `docker compose version` |
-| **Git** | `2.40+` | `git --version` |
+| Tool                     | Minimum / Recommended Version        | Check Command            |
+| :----------------------- | :----------------------------------- | :----------------------- |
+| **Node.js**              | `v20.11+` (LTS)                      | `node -v`                |
+| **pnpm** _(recommended)_ | `v9.x` (via Corepack) or `npm v10+`  | `pnpm -v`                |
+| **PostgreSQL**           | `16.x` (via Docker or local install) | `psql --version`         |
+| **Docker & Compose**     | Docker `24+` & Compose `v2+`         | `docker compose version` |
+| **Git**                  | `2.40+`                              | `git --version`          |
 
 Enable `pnpm` via Node's built-in Corepack if not installed:
 
@@ -252,11 +252,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-autonex}
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d autonex"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d autonex']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -264,14 +264,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: autonex_redis
-    profiles: ["scale"] # Optional: enable only for multi-replica WS / rate-limit testing
+    profiles: ['scale'] # Optional: enable only for multi-replica WS / rate-limit testing
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 5
@@ -287,7 +287,7 @@ services:
       DATABASE_URL: postgresql://autonex_app:autonex_app_pass@postgres:5432/autonex?schema=public
       DATABASE_MIGRATION_URL: postgresql://postgres:postgres@postgres:5432/autonex?schema=public
     ports:
-      - "4000:4000"
+      - '4000:4000'
     depends_on:
       postgres:
         condition: service_healthy
@@ -300,7 +300,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "3000:3000"
+      - '3000:3000'
     depends_on:
       - api
 
@@ -336,28 +336,28 @@ docker compose down -v
 ## 7. Common Setup Errors & Fixes
 
 - **Error 1: `P1001: Can't reach database server at localhost:5432` (or wrong password on Windows)**
-  - *Cause:* A local Windows/Mac PostgreSQL installation is already occupying port `5432`, intercepting connections meant for Docker.
-  - *Fix:* Stop the host Postgres service (`net stop postgresql-x64-16` in PowerShell Admin) or remap Docker's host port to `5433:5432` and update `DATABASE_URL` / `DATABASE_MIGRATION_URL` to `:5433`.
+  - _Cause:_ A local Windows/Mac PostgreSQL installation is already occupying port `5432`, intercepting connections meant for Docker.
+  - _Fix:_ Stop the host Postgres service (`net stop postgresql-x64-16` in PowerShell Admin) or remap Docker's host port to `5433:5432` and update `DATABASE_URL` / `DATABASE_MIGRATION_URL` to `:5433`.
 
 - **Error 2: Cross-tenant RLS tests pass unexpectedly (or RLS doesn't block leaked queries)**
-  - *Cause:* `DATABASE_URL` uses the `postgres` superuser (`BYPASSRLS`) instead of `autonex_app`, or `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` / `FORCE ROW LEVEL SECURITY` wasn't applied.
-  - *Fix:* Re-run Step 4 to ensure `autonex_app` has `NOSUPERUSER NOBYPASSRLS`, verify `DATABASE_URL` points to `autonex_app`, and run `pnpm --filter api test:rls`.
+  - _Cause:_ `DATABASE_URL` uses the `postgres` superuser (`BYPASSRLS`) instead of `autonex_app`, or `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` / `FORCE ROW LEVEL SECURITY` wasn't applied.
+  - _Fix:_ Re-run Step 4 to ensure `autonex_app` has `NOSUPERUSER NOBYPASSRLS`, verify `DATABASE_URL` points to `autonex_app`, and run `pnpm --filter api test:rls`.
 
 - **Error 3: `invalid input syntax for type uuid: ""` on Postgres RLS policy**
-  - *Cause:* Calling `current_setting('app.current_tenant_id', true)::uuid` when `SET LOCAL` wasn't set or was reset to `''`.
-  - *Fix:* Wrap the RLS expression with `NULLIF`: `NULLIF(current_setting('app.current_tenant_id', true), '')::uuid`, and run all tenant queries inside Prisma `$transaction`.
+  - _Cause:_ Calling `current_setting('app.current_tenant_id', true)::uuid` when `SET LOCAL` wasn't set or was reset to `''`.
+  - _Fix:_ Wrap the RLS expression with `NULLIF`: `NULLIF(current_setting('app.current_tenant_id', true), '')::uuid`, and run all tenant queries inside Prisma `$transaction`.
 
 - **Error 4: Customer QR scan on mobile phone fails to load menu or connect WebSocket**
-  - *Cause:* QR URLs point to `http://localhost:3000` / `:4000`, which resolves to the phone itself instead of your laptop.
-  - *Fix:* Find your machine's LAN IP (`ipconfig` on Windows / `ifconfig` on macOS), start Next/Nest bound to `0.0.0.0`, and set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, and `CORS_ORIGIN` to `http://<YOUR_LAN_IP>:3000` (and `:4000`).
+  - _Cause:_ QR URLs point to `http://localhost:3000` / `:4000`, which resolves to the phone itself instead of your laptop.
+  - _Fix:_ Find your machine's LAN IP (`ipconfig` on Windows / `ifconfig` on macOS), start Next/Nest bound to `0.0.0.0`, and set `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, and `CORS_ORIGIN` to `http://<YOUR_LAN_IP>:3000` (and `:4000`).
 
 - **Error 5: Razorpay webhook returns `400 Invalid Signature` locally**
-  - *Cause:* NestJS JSON body parser modifies the raw payload before HMAC verification.
-  - *Fix:* Enable `rawBody: true` in `NestFactory.create(AppModule, { rawBody: true })` and verify `req.rawBody` against `RAZORPAY_WEBHOOK_SECRET` using a public tunnel (`cloudflared tunnel --url http://localhost:4000`).
+  - _Cause:_ NestJS JSON body parser modifies the raw payload before HMAC verification.
+  - _Fix:_ Enable `rawBody: true` in `NestFactory.create(AppModule, { rawBody: true })` and verify `req.rawBody` against `RAZORPAY_WEBHOOK_SECRET` using a public tunnel (`cloudflared tunnel --url http://localhost:4000`).
 
 - **Error 6: `pnpm` blocked on Windows PowerShell (`running scripts is disabled`)**
-  - *Cause:* Windows default PowerShell execution policy restricts `.ps1` shims.
-  - *Fix:* Run once in PowerShell:
+  - _Cause:_ Windows default PowerShell execution policy restricts `.ps1` shims.
+  - _Fix:_ Run once in PowerShell:
     ```powershell
     Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
     ```

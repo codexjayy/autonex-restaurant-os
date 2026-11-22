@@ -12,4 +12,3 @@ import { KitchenModule } from '../kitchen/kitchen.module';
   exports: [ServiceRequestsService],
 })
 export class ServiceRequestsModule {}
-

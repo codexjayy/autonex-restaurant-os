@@ -324,4 +324,3 @@ describe('KitchenService — KDS Ticket Board, Acknowledgement & Transitions (Ph
     expect(prepAfterAck.order.acceptedAt).toBeTruthy();
   });
 });
-

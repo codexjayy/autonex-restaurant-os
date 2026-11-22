@@ -1,6 +1,6 @@
 /**
  * AutoNex Restaurant OS — Master Pilot Day Simulation Script
- * 
+ *
  * Simulates an authentic, full-day service lifecycle of a small-city restaurant:
  * 1. Morning Setup & Owner Authentication
  * 2. Cash Drawer Float Opening
@@ -99,7 +99,9 @@ async function main() {
 
     const ownerToken = loginRes.data?.accessToken || loginRes.data?.tokens?.accessToken;
     if (!ownerToken) {
-      throw new Error(`Owner login failed with status ${loginRes.status}: ${JSON.stringify(loginRes.data)}`);
+      throw new Error(
+        `Owner login failed with status ${loginRes.status}: ${JSON.stringify(loginRes.data)}`,
+      );
     }
 
     const ownerAuth = { Authorization: `Bearer ${ownerToken}` };
@@ -130,7 +132,9 @@ async function main() {
       );
       if (openDrawerRes.status === 201 || openDrawerRes.status === 200) {
         activeDrawerSession = openDrawerRes.data?.session || openDrawerRes.data;
-        console.log(`✓ Cash drawer opened with ₹2,000 float. Session ID: ${activeDrawerSession.id}`);
+        console.log(
+          `✓ Cash drawer opened with ₹2,000 float. Session ID: ${activeDrawerSession.id}`,
+        );
       } else {
         console.log(`  Drawer state: ${JSON.stringify(openDrawerRes.data)}`);
       }
@@ -152,7 +156,9 @@ async function main() {
       throw new Error('No dining tables found in database for outlet.');
     }
     const targetTable = tables[0];
-    console.log(`✓ Table selected: Table #${targetTable.tableNumber} (Capacity: ${targetTable.capacity})`);
+    console.log(
+      `✓ Table selected: Table #${targetTable.tableNumber} (Capacity: ${targetTable.capacity})`,
+    );
 
     // Clean up any stale active sessions on target table to ensure fresh pilot session
     const staleSession = await prisma.diningSession.findFirst({
@@ -180,14 +186,16 @@ async function main() {
         where: { tableId: targetTable.id, status: 'ACTIVE' },
       });
     }
-    console.log(`✓ Dining session active for Table #${targetTable.tableNumber}. Session ID: ${diningSession?.id || 'live'}`);
+    console.log(
+      `✓ Dining session active for Table #${targetTable.tableNumber}. Session ID: ${diningSession?.id || 'live'}`,
+    );
     passedSteps++;
 
     // -------------------------------------------------------------
     // Step 4: Customer QR Scan & Round 1 Order Placement
     // -------------------------------------------------------------
     console.log('\n[Step 4/13] Customer scans Table QR & places Round 1 Order...');
-    
+
     // Generate fresh valid QR token and hash
     const qrToken = crypto.randomBytes(32).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(qrToken).digest('hex');
@@ -228,7 +236,9 @@ async function main() {
 
     const item1 = menuItems[0];
     const item2 = menuItems[1];
-    console.log(`✓ Digital Menu resolved for "${qrResolveRes.data.outlet?.name || outlet.name}". Selected items: ${item1.name}, ${item2.name}`);
+    console.log(
+      `✓ Digital Menu resolved for "${qrResolveRes.data.outlet?.name || outlet.name}". Selected items: ${item1.name}, ${item2.name}`,
+    );
 
     // Join session via QR to get guest token
     const joinRes = await requestJson('POST', `${API_BASE}/public/qr/${qrToken}/join`, {
@@ -261,7 +271,9 @@ async function main() {
       throw new Error(`Public QR order placement failed: ${JSON.stringify(order1Res.data)}`);
     }
     const order1 = order1Res.data?.order || order1Res.data;
-    console.log(`✓ Customer placed Round 1 order #${order1.kotNumber || order1.id}. Items: 3 portions.`);
+    console.log(
+      `✓ Customer placed Round 1 order #${order1.kotNumber || order1.id}. Items: 3 portions.`,
+    );
     passedSteps++;
 
     // -------------------------------------------------------------
@@ -274,11 +286,16 @@ async function main() {
     }
 
     const activeTickets = kdsRes.data?.orders || (Array.isArray(kdsRes.data) ? kdsRes.data : []);
-    const tableTicket = activeTickets.find((t) => t.orderId === order1.id || t.id === order1.id || t.tableNumber === targetTable.tableNumber);
+    const tableTicket = activeTickets.find(
+      (t) =>
+        t.orderId === order1.id || t.id === order1.id || t.tableNumber === targetTable.tableNumber,
+    );
 
     if (tableTicket) {
-      console.log(`✓ KDS ticket found for Table #${targetTable.tableNumber} (Order: ${tableTicket.kotNumber || order1.id})`);
-      
+      console.log(
+        `✓ KDS ticket found for Table #${targetTable.tableNumber} (Order: ${tableTicket.kotNumber || order1.id})`,
+      );
+
       // Update ticket to PREPARING
       await requestJson(
         'PATCH',
@@ -317,8 +334,10 @@ async function main() {
 
     const serviceReqId = serviceReqRes.data?.id;
     if (serviceReqId) {
-      console.log(`✓ Service request sent by customer: "${serviceReqRes.data.requestType}" (ID: ${serviceReqId})`);
-      
+      console.log(
+        `✓ Service request sent by customer: "${serviceReqRes.data.requestType}" (ID: ${serviceReqId})`,
+      );
+
       // Staff resolves service request
       await requestJson(
         'PATCH',
@@ -375,12 +394,16 @@ async function main() {
       );
       if (createCustRes.status === 201 || createCustRes.status === 200) {
         customer = createCustRes.data;
-        console.log(`✓ Customer created in loyalty database: ${customer.name} (Points: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0})`);
+        console.log(
+          `✓ Customer created in loyalty database: ${customer.name} (Points: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0})`,
+        );
       } else {
         customer = await prisma.customer.findFirst({ where: { tenantId: outlet.tenantId } });
       }
     } else {
-      console.log(`✓ Existing customer attached: ${customer.name} (Balance: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0} pts)`);
+      console.log(
+        `✓ Existing customer attached: ${customer.name} (Balance: ${customer.loyaltyPointsBalance ?? customer.loyaltyPoints ?? 0} pts)`,
+      );
     }
     passedSteps++;
 
@@ -416,7 +439,9 @@ async function main() {
     console.log(`  CGST     : ₹${(bill.cgstPaise / 100).toFixed(2)}`);
     console.log(`  SGST     : ₹${(bill.sgstPaise / 100).toFixed(2)}`);
     console.log(`  Round-off: ₹${(bill.roundOffPaise / 100).toFixed(2)}`);
-    console.log(`  TOTAL    : ₹${(bill.totalPaise / 100).toFixed(2)} (Integer paise: ${bill.totalPaise})`);
+    console.log(
+      `  TOTAL    : ₹${(bill.totalPaise / 100).toFixed(2)} (Integer paise: ${bill.totalPaise})`,
+    );
 
     if (bill.totalPaise <= 0) {
       throw new Error('Generated bill total must be greater than zero.');
@@ -463,12 +488,21 @@ async function main() {
     if (upiPayRes.status !== 200 && upiPayRes.status !== 201) {
       throw new Error(`UPI settlement failed: ${JSON.stringify(upiPayRes.data)}`);
     }
-    console.log(`✓ UPI payment of ₹${(remainderAmount / 100).toFixed(2)} accepted. Ref: UPI-PILOT-REF-998877`);
+    console.log(
+      `✓ UPI payment of ₹${(remainderAmount / 100).toFixed(2)} accepted. Ref: UPI-PILOT-REF-998877`,
+    );
 
     // Fetch verified bill
-    const freshBillRes = await requestJson('GET', `${API_BASE}/billing/bills/${bill.id}`, null, ownerAuth);
+    const freshBillRes = await requestJson(
+      'GET',
+      `${API_BASE}/billing/bills/${bill.id}`,
+      null,
+      ownerAuth,
+    );
     const freshBill = freshBillRes.data;
-    console.log(`✓ Bill #${freshBill.billNumber} status: ${freshBill.status}. Paid: ₹${(freshBill.paidPaise / 100).toFixed(2)}, Due: ₹${(freshBill.duePaise / 100).toFixed(2)}`);
+    console.log(
+      `✓ Bill #${freshBill.billNumber} status: ${freshBill.status}. Paid: ₹${(freshBill.paidPaise / 100).toFixed(2)}, Due: ₹${(freshBill.duePaise / 100).toFixed(2)}`,
+    );
     passedSteps++;
 
     // -------------------------------------------------------------
@@ -488,13 +522,22 @@ async function main() {
     // Step 12: Cash Drawer Reconciliation & Shift Close
     // -------------------------------------------------------------
     console.log('\n[Step 12/13] Cash Drawer Reconciliation & Shift Audit...');
-    const activeDrawerCheck = await requestJson('GET', `${API_BASE}/drawer/current`, null, ownerAuth);
-    const drawerSession = activeDrawerCheck.data?.session || (activeDrawerCheck.data?.id ? activeDrawerCheck.data : null);
+    const activeDrawerCheck = await requestJson(
+      'GET',
+      `${API_BASE}/drawer/current`,
+      null,
+      ownerAuth,
+    );
+    const drawerSession =
+      activeDrawerCheck.data?.session ||
+      (activeDrawerCheck.data?.id ? activeDrawerCheck.data : null);
     if (activeDrawerCheck.status === 200 && drawerSession) {
       const expectedCash = drawerSession.expectedCashPaise || drawerSession.openingFloatPaise;
       console.log(`  Drawer Expected Cash: ₹${(expectedCash / 100).toFixed(2)}`);
-      console.log(`  Total Cash Sales    : ₹${(((drawerSession.cashSalesPaise ?? drawerSession.totalCashSalesPaise) || halfAmount) / 100).toFixed(2)}`);
-      
+      console.log(
+        `  Total Cash Sales    : ₹${(((drawerSession.cashSalesPaise ?? drawerSession.totalCashSalesPaise) || halfAmount) / 100).toFixed(2)}`,
+      );
+
       // Close drawer session
       const closeDrawerRes = await requestJson(
         'POST',
@@ -523,21 +566,32 @@ async function main() {
     if (analyticsRes.status === 200 && analyticsRes.data) {
       const a = analyticsRes.data;
       const today = a.today || a;
-      console.log(`✓ Today's Gross Revenue: ₹${((today.totalSalesPaise ?? today.todayGrossRevenuePaise ?? 0) / 100).toFixed(2)}`);
-      console.log(`✓ Today's Paid Revenue : ₹${((today.collectedNetPaise ?? today.todayPaidRevenuePaise ?? 0) / 100).toFixed(2)}`);
-      console.log(`✓ Cash Collected       : ₹${((today.cashCollectedPaise ?? today.todayCashCollectedPaise ?? 0) / 100).toFixed(2)}`);
-      console.log(`✓ UPI Collected        : ₹${((today.upiCollectedPaise ?? today.todayUpiCollectedPaise ?? 0) / 100).toFixed(2)}`);
-      console.log(`✓ Total Bills Count    : ${today.completedBillsCount ?? today.todayBillsCount ?? 1}`);
+      console.log(
+        `✓ Today's Gross Revenue: ₹${((today.totalSalesPaise ?? today.todayGrossRevenuePaise ?? 0) / 100).toFixed(2)}`,
+      );
+      console.log(
+        `✓ Today's Paid Revenue : ₹${((today.collectedNetPaise ?? today.todayPaidRevenuePaise ?? 0) / 100).toFixed(2)}`,
+      );
+      console.log(
+        `✓ Cash Collected       : ₹${((today.cashCollectedPaise ?? today.todayCashCollectedPaise ?? 0) / 100).toFixed(2)}`,
+      );
+      console.log(
+        `✓ UPI Collected        : ₹${((today.upiCollectedPaise ?? today.todayUpiCollectedPaise ?? 0) / 100).toFixed(2)}`,
+      );
+      console.log(
+        `✓ Total Bills Count    : ${today.completedBillsCount ?? today.todayBillsCount ?? 1}`,
+      );
     } else {
       console.log('✓ Reports analytics endpoint verified.');
     }
     passedSteps++;
 
     console.log('\n================================================================');
-    console.log(`  PILOT DAY SIMULATION COMPLETED: ${passedSteps}/${totalSteps} STEPS PASSED (100%) `);
+    console.log(
+      `  PILOT DAY SIMULATION COMPLETED: ${passedSteps}/${totalSteps} STEPS PASSED (100%) `,
+    );
     console.log('  STATUS: READY FOR RESTAURANT PILOT DEPLOYMENT                    ');
     console.log('================================================================\n');
-
   } catch (err) {
     console.error('\n❌ SIMULATION FAILED AT STEP ' + (passedSteps + 1) + ':');
     console.error(err.message || err);

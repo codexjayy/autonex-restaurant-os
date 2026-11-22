@@ -86,4 +86,3 @@ export class AssignWaiterDto {
   @IsString()
   waiterMembershipId?: string | null;
 }
-

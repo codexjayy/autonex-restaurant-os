@@ -1,9 +1,5 @@
 export type KdsConnectionMode =
-  | 'CONNECTING'
-  | 'LIVE_WS'
-  | 'POLLING_FALLBACK'
-  | 'OFFLINE'
-  | 'BLOCKED';
+  'CONNECTING' | 'LIVE_WS' | 'POLLING_FALLBACK' | 'OFFLINE' | 'BLOCKED';
 
 export {
   applyKdsEventToState,

@@ -19,11 +19,7 @@ import {
   requireOutletContext,
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import {
-  CreateCategoryDto,
-  ReorderCategoriesDto,
-  UpdateCategoryDto,
-} from './dto/category.dto';
+import { CreateCategoryDto, ReorderCategoriesDto, UpdateCategoryDto } from './dto/category.dto';
 import { CreateMenuItemDto, UpdateMenuItemDto } from './dto/menu-item.dto';
 import { PresignImageDto } from './dto/presign-image.dto';
 import { StockToggleDto } from './dto/stock-toggle.dto';
@@ -38,25 +34,13 @@ export class MenusController {
     private readonly mediaService: MediaService,
   ) {}
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-    StaffRole.KITCHEN,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
   @Get()
   getFullMenu(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.menusService.getFullMenu(principal);
   }
 
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-    StaffRole.KITCHEN,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
   @Get('categories')
   listCategories(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.menusService.listCategories(principal);
@@ -64,10 +48,7 @@ export class MenusController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post('categories')
-  createCategory(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CreateCategoryDto,
-  ) {
+  createCategory(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateCategoryDto) {
     return this.menusService.createCategory(principal, dto);
   }
 
@@ -101,10 +82,7 @@ export class MenusController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post('items')
-  createMenuItem(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CreateMenuItemDto,
-  ) {
+  createMenuItem(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateMenuItemDto) {
     return this.menusService.createMenuItem(principal, dto);
   }
 
@@ -149,10 +127,7 @@ export class MenusController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post('images/presign')
-  presignImage(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: PresignImageDto,
-  ) {
+  presignImage(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: PresignImageDto) {
     const ctx = requireOutletContext(principal);
     return this.mediaService.createPresignedUploadUrl(ctx.tenantId, dto);
   }
@@ -172,4 +147,3 @@ export class MenusController {
     return this.mediaService.uploadMenuItemImage(ctx.tenantId, file);
   }
 }
-

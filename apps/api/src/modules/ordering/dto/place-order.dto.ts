@@ -63,4 +63,3 @@ export class PlaceStaffOrderDto extends PlaceCustomerOrderDto {
   @IsBoolean()
   openIfAvailable?: boolean;
 }
-

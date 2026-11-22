@@ -262,4 +262,3 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(300)
   maintenanceMessage?: string;
 }
-

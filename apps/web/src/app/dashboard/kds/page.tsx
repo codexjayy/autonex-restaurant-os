@@ -84,8 +84,7 @@ interface AccessPauseDetails {
   trialDaysRemaining: number | null;
 }
 
-const WS_BASE_URL =
-  process.env.NEXT_PUBLIC_WS_URL || API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 
 const LOCALE_STORAGE_KEY = 'autonex_kds_locale';
 
@@ -162,7 +161,10 @@ function computeDaysLeft(targetIso?: string | null): number | null {
   return Math.max(0, Math.ceil(ms / (24 * 60 * 60 * 1000)));
 }
 
-function formatPrepStopwatch(createdAtIso: string, nowMs: number): {
+function formatPrepStopwatch(
+  createdAtIso: string,
+  nowMs: number,
+): {
   label: string;
   elapsedMinutes: number;
 } {
@@ -523,9 +525,7 @@ export default function KdsBoardPage() {
           params.set('since', syncStateRef.current.syncCursor);
         }
         const qs = params.toString();
-        const payload = await apiRequest<KdsBoardPayload>(
-          `/kds/orders${qs ? `?${qs}` : ''}`,
-        );
+        const payload = await apiRequest<KdsBoardPayload>(`/kds/orders${qs ? `?${qs}` : ''}`);
 
         consecutivePollErrorsRef.current = 0;
         kdsVerifiedRef.current = true;
@@ -712,9 +712,7 @@ export default function KdsBoardPage() {
   // Periodic reminder chime while unacknowledged NEW tickets sit on the board
   const unacknowledgedCount = useMemo(
     () =>
-      tickets.filter(
-        (tk) => tk.kitchenStatus === KitchenStatus.NEW && !tk.acknowledgedAt,
-      ).length,
+      tickets.filter((tk) => tk.kitchenStatus === KitchenStatus.NEW && !tk.acknowledgedAt).length,
     [tickets],
   );
 
@@ -857,22 +855,15 @@ export default function KdsBoardPage() {
     }
   };
 
-  const handleTransition = async (
-    orderId: string,
-    nextStatus: KitchenStatus,
-    reason?: string,
-  ) => {
+  const handleTransition = async (orderId: string, nextStatus: KitchenStatus, reason?: string) => {
     unlockAudio();
     setBusyOrderId(orderId);
     setBanner(null);
     try {
-      const res = await apiRequest<{ order: KdsTicketPayload }>(
-        `/kds/orders/${orderId}/status`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ status: nextStatus, ...(reason ? { reason } : {}) }),
-        },
-      );
+      const res = await apiRequest<{ order: KdsTicketPayload }>(`/kds/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus, ...(reason ? { reason } : {}) }),
+      });
       setSyncState((prev) => applySingleTicketUpdateToState(prev, res.order));
     } catch (err) {
       setBanner({
@@ -887,7 +878,11 @@ export default function KdsBoardPage() {
   const handleCancelTicket = async (ticket: KdsTicketPayload) => {
     const reason = window.prompt(t.cancelConfirmPrompt);
     if (reason === null) return;
-    await handleTransition(ticket.id, KitchenStatus.CANCELLED, reason.trim() || 'Cancelled by staff');
+    await handleTransition(
+      ticket.id,
+      KitchenStatus.CANCELLED,
+      reason.trim() || 'Cancelled by staff',
+    );
   };
 
   if (!ready || !session) {
@@ -1110,9 +1105,7 @@ export default function KdsBoardPage() {
                     <span>{st.label}</span>
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                        active
-                          ? 'bg-slate-950/30 text-white'
-                          : 'bg-slate-900 text-slate-400'
+                        active ? 'bg-slate-950/30 text-white' : 'bg-slate-900 text-slate-400'
                       }`}
                     >
                       {stCount}
@@ -1157,9 +1150,7 @@ export default function KdsBoardPage() {
                       <span>{tab.label}</span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs ${
-                          active
-                            ? 'bg-slate-950/35 text-white'
-                            : 'bg-slate-900 text-slate-300'
+                          active ? 'bg-slate-950/35 text-white' : 'bg-slate-900 text-slate-300'
                         }`}
                       >
                         {tab.count}
@@ -1387,11 +1378,7 @@ export default function KdsBoardPage() {
                   {/* Top status & delay urgency bar */}
                   <div
                     className={`h-1.5 w-full ${
-                      isUrgentDelay
-                        ? 'bg-rose-500'
-                        : isDelayed
-                          ? 'bg-amber-400'
-                          : style.stripeClass
+                      isUrgentDelay ? 'bg-rose-500' : isDelayed ? 'bg-amber-400' : style.stripeClass
                     }`}
                   />
 
@@ -1459,7 +1446,9 @@ export default function KdsBoardPage() {
                         {customerDisplay && (
                           <span className="inline-flex items-center gap-1 rounded bg-slate-800/90 px-2 py-0.5 font-semibold text-slate-200">
                             <User className="h-3 w-3 text-orange-400" />
-                            {ticket.customerName ? `${t.customerLabel}: ${ticket.customerName}` : customerDisplay}
+                            {ticket.customerName
+                              ? `${t.customerLabel}: ${ticket.customerName}`
+                              : customerDisplay}
                           </span>
                         )}
                         <span className="text-slate-400">
@@ -1565,9 +1554,7 @@ export default function KdsBoardPage() {
                                 {item.modifiersSnapshotJson.length > 0 && (
                                   <p className="mt-0.5 text-xs text-slate-300">
                                     +{' '}
-                                    {item.modifiersSnapshotJson
-                                      .map((m) => m.optionName)
-                                      .join(', ')}
+                                    {item.modifiersSnapshotJson.map((m) => m.optionName).join(', ')}
                                   </p>
                                 )}
                                 {item.prepNotes && (
@@ -1631,9 +1618,7 @@ export default function KdsBoardPage() {
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            void handleTransition(ticket.id, KitchenStatus.PREPARING)
-                          }
+                          onClick={() => void handleTransition(ticket.id, KitchenStatus.PREPARING)}
                           className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 text-sm font-extrabold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
                         >
                           <Flame className="h-5 w-5" />
@@ -1943,9 +1928,7 @@ function KotPrintModal({
                 </p>
               )}
               {item.prepNotes && (
-                <p className="pl-4 text-[11px] font-bold text-slate-800">
-                  NOTE: {item.prepNotes}
-                </p>
+                <p className="pl-4 text-[11px] font-bold text-slate-800">NOTE: {item.prepNotes}</p>
               )}
             </li>
           ))}

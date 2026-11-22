@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('ORDINO Dashboard Lucide Runtime Verification', () => {
-  test('authenticates owner and renders dashboard with all Lucide icons and zero chunk errors', async ({ page }) => {
+  test('authenticates owner and renders dashboard with all Lucide icons and zero chunk errors', async ({
+    page,
+  }) => {
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') {

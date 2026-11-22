@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  TENANT_SCOPED_MODELS,
-  TenantIsolationError,
-  applyTenantQueryGuard,
-} from './tenant-guard';
+import { TENANT_SCOPED_MODELS, TenantIsolationError, applyTenantQueryGuard } from './tenant-guard';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';
@@ -107,4 +103,3 @@ test('applyTenantQueryGuard preserves Role OR filters and blocks cross-tenant or
     TenantIsolationError,
   );
 });
-

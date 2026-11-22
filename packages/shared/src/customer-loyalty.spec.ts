@@ -1,10 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  CouponApplicableType,
-  CouponDiscountType,
-  ErrorCode,
-} from './enums';
+import { CouponApplicableType, CouponDiscountType, ErrorCode } from './enums';
 import {
   calculateCouponDiscount,
   calculateLoyaltyPointsEarned,
@@ -25,9 +21,15 @@ describe('Customer & Loyalty Shared Utilities', () => {
     });
 
     it('rejects invalid numbers', () => {
-      assert.throws(() => normalizeIndianPhone('1234567890'), { message: ErrorCode.INVALID_PHONE_NUMBER });
-      assert.throws(() => normalizeIndianPhone('98765'), { message: ErrorCode.INVALID_PHONE_NUMBER });
-      assert.throws(() => normalizeIndianPhone('abcdefghij'), { message: ErrorCode.INVALID_PHONE_NUMBER });
+      assert.throws(() => normalizeIndianPhone('1234567890'), {
+        message: ErrorCode.INVALID_PHONE_NUMBER,
+      });
+      assert.throws(() => normalizeIndianPhone('98765'), {
+        message: ErrorCode.INVALID_PHONE_NUMBER,
+      });
+      assert.throws(() => normalizeIndianPhone('abcdefghij'), {
+        message: ErrorCode.INVALID_PHONE_NUMBER,
+      });
     });
   });
 

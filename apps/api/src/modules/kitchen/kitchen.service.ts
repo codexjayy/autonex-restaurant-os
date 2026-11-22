@@ -300,7 +300,8 @@ export class KitchenService {
             ? { kitchenStatus: PrismaKitchenStatus.ACKNOWLEDGED }
             : {}),
           acknowledgedAt: existing.acknowledgedAt ?? now,
-          acknowledgedByMembershipId: existing.acknowledgedByMembershipId ?? ctx.membershipId ?? null,
+          acknowledgedByMembershipId:
+            existing.acknowledgedByMembershipId ?? ctx.membershipId ?? null,
         },
         include: KDS_TICKET_INCLUDE,
       });
@@ -512,4 +513,3 @@ export class KitchenService {
     }, ctx.tenantId);
   }
 }
-

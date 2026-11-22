@@ -733,7 +733,8 @@ export class TablesService {
       } catch {
         throw new BadRequestException({
           code: ErrorCode.INVALID_QR_TOKEN,
-          message: 'Active QR token cannot be decrypted. Please rotate or regenerate the table QR code.',
+          message:
+            'Active QR token cannot be decrypted. Please rotate or regenerate the table QR code.',
         });
       }
       return {
@@ -858,103 +859,109 @@ export class TablesService {
   async resolvePublicQr(rawToken: string) {
     const resolved = await this.verifyQrTokenAndGetTable(rawToken);
 
-    const { menuCategories, activeSession, outletSettings, outlet } = await this.prisma.runInTenantTx(async (tx) => {
-      const [categories, session, settings, outletRecord] = await Promise.all([
-        tx.category.findMany({
-          where: { outletId: resolved.outlet_id, isActive: true },
-          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            sortOrder: true,
-            translationsJson: true,
-            menuItems: {
-              where: { isActive: true },
-              orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-              select: {
-                id: true,
-                name: true,
-                description: true,
-                dietaryType: true,
-                basePricePaise: true,
-                originalPricePaise: true,
-                prepTimeMinutes: true,
-                gstRateBps: true,
-                taxMode: true,
-                imageUrl: true,
-                inStock: true,
-                sortOrder: true,
-                isBestseller: true,
-                isChefSpecial: true,
-                isRecommended: true,
-                isTodaySpecial: true,
-                allergens: true,
-                translationsJson: true,
-                modifierGroups: {
-                  orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-                  select: {
-                    id: true,
-                    name: true,
-                    selectionType: true,
-                    isRequired: true,
-                    minSelect: true,
-                    maxSelect: true,
-                    sortOrder: true,
-                    translationsJson: true,
-                    options: {
-                      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-                      select: {
-                        id: true,
-                        name: true,
-                        priceDeltaPaise: true,
-                        inStock: true,
-                        isDefault: true,
-                        sortOrder: true,
-                        translationsJson: true,
+    const { menuCategories, activeSession, outletSettings, outlet } =
+      await this.prisma.runInTenantTx(async (tx) => {
+        const [categories, session, settings, outletRecord] = await Promise.all([
+          tx.category.findMany({
+            where: { outletId: resolved.outlet_id, isActive: true },
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              sortOrder: true,
+              translationsJson: true,
+              menuItems: {
+                where: { isActive: true },
+                orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                select: {
+                  id: true,
+                  name: true,
+                  description: true,
+                  dietaryType: true,
+                  basePricePaise: true,
+                  originalPricePaise: true,
+                  prepTimeMinutes: true,
+                  gstRateBps: true,
+                  taxMode: true,
+                  imageUrl: true,
+                  inStock: true,
+                  sortOrder: true,
+                  isBestseller: true,
+                  isChefSpecial: true,
+                  isRecommended: true,
+                  isTodaySpecial: true,
+                  allergens: true,
+                  translationsJson: true,
+                  modifierGroups: {
+                    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                    select: {
+                      id: true,
+                      name: true,
+                      selectionType: true,
+                      isRequired: true,
+                      minSelect: true,
+                      maxSelect: true,
+                      sortOrder: true,
+                      translationsJson: true,
+                      options: {
+                        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+                        select: {
+                          id: true,
+                          name: true,
+                          priceDeltaPaise: true,
+                          inStock: true,
+                          isDefault: true,
+                          sortOrder: true,
+                          translationsJson: true,
+                        },
                       },
                     },
                   },
                 },
               },
             },
-          },
-        }),
-        tx.diningSession.findFirst({
-          where: {
-            tableId: resolved.table_id,
-            status: { not: DiningSessionStatus.CLOSED },
-          },
-          select: {
-            id: true,
-            status: true,
-            openedAt: true,
-          },
-        }),
-        tx.outletSettings?.findUnique
-          ? tx.outletSettings.findUnique({
-              where: { outletId: resolved.outlet_id },
-              select: {
-                qrOrderingEnabled: true,
-                serviceRequestsEnabled: true,
-                defaultLanguage: true,
-                coverImageUrl: true,
-                description: true,
-                openingHours: true,
-                isPureVeg: true,
-                themeColor: true,
-                socialLinksJson: true,
-              },
-            })
-          : Promise.resolve(null),
-        tx.outlet.findFirst({
-          where: { id: resolved.outlet_id },
-          select: { contactPhone: true },
-        }),
-      ]);
+          }),
+          tx.diningSession.findFirst({
+            where: {
+              tableId: resolved.table_id,
+              status: { not: DiningSessionStatus.CLOSED },
+            },
+            select: {
+              id: true,
+              status: true,
+              openedAt: true,
+            },
+          }),
+          tx.outletSettings?.findUnique
+            ? tx.outletSettings.findUnique({
+                where: { outletId: resolved.outlet_id },
+                select: {
+                  qrOrderingEnabled: true,
+                  serviceRequestsEnabled: true,
+                  defaultLanguage: true,
+                  coverImageUrl: true,
+                  description: true,
+                  openingHours: true,
+                  isPureVeg: true,
+                  themeColor: true,
+                  socialLinksJson: true,
+                },
+              })
+            : Promise.resolve(null),
+          tx.outlet.findFirst({
+            where: { id: resolved.outlet_id },
+            select: { contactPhone: true },
+          }),
+        ]);
 
-      return { menuCategories: categories, activeSession: session, outletSettings: settings, outlet: outletRecord };
-    }, resolved.tenant_id);
+        return {
+          menuCategories: categories,
+          activeSession: session,
+          outletSettings: settings,
+          outlet: outletRecord,
+        };
+      }, resolved.tenant_id);
 
     const orderingBlocked =
       resolved.tenant_status === 'LOCKED' ||

@@ -224,18 +224,17 @@ export default function BillingAndPaymentsPage() {
         stored?.user?.role === StaffRole.MANAGER ||
         stored?.user?.role === StaffRole.CASHIER;
 
-      const [billList, floorTables, outlets, analyticsData, menuData, drawerState] = await Promise.all([
-        apiRequest<BillSummaryDto[]>('/billing/bills?limit=100'),
-        apiRequest<FloorSessionTableDto[]>('/sessions'),
-        apiRequest<OutletRecordDto[]>('/outlets').catch(() => [] as OutletRecordDto[]),
-        staffCanFinance
-          ? getBillingAnalytics().catch(() => null)
-          : Promise.resolve(null),
-        apiRequest<{ categories: MenuCategoryDto[] }>('/menus').catch(() => ({
-          categories: [] as MenuCategoryDto[],
-        })),
-        getCurrentDrawerSession().catch(() => ({ active: false, session: null })),
-      ]);
+      const [billList, floorTables, outlets, analyticsData, menuData, drawerState] =
+        await Promise.all([
+          apiRequest<BillSummaryDto[]>('/billing/bills?limit=100'),
+          apiRequest<FloorSessionTableDto[]>('/sessions'),
+          apiRequest<OutletRecordDto[]>('/outlets').catch(() => [] as OutletRecordDto[]),
+          staffCanFinance ? getBillingAnalytics().catch(() => null) : Promise.resolve(null),
+          apiRequest<{ categories: MenuCategoryDto[] }>('/menus').catch(() => ({
+            categories: [] as MenuCategoryDto[],
+          })),
+          getCurrentDrawerSession().catch(() => ({ active: false, session: null })),
+        ]);
 
       setBills(billList);
       setTables(floorTables);
@@ -417,7 +416,9 @@ export default function BillingAndPaymentsPage() {
       (t) =>
         t.activeSession &&
         t.activeSession.orders.some(
-          (o) => o.kitchenStatus !== 'CANCELLED' && o.items.some((i) => i.status === 'ACTIVE' && i.quantity > 0),
+          (o) =>
+            o.kitchenStatus !== 'CANCELLED' &&
+            o.items.some((i) => i.status === 'ACTIVE' && i.quantity > 0),
         ) &&
         !billedSessionIds.has(t.activeSession.id),
     );
@@ -459,7 +460,11 @@ export default function BillingAndPaymentsPage() {
     for (const cat of menuCategories) {
       for (const item of cat.menuItems) {
         if (!item.isActive || !item.inStock) continue;
-        if (query && !item.name.toLowerCase().includes(query) && !cat.name.toLowerCase().includes(query)) {
+        if (
+          query &&
+          !item.name.toLowerCase().includes(query) &&
+          !cat.name.toLowerCase().includes(query)
+        ) {
           continue;
         }
         list.push({ ...item, categoryName: cat.name });
@@ -530,9 +535,7 @@ export default function BillingAndPaymentsPage() {
     setComposerOverrideReason('');
 
     if (opts?.editingBill) {
-      const matchingTable = tables.find(
-        (t) => t.activeSession?.id === opts.editingBill!.sessionId,
-      );
+      const matchingTable = tables.find((t) => t.activeSession?.id === opts.editingBill!.sessionId);
       setComposerTableId(matchingTable?.id ?? tables[0]?.id ?? '');
       setComposerEditingBillId(opts.editingBill.id);
       if (opts.editingBill.discountPaise > 0) {
@@ -589,9 +592,7 @@ export default function BillingAndPaymentsPage() {
 
       await modifySessionOrderItems(sessionId, orderId, {
         items: [{ orderItemId, quantity: Math.max(0, nextQuantity) }],
-        ...(orderKitchenStatus === 'PREPARING'
-          ? { reason: composerOverrideReason.trim() }
-          : {}),
+        ...(orderKitchenStatus === 'PREPARING' ? { reason: composerOverrideReason.trim() } : {}),
       });
 
       if (composerEditingBillId) {
@@ -601,9 +602,7 @@ export default function BillingAndPaymentsPage() {
       }
       await loadData();
     } catch (err) {
-      setComposerError(
-        err instanceof ApiError ? err.message : 'Unable to update item quantity.',
-      );
+      setComposerError(err instanceof ApiError ? err.message : 'Unable to update item quantity.');
     } finally {
       setBusyKey(null);
     }
@@ -887,7 +886,8 @@ export default function BillingAndPaymentsPage() {
   };
 
   const handleVerifyRazorpayCheckout = async () => {
-    if (!razorpayOrder?.mockCheckoutHint?.razorpaySignature || !razorpayOrder.gatewayOrderId) return;
+    if (!razorpayOrder?.mockCheckoutHint?.razorpaySignature || !razorpayOrder.gatewayOrderId)
+      return;
     setBusyKey(`rzp-verify:${razorpayOrder.gatewayOrderId}`);
     setFeedback(null);
     try {
@@ -1329,7 +1329,8 @@ export default function BillingAndPaymentsPage() {
                 Cash Drawer is Closed
               </p>
               <p className="text-xs text-amber-700">
-                Physical counter cash payments are locked until a shift float is opened. UPI and Card payments remain active.
+                Physical counter cash payments are locked until a shift float is opened. UPI and
+                Card payments remain active.
               </p>
             </div>
           </div>
@@ -1426,8 +1427,9 @@ export default function BillingAndPaymentsPage() {
                 Revenue, GST &amp; Collection Reports ({analytics.timezone})
               </h2>
               <p className="text-xs text-slate-500">
-                Lifetime collected net revenue: {formatInrFromPaise(analytics.allTime.totalNetCollectedPaise)}{' '}
-                across {analytics.allTime.totalPaidBillsCount} paid invoices.
+                Lifetime collected net revenue:{' '}
+                {formatInrFromPaise(analytics.allTime.totalNetCollectedPaise)} across{' '}
+                {analytics.allTime.totalPaidBillsCount} paid invoices.
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
@@ -1470,7 +1472,10 @@ export default function BillingAndPaymentsPage() {
                 {[...activeReportBuckets].reverse().map((bucket) => {
                   const pct = Math.min(
                     100,
-                    Math.round((Math.max(bucket.grossSalesPaise, bucket.netRevenuePaise) / maxBucketSales) * 100),
+                    Math.round(
+                      (Math.max(bucket.grossSalesPaise, bucket.netRevenuePaise) / maxBucketSales) *
+                        100,
+                    ),
                   );
                   return (
                     <tr key={bucket.key} className="hover:bg-slate-50/80">
@@ -1640,7 +1645,9 @@ export default function BillingAndPaymentsPage() {
                     </span>
                   )}
                   <span className="ml-2 text-xs font-medium text-slate-600">
-                    • {t.activeSession?.orders.filter((o) => o.kitchenStatus !== 'CANCELLED').length ?? 0}{' '}
+                    •{' '}
+                    {t.activeSession?.orders.filter((o) => o.kitchenStatus !== 'CANCELLED')
+                      .length ?? 0}{' '}
                     orders • Est.{' '}
                     <span className="font-semibold text-slate-900">
                       {formatInrFromPaise(
@@ -1836,7 +1843,9 @@ export default function BillingAndPaymentsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-xl font-bold text-slate-900">{selectedBill.billNumber}</h2>
+                      <h2 className="text-xl font-bold text-slate-900">
+                        {selectedBill.billNumber}
+                      </h2>
                       <span
                         className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                           getBillStatusBadge(selectedBill.status).className
@@ -1952,8 +1961,8 @@ export default function BillingAndPaymentsPage() {
                 {selectedBillNeedsSync && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 print:hidden">
                     <span>
-                      Orders on Table {selectedBill.tableNumber} changed after this bill was drafted.
-                      Sync to include latest items &amp; GST.
+                      Orders on Table {selectedBill.tableNumber} changed after this bill was
+                      drafted. Sync to include latest items &amp; GST.
                     </span>
                     <button
                       type="button"
@@ -1987,11 +1996,13 @@ export default function BillingAndPaymentsPage() {
                         {selectedBill.taxMode !== TaxMode.NONE && (
                           <>
                             <th className="px-2 py-2 text-right">
-                              CGST ({(selectedBill.gstRateBps / 200).toFixed(2).replace(/\.00$/, '')}
+                              CGST (
+                              {(selectedBill.gstRateBps / 200).toFixed(2).replace(/\.00$/, '')}
                               %)
                             </th>
                             <th className="px-2 py-2 text-right">
-                              SGST ({(selectedBill.gstRateBps / 200).toFixed(2).replace(/\.00$/, '')}
+                              SGST (
+                              {(selectedBill.gstRateBps / 200).toFixed(2).replace(/\.00$/, '')}
                               %)
                             </th>
                           </>
@@ -2076,7 +2087,9 @@ export default function BillingAndPaymentsPage() {
                 <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 p-4 text-sm">
                   <div className="flex justify-between text-slate-600">
                     <span>Items Subtotal</span>
-                    <span className="font-mono">{formatInrFromPaise(selectedBill.subtotalPaise)}</span>
+                    <span className="font-mono">
+                      {formatInrFromPaise(selectedBill.subtotalPaise)}
+                    </span>
                   </div>
                   {selectedBill.discountPaise > 0 && (
                     <div className="flex justify-between text-amber-800">
@@ -2127,7 +2140,9 @@ export default function BillingAndPaymentsPage() {
 
                   <div className="flex justify-between pt-1 text-xs font-medium text-emerald-700">
                     <span>Net Collected Payments</span>
-                    <span className="font-mono">{formatInrFromPaise(selectedBill.netPaidPaise)}</span>
+                    <span className="font-mono">
+                      {formatInrFromPaise(selectedBill.netPaidPaise)}
+                    </span>
                   </div>
                   {selectedBill.refundedPaise > 0 && (
                     <div className="flex justify-between text-xs font-medium text-rose-700">
@@ -2279,7 +2294,8 @@ export default function BillingAndPaymentsPage() {
                           className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          Confirm {formatInrFromPaise(effectivePayPaise)} ({paymentMethod.replace('_MANUAL', '')})
+                          Confirm {formatInrFromPaise(effectivePayPaise)} (
+                          {paymentMethod.replace('_MANUAL', '')})
                         </button>
                       </form>
                     ) : (
@@ -2292,8 +2308,8 @@ export default function BillingAndPaymentsPage() {
                               </p>
                               <p className="text-xs text-slate-600">
                                 Creates a server-verified Razorpay order for{' '}
-                                <strong>{formatInrFromPaise(effectivePayPaise)}</strong> and displays
-                                a scannable UPI QR code.
+                                <strong>{formatInrFromPaise(effectivePayPaise)}</strong> and
+                                displays a scannable UPI QR code.
                               </p>
                             </div>
                             <button
@@ -2346,7 +2362,8 @@ export default function BillingAndPaymentsPage() {
                                       DEMO — NOT A REAL TRANSACTION
                                     </div>
                                     <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-                                      Simulated Razorpay gateway environment for client demonstration. No real bank accounts or funds are involved.
+                                      Simulated Razorpay gateway environment for client
+                                      demonstration. No real bank accounts or funds are involved.
                                     </p>
                                   </div>
                                   <div className="flex flex-wrap gap-2">
@@ -2403,7 +2420,9 @@ export default function BillingAndPaymentsPage() {
                 {selectedBill.paymentAttempts.length === 0 ? (
                   <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
                     <Receipt className="mx-auto h-8 w-8 text-slate-300" />
-                    <p className="mt-2 text-xs font-semibold text-slate-700">No payment attempts recorded</p>
+                    <p className="mt-2 text-xs font-semibold text-slate-700">
+                      No payment attempts recorded
+                    </p>
                     <p className="mt-1 text-[11px] text-slate-500">
                       This bill is open and awaiting settlement via Cash, UPI Counter, or Card.
                     </p>
@@ -2518,8 +2537,7 @@ export default function BillingAndPaymentsPage() {
                     <div className="mt-3 space-y-2">
                       {billAuditLogs.map((entry) => {
                         const after = (entry.afterJson ?? {}) as Record<string, unknown>;
-                        const reasonText =
-                          typeof after.reason === 'string' ? after.reason : null;
+                        const reasonText = typeof after.reason === 'string' ? after.reason : null;
                         return (
                           <div
                             key={entry.id}
@@ -2660,9 +2678,7 @@ export default function BillingAndPaymentsPage() {
                       {composerTable.activeSession.orders
                         .filter((o) => o.kitchenStatus !== 'CANCELLED')
                         .map((order) => {
-                          const canModifyOrder = EDITABLE_KITCHEN_STATUSES.has(
-                            order.kitchenStatus,
-                          );
+                          const canModifyOrder = EDITABLE_KITCHEN_STATUSES.has(order.kitchenStatus);
                           return (
                             <div
                               key={order.id}
@@ -2689,8 +2705,9 @@ export default function BillingAndPaymentsPage() {
                                           {item.itemNameSnapshot}
                                         </p>
                                         <p className="text-[11px] text-slate-500">
-                                          {formatInrFromPaise(item.unitPricePaise)} × {item.quantity}{' '}
-                                          = {formatInrFromPaise(item.lineTotalPaise)}
+                                          {formatInrFromPaise(item.unitPricePaise)} ×{' '}
+                                          {item.quantity} ={' '}
+                                          {formatInrFromPaise(item.lineTotalPaise)}
                                         </p>
                                       </div>
 
@@ -3125,7 +3142,10 @@ export default function BillingAndPaymentsPage() {
       {/* Void Bill Modal */}
       {voidModalOpen && selectedBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:hidden">
-          <form onSubmit={handleVoidBill} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <form
+            onSubmit={handleVoidBill}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
             <h3 className="text-base font-bold text-rose-700">
               Void Bill — {selectedBill.billNumber}
             </h3>
@@ -3171,7 +3191,10 @@ export default function BillingAndPaymentsPage() {
       {/* Refund Modal */}
       {refundTargetAttemptId && selectedBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:hidden">
-          <form onSubmit={handleRefundSubmit} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <form
+            onSubmit={handleRefundSubmit}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
             <h3 className="text-base font-bold text-rose-700">Issue Refund</h3>
             <p className="mt-1 text-xs text-slate-500">
               Maximum refundable net collected balance on {selectedBill.billNumber}:{' '}

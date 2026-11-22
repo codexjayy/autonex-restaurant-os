@@ -4,10 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '@autonex/auth';
 
 function loadRootEnv() {
-  const candidates = [
-    resolve(process.cwd(), '.env'),
-    resolve(process.cwd(), '../../.env'),
-  ];
+  const candidates = [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../../.env')];
   for (const file of candidates) {
     try {
       const content = readFileSync(file, 'utf8');
@@ -17,7 +14,10 @@ function loadRootEnv() {
         const idx = line.indexOf('=');
         if (idx === -1) continue;
         const key = line.slice(0, idx).trim();
-        const val = line.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+        const val = line
+          .slice(idx + 1)
+          .trim()
+          .replace(/^["']|["']$/g, '');
         if (!(key in process.env)) {
           process.env[key] = val;
         }
@@ -146,4 +146,3 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
-

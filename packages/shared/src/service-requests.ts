@@ -146,11 +146,23 @@ export function mapKitchenStatusToCustomerLabel(
     case KitchenStatus.NEW:
       return lang === 'hi' ? 'ऑर्डर प्राप्त हुआ' : lang === 'gu' ? 'ઓર્ડર મળી ગયો છે' : 'Order Received';
     case KitchenStatus.ACKNOWLEDGED:
-      return lang === 'hi' ? 'रसोई ने स्वीकार किया' : lang === 'gu' ? 'રસોડા દ્વારા સ્વીકારાયેલ' : 'Accepted by Kitchen';
+      return lang === 'hi'
+        ? 'रसोई ने स्वीकार किया'
+        : lang === 'gu'
+          ? 'રસોડા દ્વારા સ્વીકારાયેલ'
+          : 'Accepted by Kitchen';
     case KitchenStatus.PREPARING:
-      return lang === 'hi' ? 'रसोई में बन रहा है' : lang === 'gu' ? 'રસોડામાં બની રહ્યું છે' : 'Preparing Fresh';
+      return lang === 'hi'
+        ? 'रसोई में बन रहा है'
+        : lang === 'gu'
+          ? 'રસોડામાં બની રહ્યું છે'
+          : 'Preparing Fresh';
     case KitchenStatus.READY:
-      return lang === 'hi' ? 'परोसने के लिए तैयार' : lang === 'gu' ? 'પીરસવા માટે તૈયાર' : 'Ready to Serve';
+      return lang === 'hi'
+        ? 'परोसने के लिए तैयार'
+        : lang === 'gu'
+          ? 'પીરસવા માટે તૈયાર'
+          : 'Ready to Serve';
     case KitchenStatus.SERVED:
       return lang === 'hi' ? 'परोसा गया' : lang === 'gu' ? 'પીરસવામાં આવ્યું' : 'Served at Table';
     case KitchenStatus.CANCELLED:

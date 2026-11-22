@@ -55,8 +55,8 @@ export function SubscriptionBanner() {
           <ShieldAlert className="h-5 w-5 shrink-0 text-rose-600" />
           <div>
             <span className="font-semibold">Account suspension scheduled after live service:</span>{' '}
-            New tables &amp; orders are paused. Finish active KDS tickets, settle open bills, and export
-            today&apos;s summary.
+            New tables &amp; orders are paused. Finish active KDS tickets, settle open bills, and
+            export today&apos;s summary.
           </div>
         </div>
         <Link
@@ -76,8 +76,8 @@ export function SubscriptionBanner() {
           <Lock className="h-5 w-5 shrink-0 text-rose-600" />
           <div>
             <span className="font-semibold">Read-only mode ({subscription.plan.name}):</span>{' '}
-            Subscription expired. Open tables can still finish KDS &amp; settle bills; renew your plan
-            to resume new QR &amp; staff orders.
+            Subscription expired. Open tables can still finish KDS &amp; settle bills; renew your
+            plan to resume new QR &amp; staff orders.
           </div>
         </div>
         <Link
@@ -96,7 +96,10 @@ export function SubscriptionBanner() {
         <div className="flex items-center gap-2.5">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <span className="font-semibold">Grace Period ({ev.graceDaysRemaining} day{ev.graceDaysRemaining === 1 ? '' : 's'} left):</span>{' '}
+            <span className="font-semibold">
+              Grace Period ({ev.graceDaysRemaining} day{ev.graceDaysRemaining === 1 ? '' : 's'}{' '}
+              left):
+            </span>{' '}
             Your {subscription.plan.name} period ended. Complete renewal to avoid read-only lock.
           </div>
         </div>
@@ -132,4 +135,3 @@ export function SubscriptionBanner() {
 
   return null;
 }
-

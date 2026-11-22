@@ -3,7 +3,7 @@
  * ORDINO — Platform-Independent Automated Database Backup Utility
  * Brand: ORDINO — Powered by AutoNex Technologies
  * Tagline: Every Order. Every Operation. One Platform.
- * 
+ *
  * Usage:
  *   node scripts/backup-db.cjs [backup_dir] [retention_days]
  */
@@ -27,7 +27,8 @@ const envFile = fs.existsSync(path.join(projectRoot, '.env'))
   ? path.join(projectRoot, '.env')
   : path.join(projectRoot, '.env.example');
 
-let dbUrl = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
+let dbUrl =
+  process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_ADMIN_URL || process.env.DATABASE_URL;
 
 if (!dbUrl && fs.existsSync(envFile)) {
   const envContent = fs.readFileSync(envFile, 'utf8');
@@ -85,7 +86,9 @@ function findPgDump() {
 
 const pgDumpBin = findPgDump();
 if (!pgDumpBin) {
-  console.error('Error: pg_dump executable not found on system PATH or default installation locations.');
+  console.error(
+    'Error: pg_dump executable not found on system PATH or default installation locations.',
+  );
   process.exit(1);
 }
 
@@ -93,13 +96,18 @@ console.log(`Executing pg_dump (${pgDumpBin}) in custom compressed archive forma
 const startTime = Date.now();
 
 const args = [
-  '-h', dbHost,
-  '-p', dbPort,
-  '-U', dbUser,
-  '-F', 'c',
+  '-h',
+  dbHost,
+  '-p',
+  dbPort,
+  '-U',
+  dbUser,
+  '-F',
+  'c',
   '-b',
   '-v',
-  '-f', backupFilePath,
+  '-f',
+  backupFilePath,
   dbName,
 ];
 
@@ -147,7 +155,7 @@ console.log(`  Manifest  : ${backupFileName}.json`);
 
 // Pruning old backups
 console.log(`\nPruning backups older than ${RETENTION_DAYS} days...`);
-const cutoffMs = Date.now() - (RETENTION_DAYS * 24 * 60 * 60 * 1000);
+const cutoffMs = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const files = fs.readdirSync(targetDir);
 for (const file of files) {
   if (file.endsWith('.dump') || file.endsWith('.json') || file.endsWith('.sql')) {

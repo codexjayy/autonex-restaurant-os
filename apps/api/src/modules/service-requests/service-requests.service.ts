@@ -18,10 +18,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { TablesService } from '../tables/tables.service';
 import { KitchenGateway } from '../kitchen/kitchen.gateway';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
-import {
-  CreateServiceRequestDto,
-  QueryServiceRequestsDto,
-} from './dto/service-request.dto';
+import { CreateServiceRequestDto, QueryServiceRequestsDto } from './dto/service-request.dto';
 
 @Injectable()
 export class ServiceRequestsService {
@@ -146,7 +143,11 @@ export class ServiceRequestsService {
       });
 
       // 5. If BILL request, update session & table status to BILL_REQUESTED if active
-      if (dto.type === ServiceRequestType.BILL && session && session.status === DiningSessionStatus.ACTIVE) {
+      if (
+        dto.type === ServiceRequestType.BILL &&
+        session &&
+        session.status === DiningSessionStatus.ACTIVE
+      ) {
         await tx.diningSession.update({
           where: { id: session.id },
           data: {
@@ -231,11 +232,7 @@ export class ServiceRequestsService {
   /**
    * Staff endpoint to list active and historical service requests for an outlet.
    */
-  async listStaffRequests(
-    tenantId: string,
-    outletId: string,
-    query: QueryServiceRequestsDto,
-  ) {
+  async listStaffRequests(tenantId: string, outletId: string, query: QueryServiceRequestsDto) {
     return this.prisma.runInTenantTx(async (tx) => {
       const where: Prisma.ServiceRequestWhereInput = {
         outletId,
@@ -247,9 +244,7 @@ export class ServiceRequestsService {
         tx.serviceRequest.count({ where }),
         tx.serviceRequest.findMany({
           where,
-          orderBy: [
-            { createdAt: 'desc' },
-          ],
+          orderBy: [{ createdAt: 'desc' }],
           take: query.limit ?? 50,
           skip: query.offset ?? 0,
           include: {
@@ -297,12 +292,7 @@ export class ServiceRequestsService {
   /**
    * Staff accepts an incoming service request ("Staff on the Way").
    */
-  async acceptRequest(
-    tenantId: string,
-    outletId: string,
-    requestId: string,
-    membershipId: string,
-  ) {
+  async acceptRequest(tenantId: string, outletId: string, requestId: string, membershipId: string) {
     return this.prisma.runInTenantTx(async (tx) => {
       const existing = await tx.serviceRequest.findFirst({
         where: { id: requestId, outletId },
@@ -387,8 +377,7 @@ export class ServiceRequestsService {
       }
 
       const isResolved =
-        status === ServiceRequestStatus.COMPLETED ||
-        status === ServiceRequestStatus.CANCELLED;
+        status === ServiceRequestStatus.COMPLETED || status === ServiceRequestStatus.CANCELLED;
 
       const updated = await tx.serviceRequest.update({
         where: { id: requestId },

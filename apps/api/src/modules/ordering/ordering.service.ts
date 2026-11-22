@@ -294,10 +294,7 @@ export class OrderingService {
         }
       }
 
-      const modifierDeltaPaise = selectedOptions.reduce(
-        (sum, opt) => sum + opt.priceDeltaPaise,
-        0,
-      );
+      const modifierDeltaPaise = selectedOptions.reduce((sum, opt) => sum + opt.priceDeltaPaise, 0);
       const unitPricePaise = dbItem.basePricePaise + modifierDeltaPaise;
       if (!Number.isInteger(unitPricePaise) || unitPricePaise < 0) {
         throw new BadRequestException({
@@ -330,10 +327,7 @@ export class OrderingService {
       });
     }
 
-    if (
-      dto.expectedSubtotalPaise !== undefined &&
-      dto.expectedSubtotalPaise !== subtotalPaise
-    ) {
+    if (dto.expectedSubtotalPaise !== undefined && dto.expectedSubtotalPaise !== subtotalPaise) {
       throw new ConflictException({
         code: ErrorCode.STALE_MENU_PRICE,
         message:
@@ -578,9 +572,7 @@ export class OrderingService {
           ? computeSessionBalanceSummary(activeSession.orders, gstRateBps)
           : null;
         const lifecycleStage = activeSession
-          ? mapSessionStatusToStage(
-              activeSession.status as unknown as SharedDiningSessionStatus,
-            )
+          ? mapSessionStatusToStage(activeSession.status as unknown as SharedDiningSessionStatus)
           : 'AVAILABLE';
         const readyToServeCount = activeSession
           ? activeSession.orders.filter((o) => o.kitchenStatus === PrismaKitchenStatus.READY).length
@@ -591,23 +583,25 @@ export class OrderingService {
             ).length
           : 0;
         const rawActiveBill =
-          (activeSession as {
-            bills?: Array<{
-              id: string;
-              billNumber: string;
-              status: string;
-              subtotalPaise: number;
-              discountPaise: number;
-              taxMode: string;
-              gstRateBps: number;
-              cgstPaise: number;
-              sgstPaise: number;
-              roundOffPaise: number;
-              totalPaise: number;
-              paidPaise: number;
-              refundedPaise: number;
-            }>;
-          } | null)?.bills?.[0] ?? null;
+          (
+            activeSession as {
+              bills?: Array<{
+                id: string;
+                billNumber: string;
+                status: string;
+                subtotalPaise: number;
+                discountPaise: number;
+                taxMode: string;
+                gstRateBps: number;
+                cgstPaise: number;
+                sgstPaise: number;
+                roundOffPaise: number;
+                totalPaise: number;
+                paidPaise: number;
+                refundedPaise: number;
+              }>;
+            } | null
+          )?.bills?.[0] ?? null;
         const activeBill = rawActiveBill
           ? {
               ...rawActiveBill,
@@ -876,7 +870,10 @@ export class OrderingService {
           tenantId: ctx.tenantId,
           actorUserId: ctx.userId,
           actorRole: ctx.role,
-          action: status === GuestJoinStatus.APPROVED ? 'SESSION_GUEST_APPROVED' : 'SESSION_GUEST_REVOKED',
+          action:
+            status === GuestJoinStatus.APPROVED
+              ? 'SESSION_GUEST_APPROVED'
+              : 'SESSION_GUEST_REVOKED',
           entityType: 'SessionGuest',
           entityId: guest.id,
           beforeJson: { status: guest.status },

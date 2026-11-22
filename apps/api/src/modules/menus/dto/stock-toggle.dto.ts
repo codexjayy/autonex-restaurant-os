@@ -4,4 +4,3 @@ export class StockToggleDto {
   @IsBoolean()
   inStock!: boolean;
 }
-

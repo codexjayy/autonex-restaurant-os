@@ -10,10 +10,10 @@
 
 Local Indian restaurants rely on handwritten pads, shouted orders, and manual calculators. During lunch (12–3 PM) and weekend dinner rush (7–11 PM), this breaks down:
 
-- **Lost or misread KOTs:** Handwritten slips get smudged, lost, or misread—causing wrong spice levels, missed prep notes (*Jain / no onion-garlic*), or forgotten dishes.
-- **Missed add-on orders:** Diners add items mid-meal (*"2 butter naan aur"*). Busy waiters forget verbal add-ons, leading to kitchen delays or unbilled food.
+- **Lost or misread KOTs:** Handwritten slips get smudged, lost, or misread—causing wrong spice levels, missed prep notes (_Jain / no onion-garlic_), or forgotten dishes.
+- **Missed add-on orders:** Diners add items mid-meal (_"2 butter naan aur"_). Busy waiters forget verbal add-ons, leading to kitchen delays or unbilled food.
 - **Late out-of-stock updates:** Guests order an unavailable dish and find out 10 minutes later, causing frustration and rework.
-- **Slow billing & table turnaround:** Manual totaling delays bills (*"Bhaiya, bill le aao"*), causes math mistakes, and keeps tables occupied longer.
+- **Slow billing & table turnaround:** Manual totaling delays bills (_"Bhaiya, bill le aao"_), causes math mistakes, and keeps tables occupied longer.
 - **No day-end clarity:** Owners lack a fast daily view of total orders, Cash vs. UPI split, and top-selling items at closing.
 
 ---
@@ -30,23 +30,26 @@ Local Indian restaurants rely on handwritten pads, shouted orders, and manual ca
 ## 3. Core User Flows
 
 ### Flow A: Customer Ordering (QR Scan → KOT)
+
 - Customer scans the table **QR code** using their phone camera, Google Lens, or UPI scanner.
 - Mobile web menu opens instantly (no app install, no OTP login) with **Table #** auto-linked to an active session.
-- Customer filters **Veg / Non-Veg**, adds items with short notes (*less spicy*, *extra butter*), and taps **Place Order**.
+- Customer filters **Veg / Non-Veg**, adds items with short notes (_less spicy_, _extra butter_), and taps **Place Order**.
 - Waiters can add items to the same table session via **Staff Mode** for guests who prefer ordering verbally.
 - Order saves to the running session and sends an instant KOT to the kitchen; mid-meal add-ons append to the same bill.
 
 ### Flow B: Kitchen Receiving & Prep (KOT → Ready)
+
 - New KOT appears on the **Kitchen Display Screen (KDS)** with a sound chime (plus optional thermal print), showing Table #, time, quantities, and prep notes.
 - Repeat orders from an active table appear clearly tagged **`ADD-ON`** under that Table #.
 - Kitchen taps **Preparing** when cooking starts and **Ready** when plated.
 - Waiter/Counter view updates to **Ready** immediately for pickup and serving.
 
 ### Flow C: Billing & Settlement (Bill Request → Table Reset)
+
 - Customer taps **Request Bill** on their phone (or asks the waiter/cashier).
 - System merges all order rounds into one itemized bill: Subtotal, **CGST + SGST** (e.g., 5%), and optional cashier discount.
 - Customer pays via **UPI** (dynamic QR / UPI app intent for exact amount) or **Cash / Card at Counter**.
-- UPI auto-confirms via gateway (with a manual *Confirm UPI* cashier fallback if webhooks lag); Cash/Card is marked **Paid** by the cashier.
+- UPI auto-confirms via gateway (with a manual _Confirm UPI_ cashier fallback if webhooks lag); Cash/Card is marked **Paid** by the cashier.
 - Digital receipt appears (with optional thermal print) and the table resets to **Available**.
 
 ---
@@ -94,13 +97,15 @@ Local Indian restaurants rely on handwritten pads, shouted orders, and manual ca
 ## 8. Assumptions and Risks
 
 ### Assumptions
+
 - Most dine-in guests have a smartphone with 4G/Wi-Fi and know QR scanning via everyday UPI usage.
 - Outlets have basic Wi-Fi/4G and at least one Android tablet, phone, or PC for kitchen and counter.
 - Waiters will assist elderly or non-tech-savvy diners using Staff Mode.
 - Outlets use a single menu and standard GST structure (e.g., 5% GST without ITC).
 
 ### Risks & Mitigations
+
 - **Weak Wi-Fi in kitchen/basement:** Use lightweight payloads, mobile hotspot fallback, and a loud offline banner if KDS disconnects so orders aren't silently missed.
-- **Prank/accidental QR orders:** Add a *Confirm Order* step, pre-prep staff cancellation, and an optional 4-digit table PIN / waiter-approve toggle.
+- **Prank/accidental QR orders:** Add a _Confirm Order_ step, pre-prep staff cancellation, and an optional 4-digit table PIN / waiter-approve toggle.
 - **UPI webhook delays during evening rush:** Allow cashier verification via counter UPI soundbox/SMS to mark **Paid (UPI)** manually and keep tables moving.
 - **Staff hesitation during peak hours:** Use large touch targets, Veg/Non-Veg icons, and max 2–3 taps per action for < 15-minute staff onboarding.

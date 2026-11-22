@@ -30,15 +30,7 @@ import {
   getCustomerDashboardMetrics,
   ensureFreshAccessToken,
 } from '@/lib/api-client';
-import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Label,
-} from '@autonex/ui';
+import { Alert, AlertDescription, Badge, Button, Card, Input, Label } from '@autonex/ui';
 import {
   AlertCircle,
   Award,
@@ -163,15 +155,21 @@ export default function CustomersDashboardPage() {
     clearMessages();
     try {
       await ensureFreshAccessToken();
-      const [metricsData, customersData, loyaltyData, couponsData, feedbackSummaryData, feedbackListData] =
-        await Promise.all([
-          getCustomerDashboardMetrics().catch(() => null),
-          listCustomers({ search: searchQuery }).catch(() => ({ total: 0, items: [] })),
-          getLoyaltyConfig().catch(() => null),
-          listCoupons().catch(() => []),
-          getFeedbackSummary().catch(() => null),
-          listFeedback().catch(() => ({ total: 0, items: [] })),
-        ]);
+      const [
+        metricsData,
+        customersData,
+        loyaltyData,
+        couponsData,
+        feedbackSummaryData,
+        feedbackListData,
+      ] = await Promise.all([
+        getCustomerDashboardMetrics().catch(() => null),
+        listCustomers({ search: searchQuery }).catch(() => ({ total: 0, items: [] })),
+        getLoyaltyConfig().catch(() => null),
+        listCoupons().catch(() => []),
+        getFeedbackSummary().catch(() => null),
+        listFeedback().catch(() => ({ total: 0, items: [] })),
+      ]);
 
       if (metricsData) setMetrics(metricsData);
       setCustomers(customersData.items || []);
@@ -245,7 +243,9 @@ export default function CustomersDashboardPage() {
       await updateCustomerConsent(selectedCustomer.id, { marketingConsent: nextConsent });
       setSelectedCustomer({ ...selectedCustomer, marketingConsent: nextConsent });
       setCustomers((prev) =>
-        prev.map((c) => (c.id === selectedCustomer.id ? { ...c, marketingConsent: nextConsent } : c)),
+        prev.map((c) =>
+          c.id === selectedCustomer.id ? { ...c, marketingConsent: nextConsent } : c,
+        ),
       );
       setActionSuccess(`Marketing consent ${nextConsent ? 'enabled' : 'disabled'}`);
     } catch (err: unknown) {
@@ -388,7 +388,8 @@ export default function CustomersDashboardPage() {
               </Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Making Small Cities Digital — Build customer retention, loyalty rewards, and branded dining feedback.
+              Making Small Cities Digital — Build customer retention, loyalty rewards, and branded
+              dining feedback.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -656,7 +657,10 @@ export default function CustomersDashboardPage() {
                                 Opted In
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                              <Badge
+                                variant="outline"
+                                className="text-muted-foreground text-[10px]"
+                              >
                                 Opted Out
                               </Badge>
                             )}
@@ -690,9 +694,12 @@ export default function CustomersDashboardPage() {
             <Card className="p-6 border border-border">
               <div className="flex items-center justify-between border-b border-border pb-4 mb-6">
                 <div>
-                  <h2 className="text-lg font-bold text-foreground">Loyalty Rewards Configuration</h2>
+                  <h2 className="text-lg font-bold text-foreground">
+                    Loyalty Rewards Configuration
+                  </h2>
                   <p className="text-sm text-muted-foreground">
-                    Define point earning rules, minimum order values, and redemption limits for customers.
+                    Define point earning rules, minimum order values, and redemption limits for
+                    customers.
                   </p>
                 </div>
                 <Badge
@@ -717,7 +724,9 @@ export default function CustomersDashboardPage() {
                   <input
                     type="checkbox"
                     checked={loyaltyForm.isEnabled}
-                    onChange={(e) => setLoyaltyForm({ ...loyaltyForm, isEnabled: e.target.checked })}
+                    onChange={(e) =>
+                      setLoyaltyForm({ ...loyaltyForm, isEnabled: e.target.checked })
+                    }
                     className="h-5 w-5 rounded border-border text-primary focus:ring-primary"
                   />
                 </div>
@@ -780,7 +789,8 @@ export default function CustomersDashboardPage() {
                       className="mt-1"
                     />
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      1 point = ₹{loyaltyForm.redemptionValuePaisePerPoint / 100} discount at billing.
+                      1 point = ₹{loyaltyForm.redemptionValuePaisePerPoint / 100} discount at
+                      billing.
                     </p>
                   </div>
 
@@ -843,7 +853,8 @@ export default function CustomersDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold text-foreground">Discount Coupons & Vouchers</h2>
                 <p className="text-sm text-muted-foreground">
-                  Create flat amount or percentage discounts with usage rules and customer targeting.
+                  Create flat amount or percentage discounts with usage rules and customer
+                  targeting.
                 </p>
               </div>
               <Button onClick={() => setCreateCouponOpen(true)} className="gap-2">
@@ -855,11 +866,15 @@ export default function CustomersDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {coupons.length === 0 ? (
                 <Card className="col-span-full p-8 text-center text-muted-foreground">
-                  No coupons created yet. Click &quot;Create Coupon&quot; to offer instant discounts to your guests.
+                  No coupons created yet. Click &quot;Create Coupon&quot; to offer instant discounts
+                  to your guests.
                 </Card>
               ) : (
                 coupons.map((c) => (
-                  <Card key={c.id} className="p-4 border border-border flex flex-col justify-between">
+                  <Card
+                    key={c.id}
+                    className="p-4 border border-border flex flex-col justify-between"
+                  >
                     <div>
                       <div className="flex items-center justify-between">
                         <Badge
@@ -911,8 +926,8 @@ export default function CustomersDashboardPage() {
                             {c.applicableType === CouponApplicableType.FIRST_ORDER_ONLY
                               ? 'First-Time Guests Only'
                               : c.applicableType === CouponApplicableType.REPEAT_CUSTOMER_ONLY
-                              ? 'Repeat Guests Only'
-                              : 'All Customers'}
+                                ? 'Repeat Guests Only'
+                                : 'All Customers'}
                           </span>
                         </div>
                         <div className="flex justify-between">
@@ -960,7 +975,9 @@ export default function CustomersDashboardPage() {
                       <Star
                         key={s}
                         className={`h-4 w-4 ${
-                          s <= Math.round(feedbackSummary.averageOverall) ? 'fill-current' : 'opacity-30'
+                          s <= Math.round(feedbackSummary.averageOverall)
+                            ? 'fill-current'
+                            : 'opacity-30'
                         }`}
                       />
                     ))}
@@ -970,15 +987,19 @@ export default function CustomersDashboardPage() {
                 <Card className="p-4 bg-card/60 backdrop-blur">
                   <div className="text-xs font-medium text-muted-foreground">Food & Taste</div>
                   <div className="mt-2 text-2xl font-bold">
-                    {feedbackSummary.averageFood.toFixed(1)} <span className="text-sm font-normal text-muted-foreground">/ 5</span>
+                    {feedbackSummary.averageFood.toFixed(1)}{' '}
+                    <span className="text-sm font-normal text-muted-foreground">/ 5</span>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Quality & culinary delight</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Quality & culinary delight
+                  </p>
                 </Card>
 
                 <Card className="p-4 bg-card/60 backdrop-blur">
                   <div className="text-xs font-medium text-muted-foreground">Service & Staff</div>
                   <div className="mt-2 text-2xl font-bold">
-                    {feedbackSummary.averageService.toFixed(1)} <span className="text-sm font-normal text-muted-foreground">/ 5</span>
+                    {feedbackSummary.averageService.toFixed(1)}{' '}
+                    <span className="text-sm font-normal text-muted-foreground">/ 5</span>
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">Promptness & courtesy</p>
                 </Card>
@@ -986,7 +1007,9 @@ export default function CustomersDashboardPage() {
                 <Card className="p-4 bg-card/60 backdrop-blur">
                   <div className="text-xs font-medium text-muted-foreground">Dining Ambience</div>
                   <div className="mt-2 text-2xl font-bold">
-                    {feedbackSummary.averageAmbience ? feedbackSummary.averageAmbience.toFixed(1) : '—'}{' '}
+                    {feedbackSummary.averageAmbience
+                      ? feedbackSummary.averageAmbience.toFixed(1)
+                      : '—'}{' '}
                     <span className="text-sm font-normal text-muted-foreground">/ 5</span>
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">Cleanliness & atmosphere</p>
@@ -1002,7 +1025,8 @@ export default function CustomersDashboardPage() {
               <div className="divide-y divide-border">
                 {feedbackList.length === 0 ? (
                   <div className="p-8 text-center text-muted-foreground text-sm">
-                    No customer feedback received yet. Guests can submit reviews via their digital QR menu after dining.
+                    No customer feedback received yet. Guests can submit reviews via their digital
+                    QR menu after dining.
                   </div>
                 ) : (
                   feedbackList.map((f) => (
@@ -1040,10 +1064,22 @@ export default function CustomersDashboardPage() {
                       )}
 
                       <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                        <span>Food: <strong>{f.foodRating}★</strong></span>
-                        <span>Service: <strong>{f.serviceRating}★</strong></span>
-                        {f.ambienceRating && <span>Ambience: <strong>{f.ambienceRating}★</strong></span>}
-                        <span className="ml-auto">{new Date(f.submittedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+                        <span>
+                          Food: <strong>{f.foodRating}★</strong>
+                        </span>
+                        <span>
+                          Service: <strong>{f.serviceRating}★</strong>
+                        </span>
+                        {f.ambienceRating && (
+                          <span>
+                            Ambience: <strong>{f.ambienceRating}★</strong>
+                          </span>
+                        )}
+                        <span className="ml-auto">
+                          {new Date(f.submittedAt).toLocaleDateString('en-IN', {
+                            dateStyle: 'medium',
+                          })}
+                        </span>
                       </div>
                     </div>
                   ))
@@ -1212,7 +1248,11 @@ export default function CustomersDashboardPage() {
                           </div>
 
                           <div className="text-xs text-muted-foreground flex justify-between">
-                            <span>{new Date(ord.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+                            <span>
+                              {new Date(ord.createdAt).toLocaleDateString('en-IN', {
+                                dateStyle: 'medium',
+                              })}
+                            </span>
                             <span>{ord.lines?.length || 0} items</span>
                           </div>
 
@@ -1281,8 +1321,8 @@ export default function CustomersDashboardPage() {
                                   tx.transactionType === LoyaltyTransactionType.EARN
                                     ? 'border-emerald-500/40 text-emerald-600 bg-emerald-500/10'
                                     : tx.transactionType === LoyaltyTransactionType.REDEEM
-                                    ? 'border-blue-500/40 text-blue-600 bg-blue-500/10'
-                                    : 'border-amber-500/40 text-amber-600 bg-amber-500/10'
+                                      ? 'border-blue-500/40 text-blue-600 bg-blue-500/10'
+                                      : 'border-amber-500/40 text-amber-600 bg-amber-500/10'
                                 }`}
                               >
                                 {tx.transactionType}
@@ -1338,7 +1378,9 @@ export default function CustomersDashboardPage() {
                     required
                     placeholder="e.g. Ramesh Patel"
                     value={newCustomerForm.name}
-                    onChange={(e) => setNewCustomerForm({ ...newCustomerForm, name: e.target.value })}
+                    onChange={(e) =>
+                      setNewCustomerForm({ ...newCustomerForm, name: e.target.value })
+                    }
                     className="mt-1"
                   />
                 </div>
@@ -1349,7 +1391,9 @@ export default function CustomersDashboardPage() {
                     required
                     placeholder="e.g. 9876543210 or +91 98765 43210"
                     value={newCustomerForm.phone}
-                    onChange={(e) => setNewCustomerForm({ ...newCustomerForm, phone: e.target.value })}
+                    onChange={(e) =>
+                      setNewCustomerForm({ ...newCustomerForm, phone: e.target.value })
+                    }
                     className="mt-1"
                   />
                   <p className="mt-1 text-[11px] text-muted-foreground">
@@ -1363,7 +1407,9 @@ export default function CustomersDashboardPage() {
                     type="email"
                     placeholder="e.g. ramesh@example.com"
                     value={newCustomerForm.email}
-                    onChange={(e) => setNewCustomerForm({ ...newCustomerForm, email: e.target.value })}
+                    onChange={(e) =>
+                      setNewCustomerForm({ ...newCustomerForm, email: e.target.value })
+                    }
                     className="mt-1"
                   />
                 </div>
@@ -1373,7 +1419,9 @@ export default function CustomersDashboardPage() {
                   <Input
                     placeholder="e.g. Vegetarian, prefers less spicy, table near window"
                     value={newCustomerForm.notes}
-                    onChange={(e) => setNewCustomerForm({ ...newCustomerForm, notes: e.target.value })}
+                    onChange={(e) =>
+                      setNewCustomerForm({ ...newCustomerForm, notes: e.target.value })
+                    }
                     className="mt-1"
                   />
                 </div>
@@ -1424,7 +1472,9 @@ export default function CustomersDashboardPage() {
                   Customer: <strong className="text-foreground">{selectedCustomer.name}</strong>
                   <br />
                   Current Balance:{' '}
-                  <strong className="text-amber-600">{selectedCustomer.loyaltyPointsBalance} pts</strong>
+                  <strong className="text-amber-600">
+                    {selectedCustomer.loyaltyPointsBalance} pts
+                  </strong>
                 </div>
 
                 <div>
@@ -1451,7 +1501,11 @@ export default function CustomersDashboardPage() {
                 </div>
 
                 <div className="pt-3 border-t border-border flex justify-end gap-2">
-                  <Button variant="outline" type="button" onClick={() => setAdjustPointsOpen(false)}>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => setAdjustPointsOpen(false)}
+                  >
                     Cancel
                   </Button>
                   <Button type="submit" className="bg-primary text-primary-foreground">
@@ -1553,11 +1607,7 @@ export default function CustomersDashboardPage() {
                       <Input
                         type="number"
                         placeholder="Optional"
-                        value={
-                          couponForm.maxDiscountPaise
-                            ? couponForm.maxDiscountPaise / 100
-                            : ''
-                        }
+                        value={couponForm.maxDiscountPaise ? couponForm.maxDiscountPaise / 100 : ''}
                         onChange={(e) =>
                           setCouponForm({
                             ...couponForm,
@@ -1628,7 +1678,11 @@ export default function CustomersDashboardPage() {
                 </div>
 
                 <div className="pt-3 border-t border-border flex justify-end gap-2">
-                  <Button variant="outline" type="button" onClick={() => setCreateCouponOpen(false)}>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => setCreateCouponOpen(false)}
+                  >
                     Cancel
                   </Button>
                   <Button type="submit" className="bg-primary text-primary-foreground">

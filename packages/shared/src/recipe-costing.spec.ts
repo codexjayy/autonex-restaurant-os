@@ -19,7 +19,8 @@ describe('Recipe Food Costing Mathematical Foundation', () => {
       wastePercentage: 0,
     };
 
-    const { baseQuantity, effectiveBaseQuantity, lineCostPaise } = calculateIngredientLineCost(ingredient);
+    const { baseQuantity, effectiveBaseQuantity, lineCostPaise } =
+      calculateIngredientLineCost(ingredient);
     assert.equal(baseQuantity, 250);
     assert.equal(effectiveBaseQuantity, 250);
     assert.equal(lineCostPaise, 10000); // 250 * 40 = 10,000 paise (₹100.00)
@@ -35,7 +36,8 @@ describe('Recipe Food Costing Mathematical Foundation', () => {
       wastePercentage: 10, // 10% waste -> needs 220 grams gross raw material
     };
 
-    const { baseQuantity, effectiveBaseQuantity, lineCostPaise } = calculateIngredientLineCost(ingredient);
+    const { baseQuantity, effectiveBaseQuantity, lineCostPaise } =
+      calculateIngredientLineCost(ingredient);
     assert.equal(baseQuantity, 200);
     assert.equal(effectiveBaseQuantity, 220); // 200 * 1.10
     assert.equal(lineCostPaise, 1100); // 220 * 5 = 1,100 paise (₹11.00)

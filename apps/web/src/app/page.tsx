@@ -92,9 +92,9 @@ export default function HomePage() {
             </h1>
 
             <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Replace paper KOTs and WhatsApp coordination with a secure platform built for 10–30 table
-              local restaurants, cafés, and thali houses — with multi-outlet control, RBAC team onboarding,
-              and live kitchen & billing workflows.
+              Replace paper KOTs and WhatsApp coordination with a secure platform built for 10–30
+              table local restaurants, cafés, and thali houses — with multi-outlet control, RBAC
+              team onboarding, and live kitchen & billing workflows.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -140,7 +140,9 @@ export default function HomePage() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
                   </span>
-                  <span className="text-xs font-semibold text-foreground">Live Outlet Operations</span>
+                  <span className="text-xs font-semibold text-foreground">
+                    Live Outlet Operations
+                  </span>
                 </div>
                 <Badge variant="outline" className="text-[10px]">
                   Table 4 • Dining
@@ -172,14 +174,18 @@ export default function HomePage() {
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-lg border border-border bg-secondary/30 p-2.5">
-                    <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Kitchen Status</p>
+                    <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      Kitchen Status
+                    </p>
                     <p className="mt-1 font-semibold text-foreground flex items-center gap-1">
                       <Clock className="h-3 w-3 text-amber-500" />
                       Preparing (8m)
                     </p>
                   </div>
                   <div className="rounded-lg border border-border bg-secondary/30 p-2.5">
-                    <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Consolidated Bill</p>
+                    <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                      Consolidated Bill
+                    </p>
                     <p className="mt-1 font-semibold text-foreground flex items-center gap-1">
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
                       GST Compliant
@@ -190,11 +196,11 @@ export default function HomePage() {
                 <div className="rounded-lg bg-primary/5 border border-primary/15 p-3 flex items-center justify-between">
                   <div className="space-y-0.5">
                     <p className="text-xs font-bold text-foreground">ORDINO Restaurant OS</p>
-                    <p className="text-[11px] text-muted-foreground">Every Order. Every Operation. One Platform.</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Every Order. Every Operation. One Platform.
+                    </p>
                   </div>
-                  <Badge className="bg-primary text-primary-foreground text-[10px]">
-                    Active
-                  </Badge>
+                  <Badge className="bg-primary text-primary-foreground text-[10px]">Active</Badge>
                 </div>
               </CardContent>
             </Card>
@@ -208,7 +214,8 @@ export default function HomePage() {
               Core Architectural Pillars
             </h2>
             <p className="text-sm text-muted-foreground">
-              Engineered for data sovereignty, continuous kitchen throughput, and multi-tenant reliability.
+              Engineered for data sovereignty, continuous kitchen throughput, and multi-tenant
+              reliability.
             </p>
           </div>
 
@@ -216,7 +223,10 @@ export default function HomePage() {
             {pillars.map((pillar) => {
               const Icon = pillar.icon;
               return (
-                <Card key={pillar.title} className="flex flex-col border-border bg-card transition hover:border-primary/40 hover:shadow-sm">
+                <Card
+                  key={pillar.title}
+                  className="flex flex-col border-border bg-card transition hover:border-primary/40 hover:shadow-sm"
+                >
                   <CardHeader className="pb-3">
                     <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                       <Icon className="h-5 w-5" />
@@ -237,7 +247,10 @@ export default function HomePage() {
 
       <footer className="border-t border-border bg-card/50 py-8 text-center text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} ORDINO — Powered by AutoNex Technologies. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} ORDINO — Powered by AutoNex Technologies. All rights
+            reserved.
+          </p>
           <div className="flex items-center gap-4">
             <Link href="/privacy" className="hover:underline">
               Privacy Policy

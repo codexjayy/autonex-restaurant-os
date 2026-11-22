@@ -126,8 +126,10 @@ async function main() {
     throw new Error('Owner login failed: ' + JSON.stringify(ownerLoginRes.data));
   }
   const ownerToken = ownerLoginRes.data.accessToken;
-  const outletId = ownerLoginRes.data.membership?.outletId || ownerLoginRes.data.memberships?.[0]?.outletId;
-  const tenantId = ownerLoginRes.data.membership?.tenantId || ownerLoginRes.data.memberships?.[0]?.tenantId;
+  const outletId =
+    ownerLoginRes.data.membership?.outletId || ownerLoginRes.data.memberships?.[0]?.outletId;
+  const tenantId =
+    ownerLoginRes.data.membership?.tenantId || ownerLoginRes.data.memberships?.[0]?.tenantId;
   console.log(`[PASS] Owner authenticated successfully for Outlet: ${outletId}`);
 
   // 2. Ensure test waiter user & membership exists in DB
@@ -171,8 +173,17 @@ async function main() {
   const jwtSecret = envText.match(/^JWT_ACCESS_SECRET=(.+)$/m)[1].trim();
   function signJwt(payload, secret) {
     const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-    const p = Buffer.from(JSON.stringify({ ...payload, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
-    const s = crypto.createHmac('sha256', secret).update(h + '.' + p).digest('base64url');
+    const p = Buffer.from(
+      JSON.stringify({
+        ...payload,
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    ).toString('base64url');
+    const s = crypto
+      .createHmac('sha256', secret)
+      .update(h + '.' + p)
+      .digest('base64url');
     return `${h}.${p}.${s}`;
   }
 
@@ -199,9 +210,13 @@ async function main() {
   });
   console.log(`  - Waiter access to /drawer/z-reports: HTTP ${zReportRes.status}`);
   if (zReportRes.status !== 403) {
-    throw new Error(`Expected HTTP 403 Forbidden for waiter on financial report, got ${zReportRes.status}`);
+    throw new Error(
+      `Expected HTTP 403 Forbidden for waiter on financial report, got ${zReportRes.status}`,
+    );
   }
-  console.log('[PASS] Waiter strictly blocked from financial cash drawer reports (HTTP 403 Forbidden).');
+  console.log(
+    '[PASS] Waiter strictly blocked from financial cash drawer reports (HTTP 403 Forbidden).',
+  );
 
   // 4. Test Table List & Assigned Waiter Visibility
   console.log('\n--- 4. Testing Table Management & Assigned Waiter Field ---');
@@ -220,7 +235,9 @@ async function main() {
   if (!t1Data || !('assignedWaiter' in t1Data)) {
     throw new Error('Table record missing assignedWaiter field');
   }
-  console.log(`[PASS] Tables listed with assignedWaiter property present: Table T1 (${t1Data.capacity} seats).`);
+  console.log(
+    `[PASS] Tables listed with assignedWaiter property present: Table T1 (${t1Data.capacity} seats).`,
+  );
 
   // 5. Test Waiter Table Claim (Assigning to self)
   console.log('\n--- 5. Testing Waiter Table Self-Assignment & Claim ---');
@@ -232,7 +249,9 @@ async function main() {
   if (claimRes.status !== 200 || claimRes.data?.assignedWaiter?.id !== waiterMembership.id) {
     throw new Error('Failed to claim table: ' + JSON.stringify(claimRes.data));
   }
-  console.log(`[PASS] Waiter successfully claimed Table T1 (Assigned: "${claimRes.data.assignedWaiter.name}").`);
+  console.log(
+    `[PASS] Waiter successfully claimed Table T1 (Assigned: "${claimRes.data.assignedWaiter.name}").`,
+  );
 
   // 6. Test Waiter Forbidden Assignment (Attempting to assign someone else)
   console.log('\n--- 6. Testing Unauthorized Waiter Assignment Prevention ---');
@@ -243,9 +262,13 @@ async function main() {
   );
   console.log(`  - Illegal assignment attempt: HTTP ${illegalAssignRes.status}`);
   if (illegalAssignRes.status !== 403) {
-    throw new Error(`Expected HTTP 403 for unauthorized delegation, got ${illegalAssignRes.status}`);
+    throw new Error(
+      `Expected HTTP 403 for unauthorized delegation, got ${illegalAssignRes.status}`,
+    );
   }
-  console.log('[PASS] Waiter strictly prevented from assigning tables to other members (HTTP 403 Forbidden).');
+  console.log(
+    '[PASS] Waiter strictly prevented from assigning tables to other members (HTTP 403 Forbidden).',
+  );
 
   // 7. Test Floor Sessions API returns assignedWaiter
   console.log('\n--- 7. Testing Floor Sessions API Integration ---');
@@ -256,7 +279,9 @@ async function main() {
   if (!sessionT1 || sessionT1.assignedWaiter?.id !== waiterMembership.id) {
     throw new Error('Floor session table missing assignedWaiter details');
   }
-  console.log(`[PASS] /sessions API returned Table T1 with assignedWaiter: "${sessionT1.assignedWaiter.name}".`);
+  console.log(
+    `[PASS] /sessions API returned Table T1 with assignedWaiter: "${sessionT1.assignedWaiter.name}".`,
+  );
 
   // 8. Test Mobile Order Creation by Waiter
   console.log('\n--- 8. Testing Mobile Order Placement by Waiter ---');
@@ -291,7 +316,9 @@ async function main() {
   }
   const orderId = orderRes.data.order.id;
   const kotNumber = orderRes.data.order.kotNumber;
-  console.log(`[PASS] Mobile dine-in order submitted: KOT #${kotNumber} (Order ${orderId}) for Table T1.`);
+  console.log(
+    `[PASS] Mobile dine-in order submitted: KOT #${kotNumber} (Order ${orderId}) for Table T1.`,
+  );
 
   // Verify dining session is now ACTIVE
   const activeSession = await prisma.diningSession.findFirst({
@@ -318,7 +345,9 @@ async function main() {
   if (addonRes.status !== 201 || addonRes.data.order.isAddOn !== true) {
     throw new Error('Failed to place add-on order: ' + JSON.stringify(addonRes.data));
   }
-  console.log(`[PASS] Add-on order placed: Round #${addonRes.data.order.roundNumber}, KOT #${addonRes.data.order.kotNumber}.`);
+  console.log(
+    `[PASS] Add-on order placed: Round #${addonRes.data.order.roundNumber}, KOT #${addonRes.data.order.kotNumber}.`,
+  );
 
   // 10. Test Service Request Handling (Call Waiter / Water)
   console.log('\n--- 10. Testing Customer Call Waiter / Service Request Handling ---');
@@ -378,8 +407,11 @@ async function main() {
   });
   const tickets = readyList.data?.orders || readyList.data?.tickets || [];
   const foundReady = tickets.find((t) => t.id === orderId && t.kitchenStatus === 'READY');
-  if (!foundReady) throw new Error('Order not found in READY KDS list: ' + JSON.stringify(readyList.data));
-  console.log(`[PASS] Waiter inspected READY orders: KOT #${foundReady.kotNumber} ready for delivery.`);
+  if (!foundReady)
+    throw new Error('Order not found in READY KDS list: ' + JSON.stringify(readyList.data));
+  console.log(
+    `[PASS] Waiter inspected READY orders: KOT #${foundReady.kotNumber} ready for delivery.`,
+  );
 
   // Waiter marks the ticket SERVED
   const servedRes = await patchJson(
@@ -401,9 +433,13 @@ async function main() {
   );
   console.log(`  - Waiter unauthorized KDS transition attempt: HTTP ${illegalKdsRes.status}`);
   if (illegalKdsRes.status !== 403) {
-    throw new Error(`Expected HTTP 403 for unauthorized chef transition by waiter, got ${illegalKdsRes.status}`);
+    throw new Error(
+      `Expected HTTP 403 for unauthorized chef transition by waiter, got ${illegalKdsRes.status}`,
+    );
   }
-  console.log('[PASS] Waiter strictly prevented from advancing unauthorized kitchen statuses (HTTP 403 Forbidden).');
+  console.log(
+    '[PASS] Waiter strictly prevented from advancing unauthorized kitchen statuses (HTTP 403 Forbidden).',
+  );
 
   // 12. Waiter releases Table T1
   console.log('\n--- 12. Testing Waiter Table Release ---');
@@ -440,4 +476,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-

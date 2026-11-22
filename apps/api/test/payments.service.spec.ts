@@ -150,11 +150,13 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
           if (where.outletId && where.outletId !== state.bill.outletId) return null;
           return hydrateBill();
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          if (where.id !== state.bill.id) throw new Error('Bill not found');
-          Object.assign(state.bill, data);
-          return hydrateBill();
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            if (where.id !== state.bill.id) throw new Error('Bill not found');
+            Object.assign(state.bill, data);
+            return hydrateBill();
+          },
+        ),
       },
       diningSession: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -167,12 +169,14 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
         }),
       },
       restaurantTable: {
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          if (where.id === state.table.id) {
-            Object.assign(state.table, data);
-          }
-          return state.table;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            if (where.id === state.table.id) {
+              Object.assign(state.table, data);
+            }
+            return state.table;
+          },
+        ),
       },
       paymentAttempt: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -216,12 +220,14 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
           state.paymentAttempts.push(row);
           return hydrateAttempt(row);
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const row = state.paymentAttempts.find((a) => a.id === where.id);
-          if (!row) throw new Error('PaymentAttempt not found');
-          Object.assign(row, data);
-          return hydrateAttempt(row);
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = state.paymentAttempts.find((a) => a.id === where.id);
+            if (!row) throw new Error('PaymentAttempt not found');
+            Object.assign(row, data);
+            return hydrateAttempt(row);
+          },
+        ),
       },
       paymentAllocation: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -243,12 +249,14 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
           state.refunds.push(row);
           return row;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const row = state.refunds.find((r) => r.id === where.id);
-          if (!row) throw new Error('Refund not found');
-          Object.assign(row, data);
-          return row;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = state.refunds.find((r) => r.id === where.id);
+            if (!row) throw new Error('Refund not found');
+            Object.assign(row, data);
+            return row;
+          },
+        ),
       },
       webhookEvent: {
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -265,12 +273,14 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
           state.webhookEvents.push(row);
           return row;
         }),
-        update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
-          const row = state.webhookEvents.find((w) => w.id === where.id);
-          if (!row) throw new Error('WebhookEvent not found');
-          Object.assign(row, data);
-          return row;
-        }),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = state.webhookEvents.find((w) => w.id === where.id);
+            if (!row) throw new Error('WebhookEvent not found');
+            Object.assign(row, data);
+            return row;
+          },
+        ),
       },
       auditLog: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -518,9 +528,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
 
     expect(verifyRes.lateWebhookOverpayment).toBe(true);
     expect(state.bill.paidPaise).toBe(45000); // NOT double-counted!
-    expect(
-      state.auditLogs.some((a) => a.action === 'PAYMENT_LATE_WEBHOOK_RECONCILED'),
-    ).toBe(true);
+    expect(state.auditLogs.some((a) => a.action === 'PAYMENT_LATE_WEBHOOK_RECONCILED')).toBe(true);
   });
 
   it('processes partial and full refunds, reverts bill/session status when balance reopens, and validates refund bounds', async () => {

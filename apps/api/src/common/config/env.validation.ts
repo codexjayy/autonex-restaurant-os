@@ -54,31 +54,46 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     'postgresql://autonex_app:autonex_app_pass@localhost:5432/autonex?schema=public',
   );
   const adminDbUrl =
-    optionalString('DATABASE_ADMIN_URL') ||
-    optionalString('DATABASE_MIGRATION_URL') ||
-    dbUrl;
+    optionalString('DATABASE_ADMIN_URL') || optionalString('DATABASE_MIGRATION_URL') || dbUrl;
 
   const storageDriver = raw.S3_STORAGE_DRIVER === 's3' ? 's3' : 'local';
   const s3AccessKeyId = optionalString('S3_ACCESS_KEY_ID');
   const s3SecretAccessKey = optionalString('S3_SECRET_ACCESS_KEY');
 
   if (storageDriver === 's3' && !isTest && (!s3AccessKeyId || !s3SecretAccessKey)) {
-    throw new Error('S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_STORAGE_DRIVER=s3');
+    throw new Error(
+      'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_STORAGE_DRIVER=s3',
+    );
   }
 
-  const jwtAccessSecret = requiredString('JWT_ACCESS_SECRET', 'test_access_secret_min_32_characters_long_001');
-  const jwtRefreshSecret = requiredString('JWT_REFRESH_SECRET', 'test_refresh_secret_min_32_characters_long_002');
-  const qrSigningSecret = requiredString('QR_SIGNING_SECRET', 'test_qr_signing_secret_min_32_characters_long_003');
+  const jwtAccessSecret = requiredString(
+    'JWT_ACCESS_SECRET',
+    'test_access_secret_min_32_characters_long_001',
+  );
+  const jwtRefreshSecret = requiredString(
+    'JWT_REFRESH_SECRET',
+    'test_refresh_secret_min_32_characters_long_002',
+  );
+  const qrSigningSecret = requiredString(
+    'QR_SIGNING_SECRET',
+    'test_qr_signing_secret_min_32_characters_long_003',
+  );
 
   if (nodeEnv === 'production') {
     if (jwtAccessSecret.startsWith('dev_only_') || jwtAccessSecret.length < 32) {
-      throw new Error('JWT_ACCESS_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+      throw new Error(
+        'JWT_ACCESS_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)',
+      );
     }
     if (jwtRefreshSecret.startsWith('dev_only_') || jwtRefreshSecret.length < 32) {
-      throw new Error('JWT_REFRESH_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+      throw new Error(
+        'JWT_REFRESH_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)',
+      );
     }
     if (qrSigningSecret.startsWith('dev_only_') || qrSigningSecret.length < 32) {
-      throw new Error('QR_SIGNING_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)');
+      throw new Error(
+        'QR_SIGNING_SECRET must be a secure production key (min 32 characters, cannot use dev placeholder)',
+      );
     }
   }
 
@@ -123,4 +138,3 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     PAYMENT_RECONCILE_STALE_MINUTES: Number(raw.PAYMENT_RECONCILE_STALE_MINUTES ?? 2),
   };
 }
-

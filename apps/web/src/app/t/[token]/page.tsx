@@ -367,7 +367,13 @@ export default function CustomerQrOrderingPage() {
     prepNotes: string,
   ) => {
     if (!customizingItem) return;
-    const next = addOrIncrementCartLine(cart, customizingItem, selectedOptions, quantity, prepNotes);
+    const next = addOrIncrementCartLine(
+      cart,
+      customizingItem,
+      selectedOptions,
+      quantity,
+      prepNotes,
+    );
     updateCart(next);
     setCustomizingItem(null);
     setBanner({ type: 'success', text: `Added ${customizingItem.name} to cart` });
@@ -379,16 +385,13 @@ export default function CustomerQrOrderingPage() {
     setBanner(null);
 
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/bill`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Guest-Token': guestAuth.guestToken,
-          },
+      const res = await fetch(`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/bill`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Guest-Token': guestAuth.guestToken,
         },
-      );
+      });
       const body = (await res.json().catch(() => ({}))) as {
         bill?: BillSummaryDto;
         message?: string;
@@ -502,20 +505,17 @@ export default function CustomerQrOrderingPage() {
     setBanner(null);
 
     try {
-      await fetch(
-        `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/payments/razorpay/fail`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Guest-Token': guestAuth.guestToken,
-          },
-          body: JSON.stringify({
-            razorpayOrderId: onlinePayOrder.gatewayOrderId,
-            reason: 'UPI payment cancelled by customer',
-          }),
+      await fetch(`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/payments/razorpay/fail`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Guest-Token': guestAuth.guestToken,
         },
-      );
+        body: JSON.stringify({
+          razorpayOrderId: onlinePayOrder.gatewayOrderId,
+          reason: 'UPI payment cancelled by customer',
+        }),
+      });
       setOnlinePayOrder(null);
       await fetchCustomerBill(guestAuth);
       setBanner({
@@ -674,7 +674,8 @@ export default function CustomerQrOrderingPage() {
     } catch (err) {
       setBanner({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Order failed — tap Place Order to safely retry.',
+        text:
+          err instanceof Error ? err.message : 'Order failed — tap Place Order to safely retry.',
       });
     } finally {
       setSubmittingOrder(false);
@@ -815,7 +816,10 @@ export default function CustomerQrOrderingPage() {
               </div>
             ) : !qrData.sessionPolicy.hasActiveSession ? (
               <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
-                <span>Browse menu freely. Ask your waiter to open Table {qrData.table.tableNumber} to order.</span>
+                <span>
+                  Browse menu freely. Ask your waiter to open Table {qrData.table.tableNumber} to
+                  order.
+                </span>
                 <button
                   type="button"
                   onClick={() => fetchQrAndMenu()}
@@ -1014,8 +1018,7 @@ export default function CustomerQrOrderingPage() {
                             </p>
                             {item.prepTimeMinutes && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                <Clock className="h-3 w-3" />
-                                ~{item.prepTimeMinutes} min
+                                <Clock className="h-3 w-3" />~{item.prepTimeMinutes} min
                               </span>
                             )}
                             {item.taxMode === 'INCLUSIVE' && (
@@ -1076,14 +1079,25 @@ export default function CustomerQrOrderingPage() {
             Powered by AutoNex Technologies
           </p>
           <p className="text-[10px] text-slate-400 mt-0.5">
-            The Complete Restaurant Operating Platform &bull; Every Order. Every Operation. One Platform.
+            The Complete Restaurant Operating Platform &bull; Every Order. Every Operation. One
+            Platform.
           </p>
           <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-slate-500">
-            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            <Link
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
               Privacy Policy
             </Link>
             <span>•</span>
-            <Link href="/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            <Link
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
               Terms of Service
             </Link>
           </div>
@@ -1463,7 +1477,8 @@ export default function CustomerQrOrderingPage() {
                 {customerBill.discountPaise > 0 && (
                   <div className="mt-1 flex items-center justify-between text-emerald-300">
                     <span>
-                      Discount{customerBill.discountReason ? ` (${customerBill.discountReason})` : ''}
+                      Discount
+                      {customerBill.discountReason ? ` (${customerBill.discountReason})` : ''}
                     </span>
                     <span>-{formatInrFromPaise(customerBill.discountPaise)}</span>
                   </div>
@@ -1546,7 +1561,9 @@ export default function CustomerQrOrderingPage() {
 
                 <form onSubmit={handleSubmitFeedback} className="mt-3 space-y-3">
                   <div>
-                    <label className="font-semibold text-slate-700 block mb-1">Overall Rating</label>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Overall Rating
+                    </label>
                     <div className="flex gap-1.5 text-amber-500">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <button
@@ -1585,11 +1602,16 @@ export default function CustomerQrOrderingPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="font-medium text-[11px] text-slate-600">Service (1-5)</label>
+                      <label className="font-medium text-[11px] text-slate-600">
+                        Service (1-5)
+                      </label>
                       <select
                         value={feedbackForm.serviceRating}
                         onChange={(e) =>
-                          setFeedbackForm({ ...feedbackForm, serviceRating: Number(e.target.value) })
+                          setFeedbackForm({
+                            ...feedbackForm,
+                            serviceRating: Number(e.target.value),
+                          })
                         }
                         className="mt-0.5 w-full rounded border border-slate-300 bg-white p-1 text-xs"
                       >
@@ -1601,11 +1623,16 @@ export default function CustomerQrOrderingPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="font-medium text-[11px] text-slate-600">Ambience (1-5)</label>
+                      <label className="font-medium text-[11px] text-slate-600">
+                        Ambience (1-5)
+                      </label>
                       <select
                         value={feedbackForm.ambienceRating}
                         onChange={(e) =>
-                          setFeedbackForm({ ...feedbackForm, ambienceRating: Number(e.target.value) })
+                          setFeedbackForm({
+                            ...feedbackForm,
+                            ambienceRating: Number(e.target.value),
+                          })
                         }
                         className="mt-0.5 w-full rounded border border-slate-300 bg-white p-1 text-xs"
                       >
@@ -1623,7 +1650,9 @@ export default function CustomerQrOrderingPage() {
                       type="text"
                       placeholder="Comments or compliments (optional)"
                       value={feedbackForm.comments}
-                      onChange={(e) => setFeedbackForm({ ...feedbackForm, comments: e.target.value })}
+                      onChange={(e) =>
+                        setFeedbackForm({ ...feedbackForm, comments: e.target.value })
+                      }
                       className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                     />
                   </div>
@@ -1660,7 +1689,8 @@ export default function CustomerQrOrderingPage() {
                         DEMO — NOT A REAL TRANSACTION
                       </div>
                       <p className="mt-0.5 text-[10px] text-amber-800">
-                        Simulated gateway environment for demonstration. No real bank accounts or funds are charged.
+                        Simulated gateway environment for demonstration. No real bank accounts or
+                        funds are charged.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">

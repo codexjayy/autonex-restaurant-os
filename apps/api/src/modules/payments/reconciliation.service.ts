@@ -97,8 +97,7 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
           : [];
 
         const capturedSnap = snapshots.find((s) => s.status === 'captured');
-        const allFailed =
-          snapshots.length > 0 && snapshots.every((s) => s.status === 'failed');
+        const allFailed = snapshots.length > 0 && snapshots.every((s) => s.status === 'failed');
 
         if (capturedSnap) {
           await this.prisma.runInTenantTx(async (tx) => {
@@ -170,11 +169,7 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
 
   async runManualReconcile(principal: AuthenticatedPrincipal) {
     const ctx = requireOutletContext(principal);
-    if (
-      ![StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER].includes(
-        ctx.role as StaffRole,
-      )
-    ) {
+    if (![StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER].includes(ctx.role as StaffRole)) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
         message: 'Only Owner, Manager, or Cashier can run payment reconciliation.',
@@ -183,4 +178,3 @@ export class ReconciliationService implements OnModuleInit, OnModuleDestroy {
     return this.reconcileStaleAttempts(ctx.outletId);
   }
 }
-

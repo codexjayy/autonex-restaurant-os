@@ -1,12 +1,7 @@
 import { DiningSessionStatus, KitchenStatus } from './enums';
 import { calculateGstPaise } from './money';
 
-export type SessionLifecycleStage =
-  | 'AVAILABLE'
-  | 'OPEN'
-  | 'CHECKOUT_LOCKED'
-  | 'SETTLED'
-  | 'CLOSED';
+export type SessionLifecycleStage = 'AVAILABLE' | 'OPEN' | 'CHECKOUT_LOCKED' | 'SETTLED' | 'CLOSED';
 
 export type SessionOutboxTopic = 'session.updated' | 'session.closed';
 

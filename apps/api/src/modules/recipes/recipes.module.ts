@@ -8,4 +8,3 @@ import { RecipesService } from './recipes.service';
   exports: [RecipesService],
 })
 export class RecipesModule {}
-

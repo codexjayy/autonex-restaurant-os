@@ -5,4 +5,3 @@ export const PERMISSIONS_KEY = 'autonex:permissions';
 
 export const RequirePermissions = (...permissions: Permission[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);
-

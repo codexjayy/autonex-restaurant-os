@@ -151,7 +151,12 @@ function ResetPasswordContent() {
             )}
 
             {step === 'REQUEST' ? (
-              <form onSubmit={handleRequestReset} className="space-y-4" noValidate autoComplete="on">
+              <form
+                onSubmit={handleRequestReset}
+                className="space-y-4"
+                noValidate
+                autoComplete="on"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="reset-identifier" className="text-slate-200">
                     Registered Admin Email or Phone
@@ -184,7 +189,12 @@ function ResetPasswordContent() {
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleConfirmReset} className="space-y-4" noValidate autoComplete="off">
+              <form
+                onSubmit={handleConfirmReset}
+                className="space-y-4"
+                noValidate
+                autoComplete="off"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="reset-token" className="text-slate-200">
                     One-Time Reset Token
@@ -264,4 +274,3 @@ export default function SuperAdminResetPasswordPage() {
     </Suspense>
   );
 }
-

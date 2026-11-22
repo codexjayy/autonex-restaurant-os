@@ -4,13 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BrandLogo } from './brand-logo';
-import {
-  Badge,
-  Button,
-  Select,
-  Separator,
-  cn,
-} from '@autonex/ui';
+import { Badge, Button, Select, Separator, cn } from '@autonex/ui';
 import { StaffRole } from '@autonex/shared';
 import {
   BarChart3,
@@ -114,7 +108,13 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Kitchen KDS',
         href: '/dashboard/kds',
         icon: ChefHat,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN],
+        roles: [
+          StaffRole.OWNER,
+          StaffRole.MANAGER,
+          StaffRole.CASHIER,
+          StaffRole.WAITER,
+          StaffRole.KITCHEN,
+        ],
       },
     ],
   },
@@ -382,9 +382,7 @@ export function DashboardShell({
       'code' in meRes.reason &&
       (meRes.reason as { code?: string }).code === 'TENANT_SUSPENDED'
     ) {
-      setTenant((prev) =>
-        prev ? { ...prev, status: 'SUSPENDED' as typeof prev.status } : prev,
-      );
+      setTenant((prev) => (prev ? { ...prev, status: 'SUSPENDED' as typeof prev.status } : prev));
       setMe((prev) => (prev ? { ...prev, tenantStatus: 'SUSPENDED' } : prev));
     }
 
@@ -736,9 +734,7 @@ export function DashboardShell({
                 <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
                   {title}
                 </h1>
-                {subtitle && (
-                  <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
-                )}
+                {subtitle && <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>}
               </div>
             </div>
 

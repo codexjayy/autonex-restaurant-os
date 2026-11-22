@@ -128,4 +128,3 @@ export class ValidateCouponDto {
   @IsUUID()
   outletId?: string;
 }
-

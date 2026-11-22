@@ -115,7 +115,10 @@ const EMPTY_BRANDING_FORM: BrandingFormState = {
   themeColor: '#ea580c',
 };
 
-const EMPTY_ITEM_FORM = (categoryId: string, defaultTaxMode: TaxMode = TaxMode.EXCLUSIVE): ItemFormState => ({
+const EMPTY_ITEM_FORM = (
+  categoryId: string,
+  defaultTaxMode: TaxMode = TaxMode.EXCLUSIVE,
+): ItemFormState => ({
   categoryId,
   name: '',
   description: '',
@@ -179,9 +182,7 @@ export default function MenuEditorPage() {
   const [savingItem, setSavingItem] = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState<
-    | { type: 'item'; item: MenuItemDto }
-    | { type: 'category'; category: MenuCategoryDto }
-    | null
+    { type: 'item'; item: MenuItemDto } | { type: 'category'; category: MenuCategoryDto } | null
   >(null);
   const [deletingConfirm, setDeletingConfirm] = useState(false);
 
@@ -191,7 +192,9 @@ export default function MenuEditorPage() {
       const [data, outlets, tables] = await Promise.all([
         apiRequest<{ categories: MenuCategoryDto[] }>('/menus'),
         listOutlets().catch(() => []),
-        apiRequest<Array<{ id: string; tableNumber: number; qrToken: string }>>('/tables').catch(() => []),
+        apiRequest<Array<{ id: string; tableNumber: number; qrToken: string }>>('/tables').catch(
+          () => [],
+        ),
       ]);
       setCategories(data.categories);
 
@@ -200,12 +203,13 @@ export default function MenuEditorPage() {
       }
 
       const sessionOutletId = getStoredSession()?.user?.outletId;
-      const activeOutlet =
-        outlets.find((o) => o.id === sessionOutletId) ?? outlets[0] ?? null;
+      const activeOutlet = outlets.find((o) => o.id === sessionOutletId) ?? outlets[0] ?? null;
       if (activeOutlet) {
         setActiveOutletId(activeOutlet.id);
         const bps = activeOutlet.settings?.gstRateBps ?? activeOutlet.gstRateBps ?? 500;
-        const mode = (activeOutlet.settings?.taxMode ?? activeOutlet.taxMode ?? 'EXCLUSIVE') as TaxMode;
+        const mode = (activeOutlet.settings?.taxMode ??
+          activeOutlet.taxMode ??
+          'EXCLUSIVE') as TaxMode;
         setOutletGst({ gstRateBps: bps, taxMode: mode });
 
         setBrandingForm({
@@ -251,7 +255,9 @@ export default function MenuEditorPage() {
         isPureVeg: brandingForm.isPureVeg,
         themeColor: brandingForm.themeColor.trim() || null,
       });
-      setSuccessMessage('Restaurant branding updated successfully! Digital Menu now shows new branding.');
+      setSuccessMessage(
+        'Restaurant branding updated successfully! Digital Menu now shows new branding.',
+      );
       setBrandingModalOpen(false);
       await loadMenu();
     } catch (err) {
@@ -374,7 +380,8 @@ export default function MenuEditorPage() {
     setModalError(null);
     const hasCustomGst = item.gstRateBps !== null || item.taxMode !== null;
     const effectiveBps = item.gstRateBps ?? outletGst.gstRateBps;
-    const translations = (item.translationsJson as Record<string, { name?: string; description?: string }>) || {};
+    const translations =
+      (item.translationsJson as Record<string, { name?: string; description?: string }>) || {};
 
     setItemForm({
       id: item.id,
@@ -504,12 +511,14 @@ export default function MenuEditorPage() {
     if (itemForm.hiName.trim() || itemForm.hiDescription.trim()) {
       translationsJson.hi = {};
       if (itemForm.hiName.trim()) translationsJson.hi.name = itemForm.hiName.trim();
-      if (itemForm.hiDescription.trim()) translationsJson.hi.description = itemForm.hiDescription.trim();
+      if (itemForm.hiDescription.trim())
+        translationsJson.hi.description = itemForm.hiDescription.trim();
     }
     if (itemForm.guName.trim() || itemForm.guDescription.trim()) {
       translationsJson.gu = {};
       if (itemForm.guName.trim()) translationsJson.gu.name = itemForm.guName.trim();
-      if (itemForm.guDescription.trim()) translationsJson.gu.description = itemForm.guDescription.trim();
+      if (itemForm.guDescription.trim())
+        translationsJson.gu.description = itemForm.guDescription.trim();
     }
 
     setSavingItem(true);
@@ -909,11 +918,12 @@ export default function MenuEditorPage() {
                                   <span className="text-sm font-bold text-slate-800">
                                     {formatInrFromPaise(item.basePricePaise)}
                                   </span>
-                                  {item.originalPricePaise && item.originalPricePaise > item.basePricePaise && (
-                                    <span className="text-xs line-through text-slate-400">
-                                      {formatInrFromPaise(item.originalPricePaise)}
-                                    </span>
-                                  )}
+                                  {item.originalPricePaise &&
+                                    item.originalPricePaise > item.basePricePaise && (
+                                      <span className="text-xs line-through text-slate-400">
+                                        {formatInrFromPaise(item.originalPricePaise)}
+                                      </span>
+                                    )}
                                   {item.isBestseller && (
                                     <span className="inline-flex items-center gap-0.5 rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
                                       <Flame className="h-3 w-3 text-orange-600" /> Bestseller
@@ -959,7 +969,9 @@ export default function MenuEditorPage() {
                                   )}
                                 </div>
                                 {item.description && (
-                                  <p className="mt-0.5 text-xs text-slate-500">{item.description}</p>
+                                  <p className="mt-0.5 text-xs text-slate-500">
+                                    {item.description}
+                                  </p>
                                 )}
                                 {item.allergens && (
                                   <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-800">
@@ -1099,7 +1111,9 @@ export default function MenuEditorPage() {
                     type="text"
                     inputMode="decimal"
                     value={itemForm.originalPriceRupees}
-                    onChange={(e) => setItemForm({ ...itemForm, originalPriceRupees: e.target.value })}
+                    onChange={(e) =>
+                      setItemForm({ ...itemForm, originalPriceRupees: e.target.value })
+                    }
                     placeholder="e.g. 280 (shows discount strike-through)"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -1140,9 +1154,13 @@ export default function MenuEditorPage() {
                   Promotional Highlights & Badges
                 </label>
                 <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
-                    itemForm.isBestseller ? 'border-orange-500 bg-orange-50 text-orange-800 ring-1 ring-orange-400' : 'border-slate-200 bg-white text-slate-700'
-                  }`}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                      itemForm.isBestseller
+                        ? 'border-orange-500 bg-orange-50 text-orange-800 ring-1 ring-orange-400'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={itemForm.isBestseller}
@@ -1151,35 +1169,53 @@ export default function MenuEditorPage() {
                     <Flame className="h-4 w-4 text-orange-600" />
                     <span>Bestseller</span>
                   </label>
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
-                    itemForm.isChefSpecial ? 'border-amber-500 bg-amber-50 text-amber-800 ring-1 ring-amber-400' : 'border-slate-200 bg-white text-slate-700'
-                  }`}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                      itemForm.isChefSpecial
+                        ? 'border-amber-500 bg-amber-50 text-amber-800 ring-1 ring-amber-400'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={itemForm.isChefSpecial}
-                      onChange={(e) => setItemForm({ ...itemForm, isChefSpecial: e.target.checked })}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, isChefSpecial: e.target.checked })
+                      }
                     />
                     <ChefHat className="h-4 w-4 text-amber-600" />
                     <span>Chef's Special</span>
                   </label>
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
-                    itemForm.isRecommended ? 'border-sky-500 bg-sky-50 text-sky-800 ring-1 ring-sky-400' : 'border-slate-200 bg-white text-slate-700'
-                  }`}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                      itemForm.isRecommended
+                        ? 'border-sky-500 bg-sky-50 text-sky-800 ring-1 ring-sky-400'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={itemForm.isRecommended}
-                      onChange={(e) => setItemForm({ ...itemForm, isRecommended: e.target.checked })}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, isRecommended: e.target.checked })
+                      }
                     />
                     <Award className="h-4 w-4 text-sky-600" />
                     <span>Recommended</span>
                   </label>
-                  <label className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
-                    itemForm.isTodaySpecial ? 'border-purple-500 bg-purple-50 text-purple-800 ring-1 ring-purple-400' : 'border-slate-200 bg-white text-slate-700'
-                  }`}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-xs font-semibold transition ${
+                      itemForm.isTodaySpecial
+                        ? 'border-purple-500 bg-purple-50 text-purple-800 ring-1 ring-purple-400'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       checked={itemForm.isTodaySpecial}
-                      onChange={(e) => setItemForm({ ...itemForm, isTodaySpecial: e.target.checked })}
+                      onChange={(e) =>
+                        setItemForm({ ...itemForm, isTodaySpecial: e.target.checked })
+                      }
                     />
                     <Sun className="h-4 w-4 text-purple-600" />
                     <span>Today's Special</span>
@@ -1263,7 +1299,8 @@ export default function MenuEditorPage() {
                     Multilingual Translations (Hindi & Gujarati)
                   </p>
                   <p className="text-xs text-slate-500">
-                    Customers can switch languages on their mobile menu instantly. Missing translations fall back cleanly to English.
+                    Customers can switch languages on their mobile menu instantly. Missing
+                    translations fall back cleanly to English.
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1630,11 +1667,7 @@ export default function MenuEditorPage() {
                   data-testid="save-food-item-btn"
                   className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60"
                 >
-                  {savingItem
-                    ? 'Saving...'
-                    : itemForm.id
-                      ? 'Update Food Item'
-                      : 'Save Food Item'}
+                  {savingItem ? 'Saving...' : itemForm.id ? 'Update Food Item' : 'Save Food Item'}
                 </button>
               </div>
             </form>
@@ -1714,7 +1747,8 @@ export default function MenuEditorPage() {
                   Restaurant Branding & Digital Menu Appearance
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Customize how your restaurant looks on your customers' phones when they scan a table QR code.
+                  Customize how your restaurant looks on your customers' phones when they scan a
+                  table QR code.
                 </p>
               </div>
               <button
@@ -1744,7 +1778,9 @@ export default function MenuEditorPage() {
                   <input
                     required
                     value={brandingForm.outletName}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, outletName: e.target.value })}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, outletName: e.target.value })
+                    }
                     placeholder="e.g. Swagat Restaurant & Banquet"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -1757,7 +1793,9 @@ export default function MenuEditorPage() {
                   <input
                     required
                     value={brandingForm.contactPhone}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, contactPhone: e.target.value })}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, contactPhone: e.target.value })
+                    }
                     placeholder="+919876543210"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -1769,7 +1807,9 @@ export default function MenuEditorPage() {
                   </label>
                   <input
                     value={brandingForm.openingHours}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, openingHours: e.target.value })}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, openingHours: e.target.value })
+                    }
                     placeholder="e.g. 11:00 AM - 11:00 PM"
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -1783,13 +1823,17 @@ export default function MenuEditorPage() {
                     <input
                       type="color"
                       value={brandingForm.themeColor}
-                      onChange={(e) => setBrandingForm({ ...brandingForm, themeColor: e.target.value })}
+                      onChange={(e) =>
+                        setBrandingForm({ ...brandingForm, themeColor: e.target.value })
+                      }
                       className="h-9 w-12 cursor-pointer rounded border border-slate-300 p-0.5"
                     />
                     <input
                       type="text"
                       value={brandingForm.themeColor}
-                      onChange={(e) => setBrandingForm({ ...brandingForm, themeColor: e.target.value })}
+                      onChange={(e) =>
+                        setBrandingForm({ ...brandingForm, themeColor: e.target.value })
+                      }
                       className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     />
                   </div>
@@ -1804,7 +1848,9 @@ export default function MenuEditorPage() {
                   rows={2}
                   maxLength={300}
                   value={brandingForm.description}
-                  onChange={(e) => setBrandingForm({ ...brandingForm, description: e.target.value })}
+                  onChange={(e) =>
+                    setBrandingForm({ ...brandingForm, description: e.target.value })
+                  }
                   placeholder="Authentic North Indian & Gujarati Dining in Bhavnagar..."
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
@@ -1824,7 +1870,9 @@ export default function MenuEditorPage() {
 
               {/* Pure Veg / Multi-Cuisine Toggle */}
               <div className="rounded-xl border border-slate-200 p-3.5">
-                <p className="text-xs font-semibold uppercase text-slate-600">Restaurant Identity</p>
+                <p className="text-xs font-semibold uppercase text-slate-600">
+                  Restaurant Identity
+                </p>
                 <div className="mt-2 flex gap-3">
                   <button
                     type="button"
@@ -1887,7 +1935,9 @@ export default function MenuEditorPage() {
                 </div>
 
                 <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
-                  <p className="text-xs font-semibold uppercase text-slate-600">Cover Banner Photo</p>
+                  <p className="text-xs font-semibold uppercase text-slate-600">
+                    Cover Banner Photo
+                  </p>
                   <div className="flex items-center gap-3">
                     {brandingForm.coverImageUrl ? (
                       <img
@@ -1913,7 +1963,9 @@ export default function MenuEditorPage() {
                   </div>
                   <input
                     value={brandingForm.coverImageUrl}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, coverImageUrl: e.target.value })}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, coverImageUrl: e.target.value })
+                    }
                     placeholder="Or enter image URL..."
                     className="w-full rounded border border-slate-300 px-2.5 py-1 text-xs"
                   />
@@ -1943,4 +1995,3 @@ export default function MenuEditorPage() {
     </DashboardShell>
   );
 }
-

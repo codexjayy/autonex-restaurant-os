@@ -1,11 +1,13 @@
 # Milestone 1 Completion Report — AutoNex Restaurant OS
 
 ## Summary
+
 Milestone 1 established the multi-tenant SaaS monorepo foundation for **AutoNex Restaurant OS** while preserving all existing Phase 1–7 operational modules (`menus`, `tables`, `sessions`, `ordering`, `kitchen`, `billing`, `payments`, `subscriptions`, `admin`).
 
 ## Implemented Scope
 
 ### 1. Monorepo & Shared Workspace Packages (`pnpm` + `Turborepo`)
+
 - Added `turbo.json` task pipeline (`build`, `lint`, `typecheck`, `test`, `dev`, `clean`).
 - Modular packages added alongside preserved `@autonex/shared`:
   - `packages/types` (`@autonex/types`): canonical enums and DTO contracts (`TenantStatus`, `StaffRole`, `InvitationStatus`, `TaxMode`, `UserMeDto`, `InvitationDto`, `RoleDefinitionDto`).
@@ -16,12 +18,14 @@ Milestone 1 established the multi-tenant SaaS monorepo foundation for **AutoNex 
   - `packages/ui` (`@autonex/ui`): shadcn/ui style Radix + CVA + Tailwind components (`Button`, `Input`, `Label`, `Card`, `Badge`, `Alert`, `Select`, `Separator`) emitting compiled declarations and JS artifacts to `dist/`.
 
 ### 2. PostgreSQL Schema, Migrations, RLS & Seeding
+
 - Updated `prisma/schema.prisma`: added `InvitationStatus`, soft-delete `deletedAt` on `Tenant`, `Outlet`, `User`, `Membership`, optional `Membership.roleId`, and models `TenantSettings`, `OutletSettings`, `Role`, `Permission`, `RolePermission`, `Invitation`, `Session`.
 - Added migration `prisma/migrations/20261112000000_milestone1_foundation/migration.sql`.
 - Updated `prisma/rls-policies.sql` with RLS isolation policies on `tenant_settings`, `outlet_settings`, `invitations`, `sessions`, and `roles`.
 - Updated `prisma/seed.ts` to seed normalized `Permission`, `Role`, `RolePermission`, `TenantSettings`, `OutletSettings`, and Argon2id credential hashes.
 
 ### 3. Security, NestJS Backend & Queue Foundation
+
 - Wired `apps/api/src/common/security/crypto.util.ts` to `@autonex/auth` (Argon2id) and `apps/api/src/common/prisma/prisma.service.ts` to `@autonex/database`.
 - Added **NestJS Passport** `JwtStrategy` (`apps/api/src/modules/auth/strategies/jwt.strategy.ts`), integrated with `JwtAuthGuard`.
 - Added `PermissionsGuard` (`APP_GUARD`) and `@RequirePermissions(...)`.
@@ -37,12 +41,14 @@ Milestone 1 established the multi-tenant SaaS monorepo foundation for **AutoNex 
   - `GET /api/v1/roles`
 
 ### 4. Frontend App Router Dashboard, shadcn/ui & Playwright E2E
+
 - Configured `apps/web/tailwind.config.ts`, `apps/web/src/app/globals.css`, `apps/web/next.config.mjs`, and `apps/web/components.json`.
 - Built/upgraded `/`, `/login`, `/register`, `/invite` (`acceptInvitationSchema` validation + `POST /api/v1/auth/invitations/accept` flow), `DashboardShell` (responsive sidebar + mobile drawer + restaurant status + live header outlet selector + CSRF header propagation), `/dashboard`, `/dashboard/outlets`, `/dashboard/settings` (personal profile via `GET/PATCH /users/me`, restaurant defaults, outlet settings, and active auth sessions), and `/dashboard/team` (invitation generation with `/invite?token=...` shareable link + clipboard copy, direct PIN staff creation via `POST /api/v1/auth/staff`, staff activation toggle, and RBAC matrix).
 - Added `apps/web/playwright.config.ts` and `apps/web/e2e/milestone1.spec.ts`.
 - Added root `.dockerignore`, synced `README.md` with workspace & `docs/` layout, updated `docker-compose.yml` (Redis enabled by default + wired to `api`), `docker/Dockerfile.api`, `docker/Dockerfile.web`, `.github/workflows/ci.yml` (including Chromium Playwright E2E job step), `.env.example`, and documentation under `docs/`.
 
 ## Verification Status (Post-Final-Edit)
+
 - `pnpm build`: Passed (`9/9` packages built via Turborepo cleanly with zero warnings, including `nest build` and `next build` across `19` routes including `/invite`).
 - `pnpm lint`: Passed (`16/16` Turborepo tasks succeeded).
 - `pnpm typecheck`: Passed (`16/16` Turborepo tasks succeeded) + `tsc --noEmit` on `prisma/seed.ts` exited `0`.
@@ -58,11 +64,12 @@ Milestone 1 established the multi-tenant SaaS monorepo foundation for **AutoNex 
 - `pnpm test:e2e`: Passed (**4/4 Chromium Playwright specs passed** in 7.8s against live `next start -p 3100`; landing/navigation and form validation specs hit unmocked Next routes, while onboarding, outlets, settings profile/brand updates, team invite link, and `/invite` acceptance specs use deterministic `page.route('**/api/v1/**')` fulfillment when `PLAYWRIGHT_REAL_API` is unset).
 
 ## Environment-Blocked Live Infrastructure Checks
+
 Because `docker` CLI, PostgreSQL (`localhost:5432`), and Redis (`localhost:6379`) are not installed or running in this Windows environment:
+
 - `pnpm db:deploy` (`prisma migrate deploy` + `prisma/rls-policies.sql`)
 - `pnpm db:seed` (`prisma/seed.ts` execution against live PostgreSQL)
 - `pnpm --filter @autonex/api test:rls` (`test/rls-integration.rls-spec.ts` live PostgreSQL RLS verification)
 - Live Redis + BullMQ job consumption end-to-end and live-API E2E (`PLAYWRIGHT_REAL_API=1`)
 
 have **not** yet executed against live PostgreSQL/Redis containers and must be run in Docker Compose or GitHub Actions CI before production sign-off.
-

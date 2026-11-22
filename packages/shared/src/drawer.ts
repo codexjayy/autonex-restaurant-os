@@ -87,4 +87,3 @@ export function calculateDrawerExpectedCash(params: {
 export function calculateDrawerVariance(actualPaise: number, expectedPaise: number): number {
   return actualPaise - expectedPaise;
 }
-

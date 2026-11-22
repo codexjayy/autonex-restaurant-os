@@ -2,7 +2,7 @@
  * ORDINO — Phase 5: QR, Kitchen & Device Validation Suite
  * Brand Lockup: ORDINO — Powered by AutoNex Technologies
  * Tagline: Every Order. Every Operation. One Platform.
- * 
+ *
  * Verifies:
  * Section 1: QR Lifecycle & Cryptographic Security (Table QR Generation, PDF, Rotation, Revocation, Anti-Tamper)
  * Section 2: Customer Digital Menu & Frictionless Ordering Experience
@@ -37,12 +37,17 @@ const API_BASE = 'http://localhost:4000/api/v1';
 
 function signJwt(payload, expiresInSeconds = 7200) {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify({
-    ...payload,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
-  })).toString('base64url');
-  const signature = crypto.createHmac('sha256', jwtSecret).update(`${header}.${body}`).digest('base64url');
+  const body = Buffer.from(
+    JSON.stringify({
+      ...payload,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
+    }),
+  ).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', jwtSecret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
   return `${header}.${body}.${signature}`;
 }
 
@@ -179,10 +184,30 @@ async function main() {
       return { user: u, membership: m };
     }
 
-    const manager = await ensureStaff('MANAGER', 'audit.manager@autonex.local', 'Audit Manager', '1111');
-    const cashier = await ensureStaff('CASHIER', 'audit.cashier@autonex.local', 'Audit Cashier', '2222');
-    const waiter = await ensureStaff('WAITER', 'audit.waiter@autonex.local', 'Audit Waiter', '3333');
-    const kitchen = await ensureStaff('KITCHEN', 'audit.kitchen@autonex.local', 'Audit Kitchen', '4444');
+    const manager = await ensureStaff(
+      'MANAGER',
+      'audit.manager@autonex.local',
+      'Audit Manager',
+      '1111',
+    );
+    const cashier = await ensureStaff(
+      'CASHIER',
+      'audit.cashier@autonex.local',
+      'Audit Cashier',
+      '2222',
+    );
+    const waiter = await ensureStaff(
+      'WAITER',
+      'audit.waiter@autonex.local',
+      'Audit Waiter',
+      '3333',
+    );
+    const kitchen = await ensureStaff(
+      'KITCHEN',
+      'audit.kitchen@autonex.local',
+      'Audit Kitchen',
+      '4444',
+    );
 
     const ownerToken = signJwt({
       sub: ownerUser.id,
@@ -250,10 +275,15 @@ async function main() {
       where: { outletId, status: 'OPEN' },
     });
     if (!drawerSession) {
-      const openDrawerRes = await requestJson('POST', `${API_BASE}/drawer/sessions/open`, {
-        openingFloatPaise: 200000,
-        notes: 'Phase 5 Validation Float',
-      }, cashierAuth);
+      const openDrawerRes = await requestJson(
+        'POST',
+        `${API_BASE}/drawer/sessions/open`,
+        {
+          openingFloatPaise: 200000,
+          notes: 'Phase 5 Validation Float',
+        },
+        cashierAuth,
+      );
       drawerSession = openDrawerRes.data?.session || openDrawerRes.data;
     }
 
@@ -264,12 +294,17 @@ async function main() {
 
     // 1.1 Create new table
     const tableNumber = `T-PH5-${Date.now().toString().slice(-4)}`;
-    const createTableRes = await requestJson('POST', `${API_BASE}/tables`, {
-      tableNumber,
-      capacity: 4,
-      floorSection: 'Main Courtyard',
-      label: 'Window Table',
-    }, ownerAuth);
+    const createTableRes = await requestJson(
+      'POST',
+      `${API_BASE}/tables`,
+      {
+        tableNumber,
+        capacity: 4,
+        floorSection: 'Main Courtyard',
+        label: 'Window Table',
+      },
+      ownerAuth,
+    );
 
     assert(
       createTableRes.status === 201 && createTableRes.data?.id,
@@ -299,16 +334,23 @@ async function main() {
       publicResolveRes.data?.table?.tableNumber === tableNumber,
       `QR code correctly maps to Table ${tableNumber}`,
     );
-    const resolvedOutlet = publicResolveRes.data?.restaurant?.outletName || publicResolveRes.data?.restaurant?.name;
+    const resolvedOutlet =
+      publicResolveRes.data?.restaurant?.outletName || publicResolveRes.data?.restaurant?.name;
     assert(
       resolvedOutlet === outletName || publicResolveRes.data?.restaurant?.id === outletId,
       `QR code correctly maps to outlet "${outletName}"`,
     );
 
     // 1.3 Single Table QR PDF
-    const singlePdfRes = await requestJson('GET', `${API_BASE}/tables/${testTable.id}/qr-pdf`, null, ownerAuth);
+    const singlePdfRes = await requestJson(
+      'GET',
+      `${API_BASE}/tables/${testTable.id}/qr-pdf`,
+      null,
+      ownerAuth,
+    );
     assert(
-      singlePdfRes.status === 200 && singlePdfRes.headers['content-type']?.includes('application/pdf'),
+      singlePdfRes.status === 200 &&
+        singlePdfRes.headers['content-type']?.includes('application/pdf'),
       'Single Table QR PDF export succeeds as application/pdf',
     );
     const pdfDisposition = singlePdfRes.headers['content-disposition'] || '';
@@ -325,9 +367,15 @@ async function main() {
     );
 
     // 1.5 QR Token Rotation
-    const rotateRes = await requestJson('POST', `${API_BASE}/tables/${testTable.id}/rotate-qr`, {}, ownerAuth);
+    const rotateRes = await requestJson(
+      'POST',
+      `${API_BASE}/tables/${testTable.id}/rotate-qr`,
+      {},
+      ownerAuth,
+    );
     assert(
-      (rotateRes.status === 200 || rotateRes.status === 201) && rotateRes.data?.activeQr?.qrVersion === 2,
+      (rotateRes.status === 200 || rotateRes.status === 201) &&
+        rotateRes.data?.activeQr?.qrVersion === 2,
       'QR rotation succeeds, incrementing version to v2',
       JSON.stringify(rotateRes.data),
     );
@@ -349,26 +397,36 @@ async function main() {
     );
 
     // 1.8 QR Token Revocation
-    const revokeRes = await requestJson('POST', `${API_BASE}/tables/${testTable.id}/revoke-qr`, {}, ownerAuth);
+    const revokeRes = await requestJson(
+      'POST',
+      `${API_BASE}/tables/${testTable.id}/revoke-qr`,
+      {},
+      ownerAuth,
+    );
     assert(
       revokeRes.status === 200 || revokeRes.status === 201,
       'QR token revocation succeeds with HTTP 200/201',
     );
     const revokedScanRes = await requestJson('GET', `${API_BASE}/public/qr/${rotatedQrToken}`);
-    assert(
-      revokedScanRes.status === 404,
-      'Revoked QR code cannot be scanned (HTTP 404)',
-    );
+    assert(revokedScanRes.status === 404, 'Revoked QR code cannot be scanned (HTTP 404)');
 
     // 1.9 Malformed Token Rejection
-    const malformedScanRes = await requestJson('GET', `${API_BASE}/public/qr/malformed!@#$%^&*token`);
+    const malformedScanRes = await requestJson(
+      'GET',
+      `${API_BASE}/public/qr/malformed!@#$%^&*token`,
+    );
     assert(
       malformedScanRes.status === 404,
       'Malformed QR token pattern rejected immediately (HTTP 404)',
     );
 
     // 1.10 Rotate again to re-enable QR for subsequent workflow tests
-    const restoreRes = await requestJson('POST', `${API_BASE}/tables/${testTable.id}/rotate-qr`, {}, ownerAuth);
+    const restoreRes = await requestJson(
+      'POST',
+      `${API_BASE}/tables/${testTable.id}/rotate-qr`,
+      {},
+      ownerAuth,
+    );
     const activeQrToken = restoreRes.data?.activeQr?.qrUrl.split('/t/')[1];
     assert(
       (restoreRes.status === 200 || restoreRes.status === 201) && activeQrToken,
@@ -445,9 +503,7 @@ async function main() {
       `${API_BASE}/public/qr/${activeQrToken}/orders`,
       {
         notes: 'Please make it medium spicy - Ananya Roy',
-        items: [
-          { menuItemId: item1.id, quantity: 2, prepNotes: 'Extra crispy' },
-        ],
+        items: [{ menuItemId: item1.id, quantity: 2, prepNotes: 'Extra crispy' }],
       },
       { 'Idempotency-Key': round1Idempotency },
     );
@@ -504,9 +560,7 @@ async function main() {
       `${API_BASE}/public/qr/${activeQrToken}/orders`,
       {
         notes: 'Add-on round for dessert/beverage',
-        items: [
-          { menuItemId: item2.id, quantity: 1, prepNotes: 'Serve hot' },
-        ],
+        items: [{ menuItemId: item2.id, quantity: 1, prepNotes: 'Serve hot' }],
       },
       {
         'Idempotency-Key': `idemp-r2-${Date.now()}`,
@@ -556,52 +610,63 @@ async function main() {
       'Kitchen KDS board loaded active orders (HTTP 200)',
     );
     const kdsOrders = kdsBoardRes.data.orders;
-    const kdsR1 = kdsOrders.find(o => o.id === round1Order.id);
-    const kdsR2 = kdsOrders.find(o => o.id === round2Order.id);
+    const kdsR1 = kdsOrders.find((o) => o.id === round1Order.id);
+    const kdsR2 = kdsOrders.find((o) => o.id === round2Order.id);
 
     assert(kdsR1 && kdsR2, 'Both Round 1 and Round 2 tickets visible on Kitchen KDS');
-    assert(
-      kdsR1?.tableNumber === tableNumber,
-      `KDS ticket displays correct Table #${tableNumber}`,
-    );
+    assert(kdsR1?.tableNumber === tableNumber, `KDS ticket displays correct Table #${tableNumber}`);
 
     // 5.1 Kitchen Acknowledges Order
-    const ackRes = await requestJson('POST', `${API_BASE}/kds/orders/${round1Order.id}/acknowledge`, {}, kitchenAuth);
+    const ackRes = await requestJson(
+      'POST',
+      `${API_BASE}/kds/orders/${round1Order.id}/acknowledge`,
+      {},
+      kitchenAuth,
+    );
     assert(
       ackRes.status === 201 || ackRes.status === 200,
       'Kitchen staff acknowledged Round 1 order (HTTP 200/201)',
     );
 
     // 5.2 Transition to PREPARING
-    const prepRes = await requestJson('PATCH', `${API_BASE}/kds/orders/${round1Order.id}/status`, {
-      status: 'PREPARING',
-    }, kitchenAuth);
-    assert(
-      prepRes.status === 200,
-      'Kitchen transitioned order status to PREPARING',
+    const prepRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round1Order.id}/status`,
+      {
+        status: 'PREPARING',
+      },
+      kitchenAuth,
     );
+    assert(prepRes.status === 200, 'Kitchen transitioned order status to PREPARING');
     assert(
       prepRes.data?.order?.acceptedAt !== null,
       'Accepted timestamp recorded on transition to PREPARING',
     );
 
     // 5.3 Transition to READY
-    const readyRes = await requestJson('PATCH', `${API_BASE}/kds/orders/${round1Order.id}/status`, {
-      status: 'READY',
-    }, kitchenAuth);
-    assert(
-      readyRes.status === 200,
-      'Kitchen transitioned order status to READY FOR SERVICE',
+    const readyRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round1Order.id}/status`,
+      {
+        status: 'READY',
+      },
+      kitchenAuth,
     );
+    assert(readyRes.status === 200, 'Kitchen transitioned order status to READY FOR SERVICE');
     assert(
       readyRes.data?.order?.readyAt !== null,
       'Ready timestamp recorded on transition to READY',
     );
 
     // 5.4 Waiter Marks READY Order as SERVED
-    const servedRes = await requestJson('PATCH', `${API_BASE}/kds/orders/${round1Order.id}/status`, {
-      status: 'SERVED',
-    }, waiterAuth);
+    const servedRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round1Order.id}/status`,
+      {
+        status: 'SERVED',
+      },
+      waiterAuth,
+    );
     assert(
       servedRes.status === 200,
       'Waiter role confirmed serving READY ticket to the table (HTTP 200)',
@@ -612,30 +677,60 @@ async function main() {
     );
 
     // 5.5 Waiter Unauthorized Kitchen Action Guard
-    const waiterIllegalPrep = await requestJson('PATCH', `${API_BASE}/kds/orders/${round2Order.id}/status`, {
-      status: 'PREPARING',
-    }, waiterAuth);
+    const waiterIllegalPrep = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round2Order.id}/status`,
+      {
+        status: 'PREPARING',
+      },
+      waiterAuth,
+    );
     assert(
       waiterIllegalPrep.status === 403,
       'Waiter role blocked from performing kitchen cooking transitions (HTTP 403 Forbidden)',
     );
 
     // 5.6 Illegal Status Transition Guard (SERVED -> NEW)
-    const illegalTransition = await requestJson('PATCH', `${API_BASE}/kds/orders/${round1Order.id}/status`, {
-      status: 'NEW',
-    }, kitchenAuth);
+    const illegalTransition = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round1Order.id}/status`,
+      {
+        status: 'NEW',
+      },
+      kitchenAuth,
+    );
     assert(
       illegalTransition.status === 409,
       'Illegal status regression (SERVED -> NEW) rejected with HTTP 409 INVALID_KDS_TRANSITION',
     );
 
     // Transition Round 2 to SERVED as well
-    await requestJson('PATCH', `${API_BASE}/kds/orders/${round2Order.id}/status`, { status: 'PREPARING' }, kitchenAuth);
-    await requestJson('PATCH', `${API_BASE}/kds/orders/${round2Order.id}/status`, { status: 'READY' }, kitchenAuth);
-    await requestJson('PATCH', `${API_BASE}/kds/orders/${round2Order.id}/status`, { status: 'SERVED' }, kitchenAuth);
+    await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round2Order.id}/status`,
+      { status: 'PREPARING' },
+      kitchenAuth,
+    );
+    await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round2Order.id}/status`,
+      { status: 'READY' },
+      kitchenAuth,
+    );
+    await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${round2Order.id}/status`,
+      { status: 'SERVED' },
+      kitchenAuth,
+    );
 
     // 5.7 Station Filtering Test
-    const stationFilterRes = await requestJson('GET', `${API_BASE}/kds/orders?station=MAIN_KITCHEN`, null, kitchenAuth);
+    const stationFilterRes = await requestJson(
+      'GET',
+      `${API_BASE}/kds/orders?station=MAIN_KITCHEN`,
+      null,
+      kitchenAuth,
+    );
     assert(
       stationFilterRes.status === 200,
       'Station filtering (station=MAIN_KITCHEN) functions correctly',
@@ -648,33 +743,37 @@ async function main() {
 
     // 6.1 Waiter Station Occupancy Check
     const floorTablesRes = await requestJson('GET', `${API_BASE}/tables`, null, waiterAuth);
-    assert(
-      floorTablesRes.status === 200,
-      'Waiter Station loaded floor tables (HTTP 200)',
-    );
+    assert(floorTablesRes.status === 200, 'Waiter Station loaded floor tables (HTTP 200)');
     const tablesList = floorTablesRes.data?.tables || floorTablesRes.data || [];
-    const floorTable = tablesList.find(t => t.id === testTable.id);
+    const floorTable = tablesList.find((t) => t.id === testTable.id);
     assert(
       floorTable && floorTable.status === 'OCCUPIED',
       `Waiter Station reflects Table #${tableNumber} as OCCUPIED`,
     );
 
     // 6.2 Assign Waiter to Table
-    const assignWaiterRes = await requestJson('PATCH', `${API_BASE}/tables/${testTable.id}/assign-waiter`, {
-      waiterMembershipId: waiter.membership.id,
-    }, waiterAuth);
-    assert(
-      assignWaiterRes.status === 200,
-      'Waiter self-assigned to Table successfully (HTTP 200)',
+    const assignWaiterRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/tables/${testTable.id}/assign-waiter`,
+      {
+        waiterMembershipId: waiter.membership.id,
+      },
+      waiterAuth,
     );
+    assert(assignWaiterRes.status === 200, 'Waiter self-assigned to Table successfully (HTTP 200)');
 
     // 6.3 Quick Order / Counter Walk-In Order
     const quickOrderTable = `T-QCK-${Date.now().toString().slice(-4)}`;
-    const qTableRes = await requestJson('POST', `${API_BASE}/tables`, {
-      tableNumber: quickOrderTable,
-      capacity: 2,
-      floorSection: 'Takeaway Counter',
-    }, ownerAuth);
+    const qTableRes = await requestJson(
+      'POST',
+      `${API_BASE}/tables`,
+      {
+        tableNumber: quickOrderTable,
+        capacity: 2,
+        floorSection: 'Takeaway Counter',
+      },
+      ownerAuth,
+    );
     const qTableId = qTableRes.data.id;
 
     const quickOrderRes = await requestJson(
@@ -703,7 +802,12 @@ async function main() {
 
     // Clean up quick order table
     if (quickOrder.sessionId) {
-      await requestJson('POST', `${API_BASE}/sessions/${quickOrder.sessionId}/close`, {}, ownerAuth);
+      await requestJson(
+        'POST',
+        `${API_BASE}/sessions/${quickOrder.sessionId}/close`,
+        {},
+        ownerAuth,
+      );
     }
 
     // =============================================================
@@ -712,7 +816,12 @@ async function main() {
     console.log('\n--- SECTION 7: Consolidated Billing, Split Settlement & Financial Closure ---');
 
     // 7.1 Generate Consolidated Bill for Table Session
-    const billRes = await requestJson('POST', `${API_BASE}/billing/sessions/${activeSessionId}/bill`, {}, cashierAuth);
+    const billRes = await requestJson(
+      'POST',
+      `${API_BASE}/billing/sessions/${activeSessionId}/bill`,
+      {},
+      cashierAuth,
+    );
     assert(
       billRes.status === 200 || billRes.status === 201,
       'Consolidated multi-round bill generated (HTTP 200/201)',
@@ -722,14 +831,19 @@ async function main() {
     assert(bill && bill.id, 'Bill record returned with unique ID');
 
     // Expected subtotal = 2 * item1.basePricePaise + 1 * item2.basePricePaise
-    const expectedSubtotal = (item1.basePricePaise * 2) + (item2.basePricePaise * 1);
+    const expectedSubtotal = item1.basePricePaise * 2 + item2.basePricePaise * 1;
     assert(
       bill.subtotalPaise === expectedSubtotal,
       `Consolidated subtotal exactly matches all rounds: ${bill.subtotalPaise} paise (expected ${expectedSubtotal})`,
     );
 
     // Integer paise financial invariant
-    const calculatedTotal = bill.subtotalPaise - bill.discountPaise + bill.cgstPaise + bill.sgstPaise + bill.roundOffPaise;
+    const calculatedTotal =
+      bill.subtotalPaise -
+      bill.discountPaise +
+      bill.cgstPaise +
+      bill.sgstPaise +
+      bill.roundOffPaise;
     assert(
       bill.totalPaise === calculatedTotal,
       `Integer paise financial invariant holds: totalPaise (${bill.totalPaise}) === subtotal - discount + gst + roundoff (${calculatedTotal})`,
@@ -811,7 +925,12 @@ async function main() {
     );
 
     // 7.5 Table Release / Reset
-    const closeSessionRes = await requestJson('POST', `${API_BASE}/sessions/${activeSessionId}/close`, {}, ownerAuth);
+    const closeSessionRes = await requestJson(
+      'POST',
+      `${API_BASE}/sessions/${activeSessionId}/close`,
+      {},
+      ownerAuth,
+    );
     assert(
       closeSessionRes.status === 200 || closeSessionRes.status === 201,
       'Dining session closed and table released (HTTP 200/201)',
@@ -824,9 +943,15 @@ async function main() {
     );
 
     // 7.6 Thermal Receipt PDF Verification
-    const receiptPdfRes = await requestJson('GET', `${API_BASE}/billing/bills/${bill.id}/receipt.pdf`, null, cashierAuth);
+    const receiptPdfRes = await requestJson(
+      'GET',
+      `${API_BASE}/billing/bills/${bill.id}/receipt.pdf`,
+      null,
+      cashierAuth,
+    );
     assert(
-      receiptPdfRes.status === 200 && receiptPdfRes.headers['content-type']?.includes('application/pdf'),
+      receiptPdfRes.status === 200 &&
+        receiptPdfRes.headers['content-type']?.includes('application/pdf'),
       'Thermal receipt PDF generated successfully (application/pdf)',
     );
     assert(
@@ -840,17 +965,24 @@ async function main() {
     console.log('\n--- SECTION 8: Device, Browser & Network Compatibility Simulation ---');
 
     // 8.1 Android Chrome Mobile User-Agent
-    const androidUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
-    const androidMenuRes = await requestJson('GET', `${API_BASE}/public/qr/${activeQrToken}`, null, {
-      'User-Agent': androidUA,
-    });
+    const androidUA =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+    const androidMenuRes = await requestJson(
+      'GET',
+      `${API_BASE}/public/qr/${activeQrToken}`,
+      null,
+      {
+        'User-Agent': androidUA,
+      },
+    );
     assert(
       androidMenuRes.status === 200 && androidMenuRes.data?.restaurant?.name,
       'Android Mobile Chrome user-agent receives full responsive digital menu payload',
     );
 
     // 8.2 iOS iPhone Safari User-Agent
-    const iphoneUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+    const iphoneUA =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
     const iphoneMenuRes = await requestJson('GET', `${API_BASE}/public/qr/${activeQrToken}`, null, {
       'User-Agent': iphoneUA,
     });
@@ -860,10 +992,16 @@ async function main() {
     );
 
     // 8.3 Desktop Chrome / Firefox / Edge
-    const desktopUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0';
-    const desktopMenuRes = await requestJson('GET', `${API_BASE}/public/qr/${activeQrToken}`, null, {
-      'User-Agent': desktopUA,
-    });
+    const desktopUA =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0';
+    const desktopMenuRes = await requestJson(
+      'GET',
+      `${API_BASE}/public/qr/${activeQrToken}`,
+      null,
+      {
+        'User-Agent': desktopUA,
+      },
+    );
     assert(
       desktopMenuRes.status === 200,
       'Desktop browser user-agent receives full digital menu payload',
@@ -871,21 +1009,36 @@ async function main() {
 
     // 8.4 Network Disconnection / Replay Simulation
     const netDropKey = `net-drop-sim-${Date.now()}`;
-    const firstAttempt = await requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-      items: [{ menuItemId: item1.id, quantity: 1 }],
-    }, { 'Idempotency-Key': netDropKey });
-    const droppedReattempt = await requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-      items: [{ menuItemId: item1.id, quantity: 1 }],
-    }, { 'Idempotency-Key': netDropKey });
+    const firstAttempt = await requestJson(
+      'POST',
+      `${API_BASE}/public/qr/${activeQrToken}/orders`,
+      {
+        items: [{ menuItemId: item1.id, quantity: 1 }],
+      },
+      { 'Idempotency-Key': netDropKey },
+    );
+    const droppedReattempt = await requestJson(
+      'POST',
+      `${API_BASE}/public/qr/${activeQrToken}/orders`,
+      {
+        items: [{ menuItemId: item1.id, quantity: 1 }],
+      },
+      { 'Idempotency-Key': netDropKey },
+    );
 
     assert(
-      firstAttempt.status === 201 && (droppedReattempt.status === 200 || droppedReattempt.status === 201),
+      firstAttempt.status === 201 &&
+        (droppedReattempt.status === 200 || droppedReattempt.status === 201),
       'Simulated network disconnection recovery: duplicate submission returned identical order without extra charge',
     );
 
     // 8.5 Physical Hardware Audit Declaration
-    console.log('  [AUDIT NOTE] Physical thermal ESC/POS printers (USB/Bluetooth/Network): HARDWARE NOT ATTACHED');
-    console.log('  [AUDIT NOTE] Physical smartphone touch screens: SIMULATED VIA USER-AGENT & VIEWPORT EMULATION');
+    console.log(
+      '  [AUDIT NOTE] Physical thermal ESC/POS printers (USB/Bluetooth/Network): HARDWARE NOT ATTACHED',
+    );
+    console.log(
+      '  [AUDIT NOTE] Physical smartphone touch screens: SIMULATED VIA USER-AGENT & VIEWPORT EMULATION',
+    );
     assert(
       true,
       'Physical hardware status audited truthfully: Browser emulation & PDF PASSED; Physical hardware marked NOT TESTED',
@@ -900,14 +1053,24 @@ async function main() {
     const concKey1 = `conc-1-${Date.now()}`;
     const concKey2 = `conc-2-${Date.now()}`;
     const [p1, p2] = await Promise.all([
-      requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-        notes: 'Phone A Concurrent',
-        items: [{ menuItemId: item1.id, quantity: 1 }],
-      }, { 'Idempotency-Key': concKey1 }),
-      requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-        notes: 'Phone B Concurrent',
-        items: [{ menuItemId: item2.id, quantity: 1 }],
-      }, { 'Idempotency-Key': concKey2 }),
+      requestJson(
+        'POST',
+        `${API_BASE}/public/qr/${activeQrToken}/orders`,
+        {
+          notes: 'Phone A Concurrent',
+          items: [{ menuItemId: item1.id, quantity: 1 }],
+        },
+        { 'Idempotency-Key': concKey1 },
+      ),
+      requestJson(
+        'POST',
+        `${API_BASE}/public/qr/${activeQrToken}/orders`,
+        {
+          notes: 'Phone B Concurrent',
+          items: [{ menuItemId: item2.id, quantity: 1 }],
+        },
+        { 'Idempotency-Key': concKey2 },
+      ),
     ]);
 
     assert(
@@ -922,27 +1085,42 @@ async function main() {
     }
 
     // 9.2 Zero Quantity Order Rejection
-    const zeroQtyOrder = await requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-      items: [{ menuItemId: item1.id, quantity: 0 }],
-    }, { 'Idempotency-Key': `idemp-zero-${Date.now()}` });
+    const zeroQtyOrder = await requestJson(
+      'POST',
+      `${API_BASE}/public/qr/${activeQrToken}/orders`,
+      {
+        items: [{ menuItemId: item1.id, quantity: 0 }],
+      },
+      { 'Idempotency-Key': `idemp-zero-${Date.now()}` },
+    );
     assert(
       zeroQtyOrder.status === 400,
       'Order with quantity 0 rejected with HTTP 400 Validation Error',
     );
 
     // 9.3 Negative Quantity Order Rejection
-    const negQtyOrder = await requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-      items: [{ menuItemId: item1.id, quantity: -2 }],
-    }, { 'Idempotency-Key': `idemp-neg-${Date.now()}` });
+    const negQtyOrder = await requestJson(
+      'POST',
+      `${API_BASE}/public/qr/${activeQrToken}/orders`,
+      {
+        items: [{ menuItemId: item1.id, quantity: -2 }],
+      },
+      { 'Idempotency-Key': `idemp-neg-${Date.now()}` },
+    );
     assert(
       negQtyOrder.status === 400,
       'Order with negative quantity rejected with HTTP 400 Validation Error',
     );
 
     // 9.4 Non-Existent Menu Item ID Rejection
-    const fakeItemOrder = await requestJson('POST', `${API_BASE}/public/qr/${activeQrToken}/orders`, {
-      items: [{ menuItemId: '00000000-0000-0000-0000-000000000000', quantity: 1 }],
-    }, { 'Idempotency-Key': `idemp-fake-${Date.now()}` });
+    const fakeItemOrder = await requestJson(
+      'POST',
+      `${API_BASE}/public/qr/${activeQrToken}/orders`,
+      {
+        items: [{ menuItemId: '00000000-0000-0000-0000-000000000000', quantity: 1 }],
+      },
+      { 'Idempotency-Key': `idemp-fake-${Date.now()}` },
+    );
     assert(
       fakeItemOrder.status === 409 || fakeItemOrder.status === 404 || fakeItemOrder.status === 400,
       'Order referencing non-existent menuItemId rejected gracefully (HTTP 409/404/400)',

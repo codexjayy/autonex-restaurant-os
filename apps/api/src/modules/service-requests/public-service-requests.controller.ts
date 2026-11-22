@@ -25,4 +25,3 @@ export class PublicServiceRequestsController {
     return this.serviceRequestsService.getPublicTableRequests(rawToken);
   }
 }
-

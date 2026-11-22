@@ -163,9 +163,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
       if (payload.orderId && payload.outletId && payload.tableId) {
         const createdIso =
-          typeof payload.createdAt === 'string'
-            ? payload.createdAt
-            : row.createdAt.toISOString();
+          typeof payload.createdAt === 'string' ? payload.createdAt : row.createdAt.toISOString();
         return {
           id: String(payload.orderId),
           tenantId: row.tenantId,
@@ -310,7 +308,8 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
               topic: row.topic as SessionOutboxTopic,
               tenantId: row.tenantId,
               outletId,
-              sessionId: typeof payload.sessionId === 'string' ? payload.sessionId : row.aggregateId,
+              sessionId:
+                typeof payload.sessionId === 'string' ? payload.sessionId : row.aggregateId,
               tableId,
               status,
               lifecycleStage:
@@ -375,4 +374,3 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
     }
   }
 }
-

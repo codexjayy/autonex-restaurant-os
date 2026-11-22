@@ -1,4 +1,8 @@
-import { BadRequestException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as crypto from 'crypto';
 import { ManualAdminPaymentProvider } from '../src/modules/subscriptions/payment-provider/manual-admin-payment.provider';
 import { RazorpaySubscriptionProvider } from '../src/modules/subscriptions/payment-provider/razorpay-subscription.provider';
@@ -68,7 +72,9 @@ describe('Subscription Payment Provider Abstraction (ORDINO SaaS)', () => {
       const validSig = crypto.createHmac('sha256', secret).update(body).digest('hex');
 
       expect(razorpayProvider.verifyWebhookSignature(body, validSig, secret)).toBe(true);
-      expect(razorpayProvider.verifyWebhookSignature(body, 'invalid_signature_hex', secret)).toBe(false);
+      expect(razorpayProvider.verifyWebhookSignature(body, 'invalid_signature_hex', secret)).toBe(
+        false,
+      );
     });
 
     it('maps webhook events to normalized subscription status without faking payments', async () => {

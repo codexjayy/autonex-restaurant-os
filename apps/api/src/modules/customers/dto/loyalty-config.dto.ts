@@ -1,11 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class UpdateLoyaltyConfigDto {
   @IsOptional()
@@ -44,4 +38,3 @@ export class UpdateLoyaltyConfigDto {
   @Min(1)
   minPointsToRedeem?: number;
 }
-

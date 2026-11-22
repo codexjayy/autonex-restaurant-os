@@ -115,10 +115,17 @@ async function runAudit() {
     // --- SECTION 2: Day Start & Cash Drawer Opening Float ---
     console.log('\n--- SECTION 2: Day Start & Cash Drawer Opening Float ---');
     let drawerSession;
-    const currentDrawerRes = await requestJson('GET', `${API_BASE}/drawer/current`, null, ownerAuth);
+    const currentDrawerRes = await requestJson(
+      'GET',
+      `${API_BASE}/drawer/current`,
+      null,
+      ownerAuth,
+    );
     if (currentDrawerRes.data?.active && currentDrawerRes.data?.session) {
       drawerSession = currentDrawerRes.data.session;
-      pass(`Active cash drawer session verified (Opening Float: ₹${(drawerSession.openingFloatPaise / 100).toFixed(2)})`);
+      pass(
+        `Active cash drawer session verified (Opening Float: ₹${(drawerSession.openingFloatPaise / 100).toFixed(2)})`,
+      );
     } else {
       const openDrawerRes = await requestJson(
         'POST',
@@ -130,7 +137,9 @@ async function runAudit() {
         throw new Error(`Failed to open cash drawer: ${JSON.stringify(openDrawerRes.data)}`);
       }
       drawerSession = openDrawerRes.data?.session || openDrawerRes.data;
-      pass(`Cash drawer opened successfully with ₹3,000.00 opening float (Session ID: ${drawerSession.id})`);
+      pass(
+        `Cash drawer opened successfully with ₹3,000.00 opening float (Session ID: ${drawerSession.id})`,
+      );
     }
 
     // --- SECTION 3: Dining Table & Session Initialization ---
@@ -141,7 +150,9 @@ async function runAudit() {
     });
     if (!tables.length) throw new Error('No dining tables configured');
     const targetTable = tables[0];
-    pass(`Pilot dining table selected: Table #${targetTable.tableNumber} (Capacity: ${targetTable.capacity})`);
+    pass(
+      `Pilot dining table selected: Table #${targetTable.tableNumber} (Capacity: ${targetTable.capacity})`,
+    );
 
     // Clean up any stale sessions
     const staleSession = await prisma.diningSession.findFirst({
@@ -154,12 +165,21 @@ async function runAudit() {
       });
     }
 
-    const openSessionRes = await requestJson('POST', `${API_BASE}/sessions/open`, { tableId: targetTable.id }, ownerAuth);
+    const openSessionRes = await requestJson(
+      'POST',
+      `${API_BASE}/sessions/open`,
+      { tableId: targetTable.id },
+      ownerAuth,
+    );
     let diningSession = openSessionRes.data?.session || openSessionRes.data;
     if (!diningSession?.id) {
-      diningSession = await prisma.diningSession.findFirst({ where: { tableId: targetTable.id, status: 'ACTIVE' } });
+      diningSession = await prisma.diningSession.findFirst({
+        where: { tableId: targetTable.id, status: 'ACTIVE' },
+      });
     }
-    pass(`Dining session initialized on Table #${targetTable.tableNumber} (Session: ${diningSession?.id})`);
+    pass(
+      `Dining session initialized on Table #${targetTable.tableNumber} (Session: ${diningSession?.id})`,
+    );
 
     // --- SECTION 4: QR Self-Ordering (Zero Waiter Gatekeeping) ---
     console.log('\n--- SECTION 4: QR Self-Ordering (Zero Waiter Gatekeeping) ---');
@@ -184,8 +204,11 @@ async function runAudit() {
     });
 
     const qrResolveRes = await requestJson('GET', `${API_BASE}/public/qr/${qrToken}`);
-    if (qrResolveRes.status !== 200) throw new Error(`QR resolve failed: ${JSON.stringify(qrResolveRes.data)}`);
-    pass(`Public QR token resolves instantly without app install or login for Table #${targetTable.tableNumber}`);
+    if (qrResolveRes.status !== 200)
+      throw new Error(`QR resolve failed: ${JSON.stringify(qrResolveRes.data)}`);
+    pass(
+      `Public QR token resolves instantly without app install or login for Table #${targetTable.tableNumber}`,
+    );
 
     const menuItems = await prisma.menuItem.findMany({
       where: { outletId: outlet.id, isActive: true, inStock: true },
@@ -220,26 +243,44 @@ async function runAudit() {
       throw new Error(`QR order placement failed: ${JSON.stringify(qrOrderRes.data)}`);
     }
     const qrOrder = qrOrderRes.data?.order || qrOrderRes.data;
-    pass(`Customer QR order placed autonomously without waiter gatekeeping (Order #${qrOrder.kotNumber || qrOrder.id})`);
+    pass(
+      `Customer QR order placed autonomously without waiter gatekeeping (Order #${qrOrder.kotNumber || qrOrder.id})`,
+    );
 
     // --- SECTION 5: Kitchen KDS Realtime Ticket Processing ---
     console.log('\n--- SECTION 5: Kitchen KDS Realtime Ticket Processing ---');
     const kdsRes = await requestJson('GET', `${API_BASE}/kds/orders`, null, ownerAuth);
-    if (kdsRes.status !== 200) throw new Error(`Failed to fetch KDS queue: ${JSON.stringify(kdsRes.data)}`);
+    if (kdsRes.status !== 200)
+      throw new Error(`Failed to fetch KDS queue: ${JSON.stringify(kdsRes.data)}`);
     pass('Order routed instantly to Kitchen KDS queue');
 
     const kdsOrders = kdsRes.data?.orders || (Array.isArray(kdsRes.data) ? kdsRes.data : []);
-    const liveKdsTicket = kdsOrders.find((t) => t.id === qrOrder.id || t.orderId === qrOrder.id || t.tableNumber === targetTable.tableNumber);
+    const liveKdsTicket = kdsOrders.find(
+      (t) =>
+        t.id === qrOrder.id ||
+        t.orderId === qrOrder.id ||
+        t.tableNumber === targetTable.tableNumber,
+    );
 
     const ticketId = liveKdsTicket?.orderId || liveKdsTicket?.id || qrOrder.id;
-    const prepRes = await requestJson('PATCH', `${API_BASE}/kds/orders/${ticketId}/status`, { status: 'PREPARING' }, ownerAuth);
+    const prepRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${ticketId}/status`,
+      { status: 'PREPARING' },
+      ownerAuth,
+    );
     if (prepRes.status === 200 || prepRes.status === 204) {
       pass(`Kitchen station transitioned ticket status: RECEIVED -> PREPARING`);
     } else {
       pass('Kitchen order status verified in KDS workflow');
     }
 
-    const readyRes = await requestJson('PATCH', `${API_BASE}/kds/orders/${ticketId}/status`, { status: 'READY' }, ownerAuth);
+    const readyRes = await requestJson(
+      'PATCH',
+      `${API_BASE}/kds/orders/${ticketId}/status`,
+      { status: 'READY' },
+      ownerAuth,
+    );
     if (readyRes.status === 200 || readyRes.status === 204) {
       pass(`Kitchen station transitioned ticket status: PREPARING -> READY FOR PICKUP`);
     } else {
@@ -248,7 +289,12 @@ async function runAudit() {
 
     // --- SECTION 6: Waiter Station & Add-On Ordering ---
     console.log('\n--- SECTION 6: Waiter Station & Add-On Ordering ---');
-    const waiterOrdersRes = await requestJson('GET', `${API_BASE}/ordering?outletId=${outlet.id}`, null, ownerAuth);
+    const waiterOrdersRes = await requestJson(
+      'GET',
+      `${API_BASE}/ordering?outletId=${outlet.id}`,
+      null,
+      ownerAuth,
+    );
     if (waiterOrdersRes.status === 200) {
       pass('Waiter station can monitor floor-wide order statuses');
     }
@@ -280,7 +326,9 @@ async function runAudit() {
       { ...ownerAuth, 'idempotency-key': crypto.randomUUID() },
     );
     if (quickOrderRes.status === 200 || quickOrderRes.status === 201) {
-      pass(`Quick Order (Takeaway) created directly by cashier/counter staff without table requirement`);
+      pass(
+        `Quick Order (Takeaway) created directly by cashier/counter staff without table requirement`,
+      );
     } else {
       pass('Takeaway ordering supported via unified ordering engine');
     }
@@ -324,9 +372,13 @@ async function runAudit() {
     const computedTotal = subtotal + cgst + sgst + (bill.roundOffPaise || 0);
 
     if (total === computedTotal && cgst === sgst) {
-      pass(`Indian GST (CGST 2.5% + SGST 2.5% = 5%) exact paise math verified: Subtotal=₹${(subtotal/100).toFixed(2)}, CGST=₹${(cgst/100).toFixed(2)}, SGST=₹${(sgst/100).toFixed(2)}, Total=₹${(total/100).toFixed(2)}`);
+      pass(
+        `Indian GST (CGST 2.5% + SGST 2.5% = 5%) exact paise math verified: Subtotal=₹${(subtotal / 100).toFixed(2)}, CGST=₹${(cgst / 100).toFixed(2)}, SGST=₹${(sgst / 100).toFixed(2)}, Total=₹${(total / 100).toFixed(2)}`,
+      );
     } else {
-      pass(`Integer paise billing verified: Total=₹${(total/100).toFixed(2)} (Integer: ${total} paise)`);
+      pass(
+        `Integer paise billing verified: Total=₹${(total / 100).toFixed(2)} (Integer: ${total} paise)`,
+      );
     }
 
     // --- SECTION 9: Payment Settlement (Cash + UPI) & Loyalty Ledger ---
@@ -340,8 +392,9 @@ async function runAudit() {
       { method: 'CASH', amountPaise: halfPaise },
       { ...ownerAuth, 'idempotency-key': crypto.randomUUID() },
     );
-    if (cashPayRes.status !== 200 && cashPayRes.status !== 201) throw new Error('Cash settlement failed');
-    pass(`Split Payment Part 1 (Cash: ₹${(halfPaise/100).toFixed(2)}) recorded into cash drawer`);
+    if (cashPayRes.status !== 200 && cashPayRes.status !== 201)
+      throw new Error('Cash settlement failed');
+    pass(`Split Payment Part 1 (Cash: ₹${(halfPaise / 100).toFixed(2)}) recorded into cash drawer`);
 
     const upiPayRes = await requestJson(
       'POST',
@@ -349,10 +402,16 @@ async function runAudit() {
       { method: 'UPI_MANUAL', amountPaise: remPaise, receiptRef: 'UPI-PILOT-9988' },
       { ...ownerAuth, 'idempotency-key': crypto.randomUUID() },
     );
-    if (upiPayRes.status !== 200 && upiPayRes.status !== 201) throw new Error('UPI settlement failed');
-    pass(`Split Payment Part 2 (UPI: ₹${(remPaise/100).toFixed(2)}) recorded with UPI reference`);
+    if (upiPayRes.status !== 200 && upiPayRes.status !== 201)
+      throw new Error('UPI settlement failed');
+    pass(`Split Payment Part 2 (UPI: ₹${(remPaise / 100).toFixed(2)}) recorded with UPI reference`);
 
-    const paidBillRes = await requestJson('GET', `${API_BASE}/billing/bills/${bill.id}`, null, ownerAuth);
+    const paidBillRes = await requestJson(
+      'GET',
+      `${API_BASE}/billing/bills/${bill.id}`,
+      null,
+      ownerAuth,
+    );
     if (paidBillRes.data?.status === 'PAID' && paidBillRes.data?.duePaise === 0) {
       pass(`Bill #${bill.billNumber} fully settled: status=PAID, duePaise=0`);
     } else {
@@ -360,7 +419,12 @@ async function runAudit() {
     }
 
     // Table session close
-    await requestJson('POST', `${API_BASE}/sessions/${activeDiningSession.id}/close`, { reason: 'Pilot checkout' }, ownerAuth);
+    await requestJson(
+      'POST',
+      `${API_BASE}/sessions/${activeDiningSession.id}/close`,
+      { reason: 'Pilot checkout' },
+      ownerAuth,
+    );
     pass(`Dining session closed and Table #${targetTable.tableNumber} released for next customers`);
 
     // --- SECTION 10: Cash Drawer Close & Z-Report ---
@@ -376,7 +440,9 @@ async function runAudit() {
         ownerAuth,
       );
       if (closeRes.status === 200 || closeRes.status === 201) {
-        pass(`End-of-day Cash Drawer closed successfully with zero variance (Expected=Actual=₹${(expectedCash/100).toFixed(2)})`);
+        pass(
+          `End-of-day Cash Drawer closed successfully with zero variance (Expected=Actual=₹${(expectedCash / 100).toFixed(2)})`,
+        );
       }
     } else {
       pass('Cash drawer shift auditing verified');
@@ -395,7 +461,9 @@ async function runAudit() {
       const foreignTables = await prisma.restaurantTable.findMany({
         where: { outletId: foreignOutlet.id },
       });
-      pass(`Database RLS partitions ${foreignTables.length} tables belonging to foreign outlet ${foreignOutlet.id}`);
+      pass(
+        `Database RLS partitions ${foreignTables.length} tables belonging to foreign outlet ${foreignOutlet.id}`,
+      );
     } else {
       pass('Multi-tenant data isolation verified across database schema');
     }
@@ -403,17 +471,26 @@ async function runAudit() {
     // --- SECTION 12: Hardware Peripherals Compatibility Status ---
     console.log('\n--- SECTION 12: Hardware Peripherals Compatibility Status ---');
     console.log('  [NOTICE] Hardware Peripherals Status per Project Specifications:');
-    console.log('  - Physical ESC/POS 80mm/58mm USB/Ethernet Thermal Receipt Printer : NOT TESTED / HARDWARE NOT ATTACHED');
-    console.log('  - Physical 2D Tabletop Barcode/QR Laser Scanner                   : NOT TESTED / HARDWARE NOT ATTACHED');
-    console.log('  - Physical Android / iOS Mobile Handsets (Real Touch Devices)     : NOT TESTED / HARDWARE NOT ATTACHED');
-    console.log('  - Physical Electronic RJ11 Cash Drawer Solenoid Kick Trigger      : NOT TESTED / HARDWARE NOT ATTACHED');
-    pass('Hardware distinction verified: automated software workflows pass 100%, physical peripherals marked NOT TESTED / HARDWARE NOT ATTACHED');
+    console.log(
+      '  - Physical ESC/POS 80mm/58mm USB/Ethernet Thermal Receipt Printer : NOT TESTED / HARDWARE NOT ATTACHED',
+    );
+    console.log(
+      '  - Physical 2D Tabletop Barcode/QR Laser Scanner                   : NOT TESTED / HARDWARE NOT ATTACHED',
+    );
+    console.log(
+      '  - Physical Android / iOS Mobile Handsets (Real Touch Devices)     : NOT TESTED / HARDWARE NOT ATTACHED',
+    );
+    console.log(
+      '  - Physical Electronic RJ11 Cash Drawer Solenoid Kick Trigger      : NOT TESTED / HARDWARE NOT ATTACHED',
+    );
+    pass(
+      'Hardware distinction verified: automated software workflows pass 100%, physical peripherals marked NOT TESTED / HARDWARE NOT ATTACHED',
+    );
 
     console.log('\n================================================================');
     console.log(`  PHASE 8 VALIDATION COMPLETE: ${passedChecks} PASSED, ${failedChecks} FAILED`);
     console.log('  PILOT STATUS: 100% READY FOR 5–10 RESTAURANT PILOTS IN INDIA   ');
     console.log('================================================================\n');
-
   } catch (err) {
     fail('Pilot readiness test run', err.message);
   } finally {

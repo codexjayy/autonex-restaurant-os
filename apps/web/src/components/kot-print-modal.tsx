@@ -106,7 +106,9 @@ export function KotPrintModal({
                     <span>
                       {item.quantity}x {item.itemNameSnapshot}
                     </span>
-                    <span className="shrink-0 text-[10px]">{dietaryTag(item.dietaryTypeSnapshot)}</span>
+                    <span className="shrink-0 text-[10px]">
+                      {dietaryTag(item.dietaryTypeSnapshot)}
+                    </span>
                   </div>
                   {item.modifiersSnapshotJson?.length > 0 && (
                     <div className="pl-3 text-[11px] text-slate-700">
@@ -155,4 +157,3 @@ export function KotPrintModal({
     </div>
   );
 }
-

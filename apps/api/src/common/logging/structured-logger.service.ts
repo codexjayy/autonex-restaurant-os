@@ -2,7 +2,12 @@ import { ConsoleLogger, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class StructuredLoggerService extends ConsoleLogger {
-  private writeJson(level: string, message: unknown, context?: string, meta?: Record<string, unknown>): void {
+  private writeJson(
+    level: string,
+    message: unknown,
+    context?: string,
+    meta?: Record<string, unknown>,
+  ): void {
     const entry = {
       timestamp: new Date().toISOString(),
       level,
@@ -36,4 +41,3 @@ export class StructuredLoggerService extends ConsoleLogger {
     }
   }
 }
-

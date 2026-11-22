@@ -455,15 +455,17 @@ describe('SubscriptionsService, SupportCasesService & Read-Only Lock Lifecycle (
 
     const txMock = {
       supportCase: {
-        findMany: jest.fn(async ({ include }: { include: { notes: { where?: { isInternal?: boolean } } } }) => [
-          {
-            ...caseRow,
-            notes:
-              include.notes.where?.isInternal === false
-                ? notesStore.filter((n) => !n.isInternal)
-                : notesStore,
-          },
-        ]),
+        findMany: jest.fn(
+          async ({ include }: { include: { notes: { where?: { isInternal?: boolean } } } }) => [
+            {
+              ...caseRow,
+              notes:
+                include.notes.where?.isInternal === false
+                  ? notesStore.filter((n) => !n.isInternal)
+                  : notesStore,
+            },
+          ],
+        ),
         findFirst: jest.fn(async () => caseRow),
         findUnique: jest.fn(async () => caseRow),
       },
@@ -490,4 +492,3 @@ describe('SubscriptionsService, SupportCasesService & Read-Only Lock Lifecycle (
     expect(adminDetail.notes?.some((n) => n.isInternal)).toBe(true);
   });
 });
-

@@ -2,14 +2,7 @@
 
 import React from 'react';
 import { formatInrFromPaise } from '@autonex/shared';
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@autonex/ui';
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@autonex/ui';
 import { BarChart3, Building2, IndianRupee, Layers, TrendingUp, Users } from 'lucide-react';
 import type { AdminOverviewResponse, TenantStatus } from '@/lib/api-client';
 
@@ -20,7 +13,11 @@ interface AnalyticsPanelProps {
 const STATUS_KEYS: Array<{ key: TenantStatus; label: string; colorClass: string }> = [
   { key: 'ACTIVE' as TenantStatus, label: 'Approved • Active', colorClass: 'bg-emerald-500' },
   { key: 'TRIAL' as TenantStatus, label: 'Approved • Trial', colorClass: 'bg-sky-500' },
-  { key: 'PENDING_APPROVAL' as TenantStatus, label: 'Pending Approval', colorClass: 'bg-amber-500' },
+  {
+    key: 'PENDING_APPROVAL' as TenantStatus,
+    label: 'Pending Approval',
+    colorClass: 'bg-amber-500',
+  },
   { key: 'GRACE' as TenantStatus, label: 'Grace Period', colorClass: 'bg-orange-500' },
   { key: 'SUSPENDED' as TenantStatus, label: 'Suspended', colorClass: 'bg-red-500' },
   { key: 'LOCKED' as TenantStatus, label: 'Locked / Draining', colorClass: 'bg-rose-700' },
@@ -100,8 +97,8 @@ export function AnalyticsPanel({ overviewData }: AnalyticsPanelProps) {
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {telemetry.reduce((acc, r) => acc + r.telemetry.tablesCount, 0)} active tables •{' '}
-              {telemetry.reduce((acc, r) => acc + r.telemetry.activeOpenSessionsCount, 0)} live
-              open tables
+              {telemetry.reduce((acc, r) => acc + r.telemetry.activeOpenSessionsCount, 0)} live open
+              tables
             </p>
           </CardContent>
         </Card>
@@ -151,24 +148,14 @@ export function AnalyticsPanel({ overviewData }: AnalyticsPanelProps) {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             {(
-              [
-                'TRIAL',
-                'ACTIVE',
-                'GRACE',
-                'PAST_DUE',
-                'EXPIRED',
-                'CANCELLED',
-                'SUSPENDED',
-              ] as const
+              ['TRIAL', 'ACTIVE', 'GRACE', 'PAST_DUE', 'EXPIRED', 'CANCELLED', 'SUSPENDED'] as const
             ).map((subStatus) => (
               <div
                 key={subStatus}
                 className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5"
               >
                 <span className="text-xs font-semibold text-slate-700">{subStatus}</span>
-                <Badge variant="outline">
-                  {ov?.subscriptionsByStatus?.[subStatus] ?? 0}
-                </Badge>
+                <Badge variant="outline">{ov?.subscriptionsByStatus?.[subStatus] ?? 0}</Badge>
               </div>
             ))}
           </CardContent>
@@ -205,9 +192,7 @@ export function AnalyticsPanel({ overviewData }: AnalyticsPanelProps) {
                 <tbody className="divide-y divide-slate-100">
                   {telemetry.map((row) => (
                     <tr key={row.tenantId} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-4 font-semibold text-slate-900">
-                        {row.tenantName}
-                      </td>
+                      <td className="py-2.5 pr-4 font-semibold text-slate-900">{row.tenantName}</td>
                       <td className="py-2.5 pr-4">
                         <Badge variant="outline">{row.status}</Badge>
                       </td>
@@ -237,4 +222,3 @@ export function AnalyticsPanel({ overviewData }: AnalyticsPanelProps) {
     </div>
   );
 }
-

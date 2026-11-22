@@ -238,8 +238,7 @@ export const KDS_TRANSLATIONS: Record<KdsLocale, KdsTranslations> = {
     cancelConfirmPrompt: 'इस KOT को रद्द करने का कारण (वैकल्पिक):',
     offlineBanner:
       'वाई-फ़ाई / API कनेक्शन टूट गया। अंतिम सिंक किए गए टिकट दिखा रहे हैं, पुनः प्रयास जारी है...',
-    blockedBanner:
-      'लाइव किचन स्ट्रीम रुकी हुई है क्योंकि रेस्तरां अनुमोदन या सक्रिय एक्सेस आवश्यक है।',
+    blockedBanner: 'लाइव किचन स्ट्रीम रुकी हुई है क्योंकि रेस्तरां अनुमोदन या सक्रिय एक्सेस आवश्यक है।',
     backToOverview: 'डैशबोर्ड',
     timelinePlaced: 'ऑर्डर समय',
     timelineAccepted: 'स्वीकृत',
@@ -325,10 +324,8 @@ export const KDS_TRANSLATIONS: Record<KdsLocale, KdsTranslations> = {
     itemNotesLabel: 'તૈયારી નોંધ',
     acknowledgedBy: 'સ્વીકારનાર',
     cancelConfirmPrompt: 'આ KOT રદ કરવાનું કારણ (વૈકલ્પિક):',
-    offlineBanner:
-      'Wi-Fi / API કનેક્શન તૂટી ગયું છે. છેલ્લે સિંક થયેલ ટિકિટ બતાવી રહ્યા છીએ...',
-    blockedBanner:
-      'લાઇવ કિચન સ્ટ્રીમ અટકાવાયેલ છે કારણ કે રેસ્ટોરન્ટ મંજૂરી અથવા સક્રિય એક્સેસ જરૂરી છે.',
+    offlineBanner: 'Wi-Fi / API કનેક્શન તૂટી ગયું છે. છેલ્લે સિંક થયેલ ટિકિટ બતાવી રહ્યા છીએ...',
+    blockedBanner: 'લાઇવ કિચન સ્ટ્રીમ અટકાવાયેલ છે કારણ કે રેસ્ટોરન્ટ મંજૂરી અથવા સક્રિય એક્સેસ જરૂરી છે.',
     backToOverview: 'ડેશબોર્ડ',
     timelinePlaced: 'મૂકેલ',
     timelineAccepted: 'સ્વીકારેલ',
@@ -344,8 +341,7 @@ export const KDS_TRANSLATIONS: Record<KdsLocale, KdsTranslations> = {
     accessPausedSuspendedDesc:
       'આ રેસ્ટોરન્ટ વર્કસ્પેસ હાલમાં સસ્પેન્ડ છે. લાઇવ કિચન એક્સેસ ફરી શરૂ કરવા AutoNex સપોર્ટનો સંપર્ક કરો.',
     accessPausedRoleTitle: 'કિચન ડિસ્પ્લે એક્સેસ મર્યાદિત',
-    accessPausedRoleDesc:
-      'તમારી વર્તમાન ભૂમિકા અથવા આઉટલેટ પસંદગી કિચન ડિસ્પ્લેની પરવાનગી આપતી નથી.',
+    accessPausedRoleDesc: 'તમારી વર્તમાન ભૂમિકા અથવા આઉટલેટ પસંદગી કિચન ડિસ્પ્લેની પરવાનગી આપતી નથી.',
     currentStatusLabel: 'રેસ્ટોરન્ટ સ્થિતિ',
     subscriptionStatusLabel: 'પ્લાન સ્થિતિ',
     btnCheckApproval: 'સ્થિતિ તપાસો',

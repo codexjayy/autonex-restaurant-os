@@ -21,8 +21,14 @@ test('areUnitsCompatible identifies compatible unit dimensions', () => {
 
 test('getCompatibleUnits returns compatible units for given base unit', () => {
   assert.deepEqual(getCompatibleUnits(InventoryUnit.KG), [InventoryUnit.KG, InventoryUnit.GRAM]);
-  assert.deepEqual(getCompatibleUnits(InventoryUnit.LITRE), [InventoryUnit.LITRE, InventoryUnit.ML]);
-  assert.deepEqual(getCompatibleUnits(InventoryUnit.PIECES), [InventoryUnit.PIECES, InventoryUnit.PACKETS]);
+  assert.deepEqual(getCompatibleUnits(InventoryUnit.LITRE), [
+    InventoryUnit.LITRE,
+    InventoryUnit.ML,
+  ]);
+  assert.deepEqual(getCompatibleUnits(InventoryUnit.PIECES), [
+    InventoryUnit.PIECES,
+    InventoryUnit.PACKETS,
+  ]);
 });
 
 test('convertInventoryUnit converts weight units accurately (KG <-> GRAM)', () => {

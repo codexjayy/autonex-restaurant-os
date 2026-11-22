@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UpdateOutletDto } from './dto/update-outlet.dto';
 import { TenancyService } from './tenancy.service';
@@ -32,16 +35,9 @@ export class TenancyController {
   }
 
   @AllowPendingTenant()
-  @Roles(
-    StaffRole.OWNER,
-    StaffRole.MANAGER,
-    StaffRole.CASHIER,
-    StaffRole.WAITER,
-    StaffRole.KITCHEN,
-  )
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
   @Get('overview')
   getWorkspaceOverview(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.tenancyService.getWorkspaceOverview(principal);
   }
 }
-

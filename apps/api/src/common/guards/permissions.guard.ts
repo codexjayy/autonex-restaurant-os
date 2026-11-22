@@ -34,9 +34,7 @@ export class PermissionsGuard implements CanActivate {
       return true;
     }
 
-    const req = context
-      .switchToHttp()
-      .getRequest<Request & { user?: AuthenticatedPrincipal }>();
+    const req = context.switchToHttp().getRequest<Request & { user?: AuthenticatedPrincipal }>();
     if (!req.user) {
       throw new UnauthorizedException({
         code: ErrorCode.UNAUTHORIZED,

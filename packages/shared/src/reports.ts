@@ -116,7 +116,8 @@ export function getBusinessDateRange(
     }
     case 'custom':
     default: {
-      const validFromStr = customFrom && /^\d{4}-\d{2}-\d{2}$/.test(customFrom) ? customFrom : todayStr;
+      const validFromStr =
+        customFrom && /^\d{4}-\d{2}-\d{2}$/.test(customFrom) ? customFrom : todayStr;
       const validToStr = customTo && /^\d{4}-\d{2}-\d{2}$/.test(customTo) ? customTo : todayStr;
       return {
         from: getUtcBoundaryForDate(validFromStr, 'start', timezone),

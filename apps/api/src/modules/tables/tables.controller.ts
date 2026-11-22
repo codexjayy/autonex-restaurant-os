@@ -12,7 +12,10 @@ import {
 import { StaffRole } from '@autonex/shared';
 import type { Response } from 'express';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
-import { AuthenticatedPrincipal, CurrentUser } from '../../common/decorators/current-user.decorator';
+import {
+  AuthenticatedPrincipal,
+  CurrentUser,
+} from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AssignWaiterDto, CreateTableDto, UpdateTableDto } from './dto/table.dto';
 import { TablesService } from './tables.service';
@@ -30,19 +33,13 @@ export class TablesController {
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Post()
-  createTable(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: CreateTableDto,
-  ) {
+  createTable(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateTableDto) {
     return this.tablesService.createTable(principal, dto);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @Get('qr-pdf/bulk')
-  async downloadBulkQrPdf(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Res() res: Response,
-  ) {
+  async downloadBulkQrPdf(@CurrentUser() principal: AuthenticatedPrincipal, @Res() res: Response) {
     const { filename, buffer } = await this.tablesService.getBulkTableQrPdf(principal);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -111,4 +108,3 @@ export class TablesController {
     return this.tablesService.deleteTable(principal, id);
   }
 }
-

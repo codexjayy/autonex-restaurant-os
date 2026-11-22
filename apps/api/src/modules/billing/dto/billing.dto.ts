@@ -88,4 +88,3 @@ export class ListBillsQueryDto {
   @Max(100)
   limit?: number;
 }
-

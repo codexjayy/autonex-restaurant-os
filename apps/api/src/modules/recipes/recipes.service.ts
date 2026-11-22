@@ -16,11 +16,7 @@ import {
   StockMovementType,
 } from '@autonex/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import {
-  CreateRecipeDto,
-  RecipeQueryDto,
-  UpdateRecipeDto,
-} from './dto/recipe.dto';
+import { CreateRecipeDto, RecipeQueryDto, UpdateRecipeDto } from './dto/recipe.dto';
 
 @Injectable()
 export class RecipesService {
@@ -32,10 +28,7 @@ export class RecipesService {
    * Scopes all database queries to the given tenant using Layer 2 PostgreSQL RLS
    * and Layer 1 Prisma tenant extension.
    */
-  private async executeTx<T>(
-    tenantId: string,
-    fn: (tx: any) => Promise<T>,
-  ): Promise<T> {
+  private async executeTx<T>(tenantId: string, fn: (tx: any) => Promise<T>): Promise<T> {
     if (this.prisma && typeof (this.prisma as any).runInTenantTx === 'function') {
       return (this.prisma as any).runInTenantTx(fn, tenantId);
     }
@@ -289,10 +282,16 @@ export class RecipesService {
         where: { id },
         data: {
           ...(dto.name ? { name: dto.name.trim() } : {}),
-          ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
-          ...(dto.servingSize !== undefined ? { servingSize: dto.servingSize?.trim() || null } : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description?.trim() || null }
+            : {}),
+          ...(dto.servingSize !== undefined
+            ? { servingSize: dto.servingSize?.trim() || null }
+            : {}),
           ...(dto.yieldServings !== undefined ? { yieldServings: dto.yieldServings } : {}),
-          ...(dto.prepInstructions !== undefined ? { prepInstructions: dto.prepInstructions?.trim() || null } : {}),
+          ...(dto.prepInstructions !== undefined
+            ? { prepInstructions: dto.prepInstructions?.trim() || null }
+            : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
           version: newVersion,
         },
@@ -358,9 +357,7 @@ export class RecipesService {
         tenantId,
         ...(query?.isSubRecipe !== undefined ? { isSubRecipe: query.isSubRecipe } : {}),
         ...(query?.isActive !== undefined ? { isActive: query.isActive } : {}),
-        ...(query?.categoryId
-          ? { menuItem: { categoryId: query.categoryId } }
-          : {}),
+        ...(query?.categoryId ? { menuItem: { categoryId: query.categoryId } } : {}),
         ...(query?.search
           ? {
               OR: [
@@ -416,7 +413,9 @@ export class RecipesService {
       );
 
       if (query?.filter === 'low_margin') {
-        return summaries.filter((s: any) => s.grossMarginPercentage < 65 || s.foodCostPercentage > 35);
+        return summaries.filter(
+          (s: any) => s.grossMarginPercentage < 65 || s.foodCostPercentage > 35,
+        );
       }
       if (query?.filter === 'high_cost') {
         return summaries.filter((s: any) => s.foodCostPercentage > 35);
@@ -470,7 +469,8 @@ export class RecipesService {
       if (recipe.parentRecipeItems.length > 0) {
         throw new BadRequestException({
           code: ErrorCode.VALIDATION_ERROR,
-          message: 'Cannot delete recipe because it is currently used as a sub-recipe in other active recipes.',
+          message:
+            'Cannot delete recipe because it is currently used as a sub-recipe in other active recipes.',
         });
       }
 
@@ -547,7 +547,9 @@ export class RecipesService {
               line.inventoryItem.unit as InventoryUnit,
               Number(line.inventoryItem.conversionFactor),
             );
-            const baseQty = conversion.success ? conversion.convertedQuantity : rawQty * portionRatio;
+            const baseQty = conversion.success
+              ? conversion.convertedQuantity
+              : rawQty * portionRatio;
 
             const existing = ingredientMap.get(line.inventoryItemId);
             if (existing) {
@@ -907,7 +909,9 @@ export class RecipesService {
           where: { outletId_inventoryItemId: { outletId, inventoryItemId: item.inventoryItemId } },
         });
 
-        const unitCostPaise = outletStock ? outletStock.avgCostPaise : item.inventoryItem.defaultCostPaise;
+        const unitCostPaise = outletStock
+          ? outletStock.avgCostPaise
+          : item.inventoryItem.defaultCostPaise;
 
         ingredientInputs.push({
           id: item.id,

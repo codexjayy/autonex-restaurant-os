@@ -1,6 +1,11 @@
 'use client';
 
-import { SelectionType, formatInrFromPaise, resolveLocalizedText, type SupportedLanguage } from '@autonex/shared';
+import {
+  SelectionType,
+  formatInrFromPaise,
+  resolveLocalizedText,
+  type SupportedLanguage,
+} from '@autonex/shared';
 import { useMemo, useState } from 'react';
 import { Award, Flame, Minus, Plus, Sparkles, Sun, Utensils, X } from 'lucide-react';
 import type { ModifierOptionDto, PublicMenuItemDto } from '@/lib/api-client';
@@ -29,7 +34,11 @@ export function MenuItemCustomizerModal({
         .filter((o) => o.isDefault && o.inStock)
         .slice(0, group.selectionType === SelectionType.SINGLE ? 1 : group.maxSelect)
         .map((o) => o.id);
-      if (defaults.length === 0 && group.isRequired && group.selectionType === SelectionType.SINGLE) {
+      if (
+        defaults.length === 0 &&
+        group.isRequired &&
+        group.selectionType === SelectionType.SINGLE
+      ) {
         const firstInStock = group.options.find((o) => o.inStock);
         initial[group.id] = firstInStock ? [firstInStock.id] : [];
       } else {
@@ -168,7 +177,12 @@ export function MenuItemCustomizerModal({
           <div className="mt-5 space-y-4">
             {item.modifierGroups.map((group) => {
               const selectedIds = selectedByGroup[group.id] ?? [];
-              const groupLabel = resolveLocalizedText(group.name, group.translationsJson, lang, 'name');
+              const groupLabel = resolveLocalizedText(
+                group.name,
+                group.translationsJson,
+                lang,
+                'name',
+              );
               return (
                 <div key={group.id} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center justify-between">
@@ -185,7 +199,12 @@ export function MenuItemCustomizerModal({
                     {group.options.map((opt) => {
                       const checked = selectedIds.includes(opt.id);
                       const disabled = !opt.inStock;
-                      const optLabel = resolveLocalizedText(opt.name, opt.translationsJson, lang, 'name');
+                      const optLabel = resolveLocalizedText(
+                        opt.name,
+                        opt.translationsJson,
+                        lang,
+                        'name',
+                      );
                       return (
                         <button
                           key={opt.id}
@@ -287,4 +306,3 @@ export function MenuItemCustomizerModal({
     </div>
   );
 }
-

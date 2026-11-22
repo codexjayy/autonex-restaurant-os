@@ -720,7 +720,7 @@ export type ReportDatePreset = 'today' | 'yesterday' | 'last_7_days' | 'this_mon
 export interface ReportPeriodDto {
   preset: ReportDatePreset;
   from: string; // ISO string
-  to: string;   // ISO string
+  to: string; // ISO string
   timezone: string;
 }
 
@@ -903,8 +903,3 @@ export interface DiscountsRefundsReportDto {
     timestamp: string;
   }>;
 }
-
-
-
-
-

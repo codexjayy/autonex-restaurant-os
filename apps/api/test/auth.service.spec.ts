@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, HttpException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { StaffRole, SYSTEM_ROLE_SUPER_ADMIN, TenantStatus } from '@autonex/shared';
@@ -28,16 +33,28 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
 
     const txMock = {
       tenant: {
-        create: jest.fn(async ({ data }) => ({ id: '11111111-1111-4111-8111-111111111111', ...data })),
+        create: jest.fn(async ({ data }) => ({
+          id: '11111111-1111-4111-8111-111111111111',
+          ...data,
+        })),
       },
       outlet: {
-        create: jest.fn(async ({ data }) => ({ id: '22222222-2222-4222-8222-222222222222', ...data })),
+        create: jest.fn(async ({ data }) => ({
+          id: '22222222-2222-4222-8222-222222222222',
+          ...data,
+        })),
       },
       user: {
-        create: jest.fn(async ({ data }) => ({ id: '33333333-3333-4333-8333-333333333333', ...data })),
+        create: jest.fn(async ({ data }) => ({
+          id: '33333333-3333-4333-8333-333333333333',
+          ...data,
+        })),
       },
       membership: {
-        create: jest.fn(async ({ data }) => ({ id: '44444444-4444-4444-8444-444444444444', ...data })),
+        create: jest.fn(async ({ data }) => ({
+          id: '44444444-4444-4444-8444-444444444444',
+          ...data,
+        })),
       },
       auditLog: {
         create: jest.fn(async ({ data }) => {
@@ -98,7 +115,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
 
     await expect(
       authService.registerRestaurant({
@@ -136,7 +158,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
     const rawToken = 'reused-refresh-token-value';
 
     await expect(authService.refresh(rawToken)).rejects.toBeInstanceOf(UnauthorizedException);
@@ -175,7 +202,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
 
     await expect(
       authService.staffPinLogin({
@@ -238,7 +270,10 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
 
     const adminDbMock = {
       tenant: {
-        findUnique: jest.fn(async () => ({ id: 'tenant-1', status: TenantStatus.PENDING_APPROVAL })),
+        findUnique: jest.fn(async () => ({
+          id: 'tenant-1',
+          status: TenantStatus.PENDING_APPROVAL,
+        })),
       },
       $transaction: jest.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
     };
@@ -331,7 +366,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
 
     const res = await authService.superAdminLogin({
       identifier: '9999999999',
@@ -393,7 +433,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
 
     await expect(
       authService.superAdminLogin({
@@ -421,7 +466,13 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
     const updatedUsers: Array<{ passwordHash?: string; failedLoginAttempts?: number }> = [];
     const revokedTokens: unknown[] = [];
     const auditCreates: Array<{ action: string }> = [];
-    const resetRecords: Array<{ id: string; userId: string; tokenHash: string; expiresAt: Date; usedAt: Date | null }> = [];
+    const resetRecords: Array<{
+      id: string;
+      userId: string;
+      tokenHash: string;
+      expiresAt: Date;
+      usedAt: Date | null;
+    }> = [];
 
     const txMock = {
       user: {
@@ -504,7 +555,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+    const authService = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
 
     // Idempotent bootstrap does not create duplicate super admins when count > 0
     await authService.ensureInitialSuperAdminFromEnv();
@@ -515,7 +571,9 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
     });
     expect(reqRes.ok).toBe(true);
     expect(resetRecords).toHaveLength(1);
-    expect(auditCreates.some((a) => a.action === 'SUPER_ADMIN_PASSWORD_RESET_REQUESTED')).toBe(true);
+    expect(auditCreates.some((a) => a.action === 'SUPER_ADMIN_PASSWORD_RESET_REQUESTED')).toBe(
+      true,
+    );
 
     // Seed a known raw token hash to verify consumption
     const rawToken = 'reset_token_value_min_32_characters_secure_001';
@@ -529,7 +587,9 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
     expect(updatedUsers[0]?.failedLoginAttempts).toBe(0);
     expect(updatedUsers[0]?.passwordHash).toContain('$argon2id$');
     expect(revokedTokens).toHaveLength(1);
-    expect(auditCreates.some((a) => a.action === 'SUPER_ADMIN_PASSWORD_RESET_COMPLETED')).toBe(true);
+    expect(auditCreates.some((a) => a.action === 'SUPER_ADMIN_PASSWORD_RESET_COMPLETED')).toBe(
+      true,
+    );
   });
 
   it('flags requiresPasswordChange for initial dev Super Admin credentials in dev and blocks them in production', async () => {
@@ -564,16 +624,31 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       ),
     } as unknown as PrismaService;
 
-    const devAuth = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
-    const devRes = await devAuth.superAdminLogin({ identifier: 'demo@autonex.com', password: 'demo123' });
+    const devAuth = new AuthService(
+      prismaMock,
+      jwtService,
+      configService,
+      new TenantContextService(),
+    );
+    const devRes = await devAuth.superAdminLogin({
+      identifier: 'demo@autonex.com',
+      password: 'demo123',
+    });
     expect((devRes.user as { requiresPasswordChange?: boolean }).requiresPasswordChange).toBe(true);
 
     const prodConfigService = {
       get: (key: string) =>
-        key === 'NODE_ENV' ? 'production' : (configService as unknown as { get: (k: string) => unknown }).get(key),
+        key === 'NODE_ENV'
+          ? 'production'
+          : (configService as unknown as { get: (k: string) => unknown }).get(key),
     } as unknown as ConfigService;
 
-    const prodAuth = new AuthService(prismaMock, jwtService, prodConfigService, new TenantContextService());
+    const prodAuth = new AuthService(
+      prismaMock,
+      jwtService,
+      prodConfigService,
+      new TenantContextService(),
+    );
     await expect(
       prodAuth.superAdminLogin({ identifier: 'demo@autonex.com', password: 'demo123' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -595,7 +670,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
         isActive: true,
         deletedAt: null,
         tenant: { id: tenantId, status: TenantStatus.ACTIVE, deletedAt: null },
-        outlet: { id: outlet2Id, name: 'Highway Branch', timezone: 'Asia/Kolkata', deletedAt: null },
+        outlet: {
+          id: outlet2Id,
+          name: 'Highway Branch',
+          timezone: 'Asia/Kolkata',
+          deletedAt: null,
+        },
       };
 
       const adminDbMock = {
@@ -612,7 +692,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
         ),
       } as unknown as PrismaService;
 
-      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
       const principal = {
         userId,
         tenantId,
@@ -646,7 +731,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
         ),
       } as unknown as PrismaService;
 
-      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
       const principal = {
         userId,
         tenantId,
@@ -704,7 +794,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
         ),
       } as unknown as PrismaService;
 
-      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
       const principal = {
         userId,
         tenantId,
@@ -746,7 +841,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
         ),
       } as unknown as PrismaService;
 
-      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
       const principal = {
         userId,
         tenantId,
@@ -763,7 +863,12 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
 
     it('rejects switch when principal lacks tenant context', async () => {
       const prismaMock = {} as PrismaService;
-      const authService = new AuthService(prismaMock, jwtService, configService, new TenantContextService());
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
       const principal = {
         userId,
         tenantId: undefined,
@@ -778,4 +883,3 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
     });
   });
 });
-

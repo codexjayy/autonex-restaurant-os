@@ -114,4 +114,3 @@ export class CreateOutletDto {
   @MaxLength(240)
   receiptFooter?: string;
 }
-

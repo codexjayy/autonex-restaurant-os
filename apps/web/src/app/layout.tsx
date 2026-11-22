@@ -3,7 +3,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'ORDINO — Powered by AutoNex Technologies',
-  description: 'The Complete Restaurant Operating Platform. Every Order. Every Operation. One Platform.',
+  description:
+    'The Complete Restaurant Operating Platform. Every Order. Every Operation. One Platform.',
   manifest: '/manifest.json',
   icons: {
     icon: [
@@ -11,9 +12,7 @@ export const metadata: Metadata = {
       { url: '/favicon.ico', sizes: 'any' },
     ],
     shortcut: '/branding/ordino-favicon.png',
-    apple: [
-      { url: '/branding/ordino-app-icon-light.png', sizes: '235x235', type: 'image/png' },
-    ],
+    apple: [{ url: '/branding/ordino-app-icon-light.png', sizes: '235x235', type: 'image/png' }],
   },
 };
 
@@ -32,4 +31,3 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
-

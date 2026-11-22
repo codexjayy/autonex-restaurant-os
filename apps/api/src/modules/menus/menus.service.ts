@@ -21,11 +21,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RealtimeEventsService } from '../../common/realtime/realtime-events.service';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
-import {
-  CreateMenuItemDto,
-  ModifierGroupInputDto,
-  UpdateMenuItemDto,
-} from './dto/menu-item.dto';
+import { CreateMenuItemDto, ModifierGroupInputDto, UpdateMenuItemDto } from './dto/menu-item.dto';
 
 interface NormalizedModifierGroup {
   name: string;
@@ -97,7 +93,12 @@ export class MenusService {
         });
       }
 
-      if (minSelect < 0 || maxSelect < 1 || minSelect > maxSelect || maxSelect > group.options.length) {
+      if (
+        minSelect < 0 ||
+        maxSelect < 1 ||
+        minSelect > maxSelect ||
+        maxSelect > group.options.length
+      ) {
         throw new BadRequestException({
           code: ErrorCode.VALIDATION_ERROR,
           message: `Modifier group "${group.name}" has invalid selection bounds (${minSelect}..${maxSelect} across ${group.options.length} options).`,
@@ -222,7 +223,9 @@ export class MenusService {
             description: dto.description?.trim() || null,
             sortOrder: dto.sortOrder ?? 0,
             isActive: dto.isActive ?? true,
-            ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
+            ...(dto.translationsJson !== undefined
+              ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+              : {}),
           },
         });
 
@@ -281,10 +284,14 @@ export class MenusService {
           where: { id: existing.id },
           data: {
             ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-            ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
+            ...(dto.description !== undefined
+              ? { description: dto.description?.trim() || null }
+              : {}),
             ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-            ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
+            ...(dto.translationsJson !== undefined
+              ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+              : {}),
           },
         });
       } catch (err) {
@@ -385,7 +392,8 @@ export class MenusService {
           name: dto.name.trim(),
           description: dto.description?.trim() || null,
           dietaryType: (dto.dietaryType ?? DietaryType.VEG) as PrismaDietaryType,
-          kitchenStation: (dto.kitchenStation ?? KitchenStation.MAIN_KITCHEN) as PrismaKitchenStation,
+          kitchenStation: (dto.kitchenStation ??
+            KitchenStation.MAIN_KITCHEN) as PrismaKitchenStation,
           basePricePaise: dto.basePricePaise,
           prepTimeMinutes: dto.prepTimeMinutes ?? null,
           gstRateBps: dto.gstRateBps ?? null,
@@ -400,7 +408,9 @@ export class MenusService {
           isRecommended: dto.isRecommended ?? false,
           isTodaySpecial: dto.isTodaySpecial ?? false,
           allergens: dto.allergens?.trim() || null,
-          ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
+          ...(dto.translationsJson !== undefined
+            ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+            : {}),
           ...(normalizedGroups.length > 0
             ? {
                 modifierGroups: {
@@ -445,11 +455,7 @@ export class MenusService {
     }, ctx.tenantId);
   }
 
-  async updateMenuItem(
-    principal: AuthenticatedPrincipal,
-    itemId: string,
-    dto: UpdateMenuItemDto,
-  ) {
+  async updateMenuItem(principal: AuthenticatedPrincipal, itemId: string, dto: UpdateMenuItemDto) {
     const ctx = requireOutletContext(principal);
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
@@ -537,13 +543,17 @@ export class MenusService {
           ...(dto.inStock !== undefined ? { inStock: dto.inStock } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
           ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
-          ...(dto.originalPricePaise !== undefined ? { originalPricePaise: dto.originalPricePaise } : {}),
+          ...(dto.originalPricePaise !== undefined
+            ? { originalPricePaise: dto.originalPricePaise }
+            : {}),
           ...(dto.isBestseller !== undefined ? { isBestseller: dto.isBestseller } : {}),
           ...(dto.isChefSpecial !== undefined ? { isChefSpecial: dto.isChefSpecial } : {}),
           ...(dto.isRecommended !== undefined ? { isRecommended: dto.isRecommended } : {}),
           ...(dto.isTodaySpecial !== undefined ? { isTodaySpecial: dto.isTodaySpecial } : {}),
           ...(dto.allergens !== undefined ? { allergens: dto.allergens?.trim() || null } : {}),
-          ...(dto.translationsJson !== undefined ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue } : {}),
+          ...(dto.translationsJson !== undefined
+            ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+            : {}),
           ...(dto.modifierGroups !== undefined && normalizedGroups.length > 0
             ? {
                 modifierGroups: {

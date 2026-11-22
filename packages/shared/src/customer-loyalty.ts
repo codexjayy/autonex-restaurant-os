@@ -1,8 +1,4 @@
-import {
-  CouponApplicableType,
-  CouponDiscountType,
-  ErrorCode,
-} from './enums';
+import { CouponApplicableType, CouponDiscountType, ErrorCode } from './enums';
 
 /**
  * Normalizes Indian mobile phone numbers.
@@ -177,7 +173,10 @@ export function calculateCouponDiscount(params: {
   }
 
   // Repeat customer only
-  if (coupon.applicableType === CouponApplicableType.REPEAT_CUSTOMER_ONLY && customerTotalVisits === 0) {
+  if (
+    coupon.applicableType === CouponApplicableType.REPEAT_CUSTOMER_ONLY &&
+    customerTotalVisits === 0
+  ) {
     throw new Error(ErrorCode.COUPON_CUSTOMER_INELIGIBLE);
   }
 
@@ -187,9 +186,10 @@ export function calculateCouponDiscount(params: {
   } else if (coupon.discountType === CouponDiscountType.PERCENTAGE) {
     // discountValue is in basis points (100 bps = 1%)
     const rawDiscount = Math.floor((subtotalPaise * coupon.discountValue) / 10000);
-    discountPaise = coupon.maxDiscountPaise != null
-      ? Math.min(rawDiscount, coupon.maxDiscountPaise)
-      : rawDiscount;
+    discountPaise =
+      coupon.maxDiscountPaise != null
+        ? Math.min(rawDiscount, coupon.maxDiscountPaise)
+        : rawDiscount;
     discountPaise = Math.min(subtotalPaise, discountPaise);
   }
 

@@ -68,10 +68,7 @@ import {
   calculateNetSalesPaise,
   calculateAverageOrderValuePaise,
 } from '@autonex/shared';
-import type {
-  SupportedLanguage,
-  TranslationDictionary,
-} from '@autonex/shared';
+import type { SupportedLanguage, TranslationDictionary } from '@autonex/shared';
 import type {
   ServiceRequestDto,
   CreateServiceRequestDto,
@@ -634,9 +631,7 @@ export function setStoredSession(session: AuthSession, scope?: SessionScope): vo
   if (typeof window === 'undefined') return;
   const resolved =
     scope ??
-    (session.user?.isSuperAdmin && !session.user?.tenantId
-      ? 'super-admin'
-      : resolveSessionScope());
+    (session.user?.isSuperAdmin && !session.user?.tenantId ? 'super-admin' : resolveSessionScope());
   const storageKey = resolved === 'super-admin' ? SUPER_ADMIN_STORAGE_KEY : STORAGE_KEY;
   window.localStorage.setItem(storageKey, JSON.stringify(session));
 }
@@ -786,9 +781,7 @@ export async function apiRequest<T>(
     const csrfCookieName = scope === 'super-admin' ? 'anx_sa_csrf' : 'anx_csrf';
     const csrfToken = readCookie(csrfCookieName);
     const activeOutletId =
-      scope === 'tenant'
-        ? session?.user?.outletId || session?.outlet?.id
-        : undefined;
+      scope === 'tenant' ? session?.user?.outletId || session?.outlet?.id : undefined;
 
     return {
       ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
@@ -834,9 +827,7 @@ export async function apiRequest<T>(
       errBody = {};
     }
     const rawDetail =
-      Array.isArray(errBody.details) && errBody.details.length > 0
-        ? errBody.details[0]
-        : null;
+      Array.isArray(errBody.details) && errBody.details.length > 0 ? errBody.details[0] : null;
     const firstDetail =
       typeof rawDetail === 'string'
         ? rawDetail
@@ -848,15 +839,8 @@ export async function apiRequest<T>(
           : null;
     const baseMessage = errBody.message || `Request failed (${res.status})`;
     const message =
-      firstDetail && firstDetail !== baseMessage
-        ? `${baseMessage}: ${firstDetail}`
-        : baseMessage;
-    throw new ApiError(
-      message,
-      res.status,
-      errBody.code,
-      errBody.details,
-    );
+      firstDetail && firstDetail !== baseMessage ? `${baseMessage}: ${firstDetail}` : baseMessage;
+    throw new ApiError(message, res.status, errBody.code, errBody.details);
   }
 
   return (await res.json()) as T;
@@ -899,7 +883,6 @@ export async function downloadProtectedPdf(path: string, fallbackFilename: strin
   anchor.remove();
   window.URL.revokeObjectURL(url);
 }
-
 
 export interface TenantSettingsRecord {
   id: string;
@@ -1241,13 +1224,10 @@ export function createInvitation(payload: {
   email?: string;
   role: string;
 }) {
-  return apiRequest<{ invitation: InvitationRecordDto; inviteToken: string }>(
-    '/auth/invitations',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  );
+  return apiRequest<{ invitation: InvitationRecordDto; inviteToken: string }>('/auth/invitations', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export function revokeInvitation(invitationId: string) {
@@ -1955,7 +1935,9 @@ export async function getCurrentDrawerSession(): Promise<{
   active: boolean;
   session: CashDrawerSessionSummaryDto | null;
 }> {
-  return apiRequest<{ active: boolean; session: CashDrawerSessionSummaryDto | null }>('/drawer/current');
+  return apiRequest<{ active: boolean; session: CashDrawerSessionSummaryDto | null }>(
+    '/drawer/current',
+  );
 }
 
 export async function openDrawerSession(params: {
@@ -1976,10 +1958,13 @@ export async function recordCashMovement(params: {
   movement: CashMovementSummaryDto;
   expectedCashPaise: number;
 }> {
-  return apiRequest<{ movement: CashMovementSummaryDto; expectedCashPaise: number }>('/drawer/movement', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
+  return apiRequest<{ movement: CashMovementSummaryDto; expectedCashPaise: number }>(
+    '/drawer/movement',
+    {
+      method: 'POST',
+      body: JSON.stringify(params),
+    },
+  );
 }
 
 export async function closeDrawerSession(params: {
@@ -1989,10 +1974,13 @@ export async function closeDrawerSession(params: {
   session: CashDrawerSessionSummaryDto;
   zReport: ZReportSummaryDto;
 }> {
-  return apiRequest<{ session: CashDrawerSessionSummaryDto; zReport: ZReportSummaryDto }>('/drawer/close', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
+  return apiRequest<{ session: CashDrawerSessionSummaryDto; zReport: ZReportSummaryDto }>(
+    '/drawer/close',
+    {
+      method: 'POST',
+      body: JSON.stringify(params),
+    },
+  );
 }
 
 export async function listZReports(params?: {
@@ -2020,7 +2008,9 @@ export async function listDrawerSessions(params?: {
   if (params?.limit) q.set('limit', String(params.limit));
   if (params?.offset) q.set('offset', String(params.offset));
   const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<{ items: CashDrawerSessionSummaryDto[]; total: number }>(`/drawer/sessions${queryStr}`);
+  return apiRequest<{ items: CashDrawerSessionSummaryDto[]; total: number }>(
+    `/drawer/sessions${queryStr}`,
+  );
 }
 
 export function getZReportPdfUrl(id: string): string {
@@ -2237,7 +2227,9 @@ export async function listStockMovements(params?: {
   if (params?.limit) q.set('limit', String(params.limit));
   if (params?.offset) q.set('offset', String(params.offset));
   const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<{ items: StockMovementSummaryDto[]; total: number }>(`/inventory/movements${queryStr}`);
+  return apiRequest<{ items: StockMovementSummaryDto[]; total: number }>(
+    `/inventory/movements${queryStr}`,
+  );
 }
 
 // ============================================================================
@@ -2333,7 +2325,9 @@ export async function getRecipeHistory(id: string): Promise<RecipeHistoryDto[]> 
   return apiRequest<RecipeHistoryDto[]>(`/recipes/${id}/history`);
 }
 
-export async function previewOrderConsumption(orderId: string): Promise<OrderConsumptionPreviewDto> {
+export async function previewOrderConsumption(
+  orderId: string,
+): Promise<OrderConsumptionPreviewDto> {
   return apiRequest<OrderConsumptionPreviewDto>(`/recipes/consumption/preview/${orderId}`);
 }
 
@@ -2369,11 +2363,14 @@ export async function createPublicServiceRequest(
   if (guestToken) {
     headers['X-Guest-Token'] = guestToken;
   }
-  const res = await fetch(`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(dto),
-  });
+  const res = await fetch(
+    `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(dto),
+    },
+  );
   if (!res.ok) {
     const errorBody = (await res.json().catch(() => ({}))) as { message?: string };
     throw new Error(errorBody.message || 'Failed to submit service request');
@@ -2381,18 +2378,20 @@ export async function createPublicServiceRequest(
   return res.json();
 }
 
-export async function getPublicTableServiceRequests(
-  token: string,
-): Promise<Array<{
-  id: string;
-  type: ServiceRequestType;
-  status: ServiceRequestStatus;
-  customMessage?: string | null;
-  assignedStaffName?: string | null;
-  acceptedAt?: string | null;
-  createdAt: string;
-}>> {
-  const res = await fetch(`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`);
+export async function getPublicTableServiceRequests(token: string): Promise<
+  Array<{
+    id: string;
+    type: ServiceRequestType;
+    status: ServiceRequestStatus;
+    customMessage?: string | null;
+    assignedStaffName?: string | null;
+    acceptedAt?: string | null;
+    createdAt: string;
+  }>
+> {
+  const res = await fetch(
+    `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`,
+  );
   if (!res.ok) {
     return [];
   }
@@ -2541,9 +2540,7 @@ export interface CustomerOrderRowDto {
   }>;
 }
 
-export async function getCustomerOrderHistory(
-  customerId: string,
-): Promise<CustomerOrderRowDto[]> {
+export async function getCustomerOrderHistory(customerId: string): Promise<CustomerOrderRowDto[]> {
   return apiRequest<CustomerOrderRowDto[]>(`/customers/${customerId}/orders`);
 }
 
@@ -2593,9 +2590,7 @@ export async function updateLoyaltyConfig(
   });
 }
 
-export async function getLoyaltyLedger(
-  customerId: string,
-): Promise<CustomerLoyaltyLedgerDto[]> {
+export async function getLoyaltyLedger(customerId: string): Promise<CustomerLoyaltyLedgerDto[]> {
   return apiRequest<CustomerLoyaltyLedgerDto[]>(`/customers/${customerId}/loyalty/ledger`);
 }
 
@@ -2695,7 +2690,9 @@ export async function listFeedback(query?: {
   if (query?.limit) sp.set('limit', String(query.limit));
   if (query?.offset) sp.set('offset', String(query.offset));
   const qs = sp.toString() ? `?${sp.toString()}` : '';
-  return apiRequest<{ total: number; items: CustomerFeedbackDto[] }>(`/customers/feedback/list${qs}`);
+  return apiRequest<{ total: number; items: CustomerFeedbackDto[] }>(
+    `/customers/feedback/list${qs}`,
+  );
 }
 
 export async function getFeedbackSummary(outletId?: string): Promise<{
@@ -2789,7 +2786,9 @@ export function getHourlyTrendReport(params?: ReportQueryParams) {
 }
 
 export function getCashDrawerReport(params?: ReportQueryParams) {
-  return apiRequest<CashDrawerReconciliationReportDto>(`/reports/cash-drawer${buildReportQueryString(params)}`);
+  return apiRequest<CashDrawerReconciliationReportDto>(
+    `/reports/cash-drawer${buildReportQueryString(params)}`,
+  );
 }
 
 export function getGstTaxReport(params?: ReportQueryParams) {
@@ -2797,7 +2796,9 @@ export function getGstTaxReport(params?: ReportQueryParams) {
 }
 
 export function getDiscountsRefundsReport(params?: ReportQueryParams) {
-  return apiRequest<DiscountsRefundsReportDto>(`/reports/discounts-refunds${buildReportQueryString(params)}`);
+  return apiRequest<DiscountsRefundsReportDto>(
+    `/reports/discounts-refunds${buildReportQueryString(params)}`,
+  );
 }
 
 export function getReportExportUrl(params?: ReportQueryParams & { format?: 'csv' | 'pdf' }) {
@@ -2810,12 +2811,3 @@ export function getReportExportUrl(params?: ReportQueryParams & { format?: 'csv'
   const q = search.toString();
   return `${API_BASE_URL}/reports/export${q ? `?${q}` : ''}`;
 }
-
-
-
-
-
-
-
-
-

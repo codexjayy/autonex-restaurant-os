@@ -13,15 +13,7 @@ import {
   Label,
   Select,
 } from '@autonex/ui';
-import {
-  Search,
-  Settings,
-  ShieldCheck,
-  UserCheck,
-  UserPlus,
-  UserX,
-  Users,
-} from 'lucide-react';
+import { Search, Settings, ShieldCheck, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import type { AdminPlatformUserDto, PlatformSettingsDto } from '@/lib/api-client';
 
 interface UsersAdminsPanelProps {
@@ -371,8 +363,8 @@ export function PlatformSettingsPanel({
                 Require Manual Super Admin Verification (Recommended)
               </p>
               <p className="text-xs text-slate-500">
-                When Auto-Approve is OFF, every restaurant starts in PENDING_APPROVAL until
-                reviewed here.
+                When Auto-Approve is OFF, every restaurant starts in PENDING_APPROVAL until reviewed
+                here.
               </p>
             </div>
             <label className="flex items-center gap-2 text-xs font-medium">
@@ -419,4 +411,3 @@ export function PlatformSettingsPanel({
     </Card>
   );
 }
-

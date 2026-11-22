@@ -240,7 +240,12 @@ export default function LoginPage() {
             )}
 
             {mode === 'password' ? (
-              <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate autoComplete="on">
+              <form
+                onSubmit={handlePasswordSubmit}
+                className="space-y-4"
+                noValidate
+                autoComplete="on"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="login-identifier">Email or Phone</Label>
                   <Input

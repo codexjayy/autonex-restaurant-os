@@ -26,7 +26,7 @@ async function request(path, options = {}) {
             resolve({ status: res.statusCode, headers: res.headers, body: data });
           }
         });
-      }
+      },
     );
     req.on('error', reject);
     if (options.body) {
@@ -50,7 +50,9 @@ async function testLiveApi() {
   });
 
   if (loginRes.status !== 200 && loginRes.status !== 201) {
-    throw new Error(`Login failed with status ${loginRes.status}: ${JSON.stringify(loginRes.body)}`);
+    throw new Error(
+      `Login failed with status ${loginRes.status}: ${JSON.stringify(loginRes.body)}`,
+    );
   }
 
   const token = loginRes.body.accessToken || loginRes.body.token;
@@ -70,7 +72,9 @@ async function testLiveApi() {
     throw new Error('Expected active cash drawer session!');
   }
   const session = drawerRes.body.session;
-  console.log(`Opening float: ₹${session.openingFloatPaise / 100}, Cash Sales: ₹${(session.cashSalesPaise || 0) / 100}, Movements: ${session.movementsCount || 0}`);
+  console.log(
+    `Opening float: ₹${session.openingFloatPaise / 100}, Cash Sales: ₹${(session.cashSalesPaise || 0) / 100}, Movements: ${session.movementsCount || 0}`,
+  );
 
   // 3. Check billing list
   console.log('3. Checking bills list...');
@@ -80,7 +84,9 @@ async function testLiveApi() {
   console.log(`Fetched ${Array.isArray(bills) ? bills.length : 'unknown'} bills.`);
   if (Array.isArray(bills)) {
     for (const b of bills) {
-      console.log(`  Bill ${b.billNumber}: status=${b.status}, total=₹${b.totalPaise / 100}, paid=₹${b.paidPaise / 100}, attempts=${b.paymentAttempts?.length || 0}`);
+      console.log(
+        `  Bill ${b.billNumber}: status=${b.status}, total=₹${b.totalPaise / 100}, paid=₹${b.paidPaise / 100}, attempts=${b.paymentAttempts?.length || 0}`,
+      );
     }
   }
 
@@ -95,8 +101,12 @@ async function testLiveApi() {
   const t01QrToken = 'cNXiSJzcgSCyZ2zYGPICTwfC9JhDsMA_KZZhKB32RzY';
   const qrRes = await request(`/public/qr/${t01QrToken}`);
   console.log(`QR Endpoint status: ${qrRes.status}`);
-  console.log(`Table: ${qrRes.body.table?.tableNumber || qrRes.body.tableNumber}, Outlet: ${qrRes.body.outlet?.name || qrRes.body.outletName}`);
-  console.log(`Menu categories count: ${qrRes.body.menu?.categories?.length || qrRes.body.categories?.length || 0}`);
+  console.log(
+    `Table: ${qrRes.body.table?.tableNumber || qrRes.body.tableNumber}, Outlet: ${qrRes.body.outlet?.name || qrRes.body.outletName}`,
+  );
+  console.log(
+    `Menu categories count: ${qrRes.body.menu?.categories?.length || qrRes.body.categories?.length || 0}`,
+  );
 
   console.log('\n--- LIVE API VERIFICATION SUCCESSFUL ---');
 }

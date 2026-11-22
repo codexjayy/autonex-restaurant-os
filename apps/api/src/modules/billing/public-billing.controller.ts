@@ -44,4 +44,3 @@ export class PublicBillingController {
     res.send(buffer);
   }
 }
-

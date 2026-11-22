@@ -106,11 +106,7 @@ export function PendingApprovalsPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onInspect(rest.id)}
-                    >
+                    <Button size="sm" variant="outline" onClick={() => onInspect(rest.id)}>
                       <Eye className="mr-1.5 h-3.5 w-3.5" />
                       Inspect
                     </Button>
@@ -142,4 +138,3 @@ export function PendingApprovalsPanel({
     </div>
   );
 }
-

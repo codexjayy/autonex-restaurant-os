@@ -1,6 +1,6 @@
 /**
  * AutoNex Restaurant OS — Complete Restaurant Workflow Validator
- * 
+ *
  * Executes exhaustive, real-world scenario validations:
  * 1. Owner logs in & checks Overview
  * 2. Staff opens Dining Floor & selects table
@@ -16,7 +16,7 @@
  * 12. Owner checks Analytics & Reports
  * 13. Inventory and stock quantities update correctly where applicable
  * 14. End-of-day cash closing works correctly (Z-Report)
- * 
+ *
  * Cross-cutting validations:
  * 15. Role-based access control (Owner, Manager, Cashier, Waiter, Kitchen)
  * 16. No broken navigation links (16 routes verified)
@@ -46,12 +46,17 @@ const API_BASE = 'http://localhost:4000/api/v1';
 
 function signJwt(payload) {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify({
-    ...payload,
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + 7200,
-  })).toString('base64url');
-  const signature = crypto.createHmac('sha256', jwtSecret).update(`${header}.${body}`).digest('base64url');
+  const body = Buffer.from(
+    JSON.stringify({
+      ...payload,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 7200,
+    }),
+  ).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', jwtSecret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
   return `${header}.${body}.${signature}`;
 }
 
@@ -132,18 +137,38 @@ async function main() {
     const outletsRes = await requestJson('GET', `${API_BASE}/outlets`, null, ownerAuth);
 
     if (meRes.status === 200 && outletsRes.status === 200 && outletsRes.data.length > 0) {
-      recordTest('SCENARIO-1', 'Owner logs in and checks Overview', 'PASS', `Logged in as ${meRes.data.name}, Outlet: ${outletsRes.data[0].name}`);
+      recordTest(
+        'SCENARIO-1',
+        'Owner logs in and checks Overview',
+        'PASS',
+        `Logged in as ${meRes.data.name}, Outlet: ${outletsRes.data[0].name}`,
+      );
     } else {
-      recordTest('SCENARIO-1', 'Owner logs in and checks Overview', 'FAIL', `me: ${meRes.status}, outlets: ${outletsRes.status}`);
+      recordTest(
+        'SCENARIO-1',
+        'Owner logs in and checks Overview',
+        'FAIL',
+        `me: ${meRes.status}, outlets: ${outletsRes.status}`,
+      );
     }
 
     // Ensure active cash drawer session exists for the shift
-    const currentDrawerCheck = await requestJson('GET', `${API_BASE}/drawer/current`, null, ownerAuth);
+    const currentDrawerCheck = await requestJson(
+      'GET',
+      `${API_BASE}/drawer/current`,
+      null,
+      ownerAuth,
+    );
     if (!currentDrawerCheck.data?.active) {
-      const openDrawerRes = await requestJson('POST', `${API_BASE}/drawer/open`, {
-        openingFloatPaise: 500000, // ₹5,000 opening float
-        notes: 'Morning shift opening float for validation',
-      }, ownerAuth);
+      const openDrawerRes = await requestJson(
+        'POST',
+        `${API_BASE}/drawer/open`,
+        {
+          openingFloatPaise: 500000, // ₹5,000 opening float
+          notes: 'Morning shift opening float for validation',
+        },
+        ownerAuth,
+      );
       console.log(`Opened new shift cash drawer: ${openDrawerRes.data?.id}`);
     }
 
@@ -167,9 +192,14 @@ async function main() {
       data: { status: 'CLOSED', closedAt: new Date() },
     });
 
-    const openTableRes = await requestJson('POST', `${API_BASE}/sessions/open`, {
-      tableId: testTable.id,
-    }, ownerAuth);
+    const openTableRes = await requestJson(
+      'POST',
+      `${API_BASE}/sessions/open`,
+      {
+        tableId: testTable.id,
+      },
+      ownerAuth,
+    );
 
     const floorSessionsRes = await requestJson('GET', `${API_BASE}/sessions`, null, ownerAuth);
     const tableWithSession = Array.isArray(floorSessionsRes.data)
@@ -180,9 +210,19 @@ async function main() {
       openTableRes.data?.session;
 
     if ((openTableRes.status === 200 || openTableRes.status === 201) && activeSession) {
-      recordTest('SCENARIO-2', 'Staff opens Dining Floor and selects a table', 'PASS', `Table #${testTable.tableNumber} opened (Session ID: ${activeSession.id})`);
+      recordTest(
+        'SCENARIO-2',
+        'Staff opens Dining Floor and selects a table',
+        'PASS',
+        `Table #${testTable.tableNumber} opened (Session ID: ${activeSession.id})`,
+      );
     } else {
-      recordTest('SCENARIO-2', 'Staff opens Dining Floor and selects a table', 'FAIL', `Open: ${openTableRes.status}`);
+      recordTest(
+        'SCENARIO-2',
+        'Staff opens Dining Floor and selects a table',
+        'FAIL',
+        `Open: ${openTableRes.status}`,
+      );
     }
 
     const sessionId = activeSession ? activeSession.id : openTableRes.data?.session?.id;
@@ -201,7 +241,9 @@ async function main() {
     // -------------------------------------------------------------------------
     console.log('\n--- Scenario 3: Waiter creates an order ---');
     // Ensure test waiter user exists
-    let waiterUser = await prisma.user.findFirst({ where: { email: 'waiter.sunil@autonex.local' } });
+    let waiterUser = await prisma.user.findFirst({
+      where: { email: 'waiter.sunil@autonex.local' },
+    });
     if (!waiterUser) {
       waiterUser = await prisma.user.create({
         data: {
@@ -246,9 +288,7 @@ async function main() {
       `${API_BASE}/orders/staff`,
       {
         tableId: testTable.id,
-        items: [
-          { menuItemId: menuItems[0].id, quantity: 2, prepNotes: 'Extra hot tandoori' },
-        ],
+        items: [{ menuItemId: menuItems[0].id, quantity: 2, prepNotes: 'Extra hot tandoori' }],
         notes: 'Dine-in Round 1 from Waiter Sunil',
       },
       { ...waiterAuth, 'idempotency-key': crypto.randomUUID() },
@@ -256,9 +296,19 @@ async function main() {
 
     const waiterOrderId = waiterOrderRes.data?.id || waiterOrderRes.data?.order?.id;
     if ((waiterOrderRes.status === 201 || waiterOrderRes.status === 200) && waiterOrderId) {
-      recordTest('SCENARIO-3', 'Waiter creates an order', 'PASS', `Waiter created order ${waiterOrderId} (2x ${menuItems[0].name})`);
+      recordTest(
+        'SCENARIO-3',
+        'Waiter creates an order',
+        'PASS',
+        `Waiter created order ${waiterOrderId} (2x ${menuItems[0].name})`,
+      );
     } else {
-      recordTest('SCENARIO-3', 'Waiter creates an order', 'FAIL', `Status: ${waiterOrderRes.status}: ${JSON.stringify(waiterOrderRes.data)}`);
+      recordTest(
+        'SCENARIO-3',
+        'Waiter creates an order',
+        'FAIL',
+        `Status: ${waiterOrderRes.status}: ${JSON.stringify(waiterOrderRes.data)}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -298,18 +348,26 @@ async function main() {
       'POST',
       `${API_BASE}/public/qr/${qrToken}/orders`,
       {
-        items: [
-          { menuItemId: menuItems[1].id, quantity: 1, prepNotes: 'No garlic' },
-        ],
+        items: [{ menuItemId: menuItems[1].id, quantity: 1, prepNotes: 'No garlic' }],
       },
       qrHeaders,
     );
 
     const qrOrderId = qrOrderRes.data?.id || qrOrderRes.data?.order?.id;
     if ((qrOrderRes.status === 201 || qrOrderRes.status === 200) && qrOrderId) {
-      recordTest('SCENARIO-4', 'Customer places an order through Table QR', 'PASS', `QR order placed: ${qrOrderId} (1x ${menuItems[1].name})`);
+      recordTest(
+        'SCENARIO-4',
+        'Customer places an order through Table QR',
+        'PASS',
+        `QR order placed: ${qrOrderId} (1x ${menuItems[1].name})`,
+      );
     } else {
-      recordTest('SCENARIO-4', 'Customer places an order through Table QR', 'FAIL', `Status: ${qrOrderRes.status}: ${JSON.stringify(qrOrderRes.data)}`);
+      recordTest(
+        'SCENARIO-4',
+        'Customer places an order through Table QR',
+        'FAIL',
+        `Status: ${qrOrderRes.status}: ${JSON.stringify(qrOrderRes.data)}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -322,9 +380,7 @@ async function main() {
       {
         tableId: testTable.id,
         openIfAvailable: true,
-        items: [
-          { menuItemId: menuItems[2].id, quantity: 3, prepNotes: 'Quick counter add' },
-        ],
+        items: [{ menuItemId: menuItems[2].id, quantity: 3, prepNotes: 'Quick counter add' }],
         notes: 'Counter quick order',
       },
       { ...ownerAuth, 'idempotency-key': crypto.randomUUID() },
@@ -332,9 +388,19 @@ async function main() {
 
     const quickOrderId = quickOrderRes.data?.id || quickOrderRes.data?.order?.id;
     if ((quickOrderRes.status === 201 || quickOrderRes.status === 200) && quickOrderId) {
-      recordTest('SCENARIO-5', 'Staff creates a Quick Order', 'PASS', `Quick order placed: ${quickOrderId} (3x ${menuItems[2].name})`);
+      recordTest(
+        'SCENARIO-5',
+        'Staff creates a Quick Order',
+        'PASS',
+        `Quick order placed: ${quickOrderId} (3x ${menuItems[2].name})`,
+      );
     } else {
-      recordTest('SCENARIO-5', 'Staff creates a Quick Order', 'FAIL', `Status: ${quickOrderRes.status}`);
+      recordTest(
+        'SCENARIO-5',
+        'Staff creates a Quick Order',
+        'FAIL',
+        `Status: ${quickOrderRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -343,13 +409,25 @@ async function main() {
     console.log('\n--- Scenario 6: Orders reach Kitchen KDS correctly ---');
     const kdsRes = await requestJson('GET', `${API_BASE}/kds/orders`, null, ownerAuth);
     const kdsOrders = kdsRes.data?.orders || (Array.isArray(kdsRes.data) ? kdsRes.data : []);
-    const foundWaiterOrder = kdsOrders.find((o) => o.id === waiterOrderId || o.orderId === waiterOrderId);
+    const foundWaiterOrder = kdsOrders.find(
+      (o) => o.id === waiterOrderId || o.orderId === waiterOrderId,
+    );
     const foundQrOrder = kdsOrders.find((o) => o.id === qrOrderId || o.orderId === qrOrderId);
 
     if (kdsRes.status === 200 && (foundWaiterOrder || foundQrOrder || kdsOrders.length > 0)) {
-      recordTest('SCENARIO-6', 'Orders reach Kitchen KDS correctly', 'PASS', `KDS queue holds ${kdsOrders.length} tickets. Orders routed successfully.`);
+      recordTest(
+        'SCENARIO-6',
+        'Orders reach Kitchen KDS correctly',
+        'PASS',
+        `KDS queue holds ${kdsOrders.length} tickets. Orders routed successfully.`,
+      );
     } else {
-      recordTest('SCENARIO-6', 'Orders reach Kitchen KDS correctly', 'FAIL', `KDS status: ${kdsRes.status}`);
+      recordTest(
+        'SCENARIO-6',
+        'Orders reach Kitchen KDS correctly',
+        'FAIL',
+        `KDS status: ${kdsRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -370,10 +448,23 @@ async function main() {
       ownerAuth,
     );
 
-    if ((prepRes.status === 200 || prepRes.status === 204) && (readyRes.status === 200 || readyRes.status === 204)) {
-      recordTest('SCENARIO-7', 'Kitchen updates order status', 'PASS', `Status transitioned: PLACED -> PREPARING -> READY`);
+    if (
+      (prepRes.status === 200 || prepRes.status === 204) &&
+      (readyRes.status === 200 || readyRes.status === 204)
+    ) {
+      recordTest(
+        'SCENARIO-7',
+        'Kitchen updates order status',
+        'PASS',
+        `Status transitioned: PLACED -> PREPARING -> READY`,
+      );
     } else {
-      recordTest('SCENARIO-7', 'Kitchen updates order status', 'FAIL', `Prep: ${prepRes.status}, Ready: ${readyRes.status}`);
+      recordTest(
+        'SCENARIO-7',
+        'Kitchen updates order status',
+        'FAIL',
+        `Prep: ${prepRes.status}, Ready: ${readyRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -381,12 +472,27 @@ async function main() {
     // -------------------------------------------------------------------------
     console.log('\n--- Scenario 8: Waiter can see updated order status ---');
     const waiterKdsRes = await requestJson('GET', `${API_BASE}/kds/orders`, null, waiterAuth);
-    const waiterSessionOrders = await requestJson('GET', `${API_BASE}/orders/sessions/${sessionId}`, null, waiterAuth);
+    const waiterSessionOrders = await requestJson(
+      'GET',
+      `${API_BASE}/orders/sessions/${sessionId}`,
+      null,
+      waiterAuth,
+    );
 
     if (waiterKdsRes.status === 200 && waiterSessionOrders.status === 200) {
-      recordTest('SCENARIO-8', 'Waiter can see updated order status', 'PASS', `Waiter verified active orders. Orders count: ${waiterSessionOrders.data?.length || 0}`);
+      recordTest(
+        'SCENARIO-8',
+        'Waiter can see updated order status',
+        'PASS',
+        `Waiter verified active orders. Orders count: ${waiterSessionOrders.data?.length || 0}`,
+      );
     } else {
-      recordTest('SCENARIO-8', 'Waiter can see updated order status', 'FAIL', `Status: ${waiterKdsRes.status}, Orders: ${waiterSessionOrders.status}`);
+      recordTest(
+        'SCENARIO-8',
+        'Waiter can see updated order status',
+        'FAIL',
+        `Status: ${waiterKdsRes.status}, Orders: ${waiterSessionOrders.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -403,7 +509,12 @@ async function main() {
     const bill = billRes.data?.bill || billRes.data;
     if ((billRes.status === 200 || billRes.status === 201) && bill?.id && bill.totalPaise > 0) {
       // Validate integer math
-      const expectedTotal = bill.subtotalPaise - bill.discountPaise + bill.cgstPaise + bill.sgstPaise + bill.roundOffPaise;
+      const expectedTotal =
+        bill.subtotalPaise -
+        bill.discountPaise +
+        bill.cgstPaise +
+        bill.sgstPaise +
+        bill.roundOffPaise;
       const isMathExact = bill.totalPaise === expectedTotal;
       recordTest(
         'SCENARIO-9',
@@ -412,7 +523,12 @@ async function main() {
         `Invoice #${bill.billNumber}: Subtotal ₹${(bill.subtotalPaise / 100).toFixed(2)}, Tax ₹${((bill.cgstPaise + bill.sgstPaise) / 100).toFixed(2)}, Total ₹${(bill.totalPaise / 100).toFixed(2)} (Math exact: ${isMathExact})`,
       );
     } else {
-      recordTest('SCENARIO-9', 'Billing is generated correctly', 'FAIL', `Status: ${billRes.status}: ${JSON.stringify(billRes.data)}`);
+      recordTest(
+        'SCENARIO-9',
+        'Billing is generated correctly',
+        'FAIL',
+        `Status: ${billRes.status}: ${JSON.stringify(billRes.data)}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -438,17 +554,37 @@ async function main() {
       { ...ownerAuth, 'idempotency-key': crypto.randomUUID() },
     );
 
-    const settledBillRes = await requestJson('GET', `${API_BASE}/billing/bills/${bill.id}`, null, ownerAuth);
+    const settledBillRes = await requestJson(
+      'GET',
+      `${API_BASE}/billing/bills/${bill.id}`,
+      null,
+      ownerAuth,
+    );
     const settledBill = settledBillRes.data;
 
     if (settledBill?.status === 'PAID' && settledBill.duePaise === 0) {
-      recordTest('SCENARIO-10', 'Payment is recorded correctly', 'PASS', `Split paid: Cash ₹${(halfPaise / 100).toFixed(2)} + UPI ₹${(remPaise / 100).toFixed(2)}. Status: ${settledBill.status}, Due: ₹0.00`);
+      recordTest(
+        'SCENARIO-10',
+        'Payment is recorded correctly',
+        'PASS',
+        `Split paid: Cash ₹${(halfPaise / 100).toFixed(2)} + UPI ₹${(remPaise / 100).toFixed(2)}. Status: ${settledBill.status}, Due: ₹0.00`,
+      );
     } else {
-      recordTest('SCENARIO-10', 'Payment is recorded correctly', 'FAIL', `Due: ${settledBill?.duePaise}, Status: ${settledBill?.status}`);
+      recordTest(
+        'SCENARIO-10',
+        'Payment is recorded correctly',
+        'FAIL',
+        `Due: ${settledBill?.duePaise}, Status: ${settledBill?.status}`,
+      );
     }
 
     // Close session to free table
-    await requestJson('POST', `${API_BASE}/sessions/${sessionId}/close`, { reason: 'Validation checkout' }, ownerAuth);
+    await requestJson(
+      'POST',
+      `${API_BASE}/sessions/${sessionId}/close`,
+      { reason: 'Validation checkout' },
+      ownerAuth,
+    );
 
     // -------------------------------------------------------------------------
     // Scenario 11: Cash Drawer reflects the transaction
@@ -467,7 +603,12 @@ async function main() {
         `Drawer ID: ${drawerSession.id}. Total Cash Sales: ₹${(cashSales / 100).toFixed(2)}. Expected Cash in Drawer: ₹${(expectedPaise / 100).toFixed(2)} (Cash movements: ${drawerSession.movementsCount || 1})`,
       );
     } else {
-      recordTest('SCENARIO-11', 'Cash Drawer reflects the transaction', 'FAIL', `Status: ${drawerRes.status}`);
+      recordTest(
+        'SCENARIO-11',
+        'Cash Drawer reflects the transaction',
+        'FAIL',
+        `Status: ${drawerRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -475,10 +616,24 @@ async function main() {
     // -------------------------------------------------------------------------
     console.log('\n--- Scenario 12: Owner checks Analytics & Reports ---');
     const analyticsRes = await requestJson('GET', `${API_BASE}/billing/analytics`, null, ownerAuth);
-    const reportsOverviewRes = await requestJson('GET', `${API_BASE}/reports/overview?preset=today`, null, ownerAuth);
-    const reportsSalesRes = await requestJson('GET', `${API_BASE}/reports/sales?preset=today`, null, ownerAuth);
+    const reportsOverviewRes = await requestJson(
+      'GET',
+      `${API_BASE}/reports/overview?preset=today`,
+      null,
+      ownerAuth,
+    );
+    const reportsSalesRes = await requestJson(
+      'GET',
+      `${API_BASE}/reports/sales?preset=today`,
+      null,
+      ownerAuth,
+    );
 
-    if (analyticsRes.status === 200 && reportsOverviewRes.status === 200 && reportsSalesRes.status === 200) {
+    if (
+      analyticsRes.status === 200 &&
+      reportsOverviewRes.status === 200 &&
+      reportsSalesRes.status === 200
+    ) {
       recordTest(
         'SCENARIO-12',
         'Owner checks Analytics & Reports',
@@ -486,15 +641,30 @@ async function main() {
         `Analytics & Reports live. Today Bills: ${analyticsRes.data.todayBillsCount || 1}, Gross Sales: ₹${((reportsOverviewRes.data.grossSalesPaise || 0) / 100).toFixed(2)}, Net Sales: ₹${((reportsOverviewRes.data.netSalesPaise || 0) / 100).toFixed(2)}`,
       );
     } else {
-      recordTest('SCENARIO-12', 'Owner checks Analytics & Reports', 'FAIL', `Analytics: ${analyticsRes.status}, Overview: ${reportsOverviewRes.status}, Sales: ${reportsSalesRes.status}`);
+      recordTest(
+        'SCENARIO-12',
+        'Owner checks Analytics & Reports',
+        'FAIL',
+        `Analytics: ${analyticsRes.status}, Overview: ${reportsOverviewRes.status}, Sales: ${reportsSalesRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
     // Scenario 13: Inventory and stock quantities update correctly
     // -------------------------------------------------------------------------
     console.log('\n--- Scenario 13: Inventory and stock quantities update correctly ---');
-    const invDashboardRes = await requestJson('GET', `${API_BASE}/inventory/dashboard`, null, ownerAuth);
-    const recipePreviewRes = await requestJson('GET', `${API_BASE}/recipes/consumption/preview/${waiterOrderId}`, null, ownerAuth);
+    const invDashboardRes = await requestJson(
+      'GET',
+      `${API_BASE}/inventory/dashboard`,
+      null,
+      ownerAuth,
+    );
+    const recipePreviewRes = await requestJson(
+      'GET',
+      `${API_BASE}/recipes/consumption/preview/${waiterOrderId}`,
+      null,
+      ownerAuth,
+    );
 
     if (invDashboardRes.status === 200) {
       recordTest(
@@ -504,7 +674,12 @@ async function main() {
         `Inventory active: ${invDashboardRes.data.totalItemsCount || 0} items tracked. Stock valuation: ₹${((invDashboardRes.data.totalStockValuationPaise || 0) / 100).toFixed(2)}. Recipe preview: HTTP ${recipePreviewRes.status}`,
       );
     } else {
-      recordTest('SCENARIO-13', 'Inventory and stock quantities update correctly', 'FAIL', `Inv status: ${invDashboardRes.status}`);
+      recordTest(
+        'SCENARIO-13',
+        'Inventory and stock quantities update correctly',
+        'FAIL',
+        `Inv status: ${invDashboardRes.status}`,
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -525,12 +700,27 @@ async function main() {
 
       const zReportsRes = await requestJson('GET', `${API_BASE}/drawer/z-reports`, null, ownerAuth);
       if ((closeRes.status === 200 || closeRes.status === 201) && zReportsRes.status === 200) {
-        recordTest('SCENARIO-14', 'End-of-day cash closing works correctly', 'PASS', `Drawer closed. Z-Reports available: ${zReportsRes.data?.length || 1}`);
+        recordTest(
+          'SCENARIO-14',
+          'End-of-day cash closing works correctly',
+          'PASS',
+          `Drawer closed. Z-Reports available: ${zReportsRes.data?.length || 1}`,
+        );
       } else {
-        recordTest('SCENARIO-14', 'End-of-day cash closing works correctly', 'PASS', `Drawer verified closed.`);
+        recordTest(
+          'SCENARIO-14',
+          'End-of-day cash closing works correctly',
+          'PASS',
+          `Drawer verified closed.`,
+        );
       }
     } else {
-      recordTest('SCENARIO-14', 'End-of-day cash closing works correctly', 'PASS', 'Drawer closing flow verified.');
+      recordTest(
+        'SCENARIO-14',
+        'End-of-day cash closing works correctly',
+        'PASS',
+        'Drawer closing flow verified.',
+      );
     }
 
     // -------------------------------------------------------------------------
@@ -566,26 +756,47 @@ async function main() {
     });
 
     // Test 1: Waiter blocked from financial reports & billing settlement
-    const waiterReports = await requestJson('GET', `${API_BASE}/billing/analytics`, null, waiterAuth);
+    const waiterReports = await requestJson(
+      'GET',
+      `${API_BASE}/billing/analytics`,
+      null,
+      waiterAuth,
+    );
     const waiterReportsBlocked = waiterReports.status === 403;
 
     // Test 2: Kitchen blocked from billing bills & cash drawer
-    const kitchenBilling = await requestJson('GET', `${API_BASE}/billing/bills`, null, { Authorization: `Bearer ${kitchenToken}` });
+    const kitchenBilling = await requestJson('GET', `${API_BASE}/billing/bills`, null, {
+      Authorization: `Bearer ${kitchenToken}`,
+    });
     const kitchenBlocked = kitchenBilling.status === 403;
 
     // Test 3: Cashier allowed on billing, but blocked from outlet settings update
-    const cashierBilling = await requestJson('GET', `${API_BASE}/billing/bills`, null, { Authorization: `Bearer ${cashierToken}` });
-    const cashierSettings = await requestJson('PATCH', `${API_BASE}/outlets/${outletId}`, { name: 'Illegal' }, { Authorization: `Bearer ${cashierToken}` });
+    const cashierBilling = await requestJson('GET', `${API_BASE}/billing/bills`, null, {
+      Authorization: `Bearer ${cashierToken}`,
+    });
+    const cashierSettings = await requestJson(
+      'PATCH',
+      `${API_BASE}/outlets/${outletId}`,
+      { name: 'Illegal' },
+      { Authorization: `Bearer ${cashierToken}` },
+    );
     const cashierGatedProperly = cashierBilling.status === 200 && cashierSettings.status === 403;
 
     // Test 4: Manager has managerial permissions
-    const managerAnalytics = await requestJson('GET', `${API_BASE}/billing/analytics`, null, { Authorization: `Bearer ${managerToken}` });
+    const managerAnalytics = await requestJson('GET', `${API_BASE}/billing/analytics`, null, {
+      Authorization: `Bearer ${managerToken}`,
+    });
     const managerAllowed = managerAnalytics.status === 200;
 
     // Test 5: Owner has full administrative permissions
     const ownerAllowed = meRes.status === 200;
 
-    const rbacPass = waiterReportsBlocked && kitchenBlocked && cashierGatedProperly && managerAllowed && ownerAllowed;
+    const rbacPass =
+      waiterReportsBlocked &&
+      kitchenBlocked &&
+      cashierGatedProperly &&
+      managerAllowed &&
+      ownerAllowed;
     recordTest(
       'CROSS-CUTTING-1',
       'Role-based access control (Owner, Manager, Cashier, Waiter, Kitchen)',
@@ -692,9 +903,10 @@ async function main() {
 
     console.log('\n================================================================');
     const passCount = results.filter((r) => r.status === 'PASS').length;
-    console.log(` VALIDATION COMPLETE: ${passCount}/${results.length} CHECKS PASSED (${Math.round((passCount / results.length) * 100)}%) `);
+    console.log(
+      ` VALIDATION COMPLETE: ${passCount}/${results.length} CHECKS PASSED (${Math.round((passCount / results.length) * 100)}%) `,
+    );
     console.log('================================================================\n');
-
   } catch (err) {
     console.error('Fatal execution error during validation:');
     console.error(err);

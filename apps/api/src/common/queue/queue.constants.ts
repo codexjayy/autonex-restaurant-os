@@ -8,4 +8,3 @@ export interface OnboardingWelcomeJobPayload {
   ownerUserId: string;
   ownerEmail: string | null;
 }
-

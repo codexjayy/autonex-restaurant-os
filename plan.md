@@ -8,16 +8,16 @@
 
 ## 90-Day Overlapping Roadmap Summary
 
-| Phase | Window | Overlap With | Primary Modules | Effort | Key Milestone |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. SaaS Foundation + Registration** | Days 1–16 | Phase 2 (Days 12–16) | `identity`, `tenancy` | 3.0 PW | Multi-tenant RLS core + Outlet onboarding live |
-| **2. Menu Management + QR Gen** | Days 12–28 | Phase 1, Phase 3 | `menus`, `tables` | 2.5 PW | Digital menu CRUD + Printable table QRs |
-| **3. Customer Mobile Ordering** | Days 22–42 | Phase 2, Phase 4 | `ordering` | 3.5 PW | `< 2.5s` 4G QR menu + Idempotent order API |
-| **4. KDS + Real-Time Orders** | Days 32–52 | Phase 3, Phase 5 | `kitchen`, Outbox | 3.5 PW | Outbox Relay + Socket.IO KDS + 4s polling fallback |
-| **5. Dining Session + Multi-Order** | Days 45–63 | Phase 4, Phase 6 | `sessions`, `ordering` | 2.5 PW | Single running table bill + `ADD-ON` round flow |
-| **6. Final Billing + Payments** | Days 54–74 | Phase 5, Phase 7 | `billing`, `payments` | 3.5 PW | GST bill + Razorpay UPI QR/Webhook + Cash fallback |
-| **7. Super Admin + Subscriptions** | Days 65–80 | Phase 6, Phase 8 | `admin`, `subscriptions` | 2.5 PW | SaaS plans/trial locks + Super Admin console |
-| **8. Testing + Pilot Launch** | Days 72–90 | Phase 6, Phase 7 | All Modules + Infra | 3.0 PW | RLS audit, rush load test, 2–3 pilot outlets live |
+| Phase                                 | Window     | Overlap With         | Primary Modules          | Effort | Key Milestone                                      |
+| :------------------------------------ | :--------- | :------------------- | :----------------------- | :----- | :------------------------------------------------- |
+| **1. SaaS Foundation + Registration** | Days 1–16  | Phase 2 (Days 12–16) | `identity`, `tenancy`    | 3.0 PW | Multi-tenant RLS core + Outlet onboarding live     |
+| **2. Menu Management + QR Gen**       | Days 12–28 | Phase 1, Phase 3     | `menus`, `tables`        | 2.5 PW | Digital menu CRUD + Printable table QRs            |
+| **3. Customer Mobile Ordering**       | Days 22–42 | Phase 2, Phase 4     | `ordering`               | 3.5 PW | `< 2.5s` 4G QR menu + Idempotent order API         |
+| **4. KDS + Real-Time Orders**         | Days 32–52 | Phase 3, Phase 5     | `kitchen`, Outbox        | 3.5 PW | Outbox Relay + Socket.IO KDS + 4s polling fallback |
+| **5. Dining Session + Multi-Order**   | Days 45–63 | Phase 4, Phase 6     | `sessions`, `ordering`   | 2.5 PW | Single running table bill + `ADD-ON` round flow    |
+| **6. Final Billing + Payments**       | Days 54–74 | Phase 5, Phase 7     | `billing`, `payments`    | 3.5 PW | GST bill + Razorpay UPI QR/Webhook + Cash fallback |
+| **7. Super Admin + Subscriptions**    | Days 65–80 | Phase 6, Phase 8     | `admin`, `subscriptions` | 2.5 PW | SaaS plans/trial locks + Super Admin console       |
+| **8. Testing + Pilot Launch**         | Days 72–90 | Phase 6, Phase 7     | All Modules + Infra      | 3.0 PW | RLS audit, rush load test, 2–3 pilot outlets live  |
 
 ---
 
@@ -69,7 +69,7 @@
 ## Phase 3: Customer Mobile Ordering (Days 22–42)
 
 - **Required Screens:**
-  - No-App Customer QR Web Menu (Veg/Non-Veg filter, search, dish modifiers, cooking notes like *Jain / less spicy*).
+  - No-App Customer QR Web Menu (Veg/Non-Veg filter, search, dish modifiers, cooking notes like _Jain / less spicy_).
   - Cart Drawer + Order Confirmation screen (explicit review step to avoid accidental orders) + Order Placed status page.
   - Basic Staff Assisted Ordering screen (Waiter selects table and punches verbal orders).
 - **Backend Functionality:**
@@ -198,4 +198,3 @@
 - **Common Mistakes:**
   - Skipping real-world testing on ₹8,000–₹12,000 budget Android phones, 80mm thermal printers, and weak kitchen Wi-Fi before launch.
   - Deploying without verifying PITR backup restore or peak-hour alert notifications.
-

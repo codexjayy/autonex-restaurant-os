@@ -5,7 +5,6 @@ import { formatInrFromPaise } from '@autonex/shared';
 import {
   AlertTriangle,
   ArrowRight,
-  Calendar,
   CheckCircle2,
   CreditCard,
   Download,
@@ -15,7 +14,6 @@ import {
   Printer,
   RefreshCw,
   Send,
-  ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -26,9 +24,7 @@ import {
   PlanDto,
   RestaurantUsageTelemetryDto,
   subscribeWorkspaceSync,
-  SubscriptionBillingCycle,
   SubscriptionInvoiceDto,
-  SubscriptionStatus,
   SubscriptionSummaryDto,
   SupportCaseCategory,
   SupportCaseDto,
@@ -142,7 +138,6 @@ export default function OwnerPlanAndSupportPage() {
   const [changePlanMessage, setChangePlanMessage] = useState<string | null>(null);
 
   // Receipt modal state
-  const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptData, setReceiptData] = useState<InvoiceReceiptData | null>(null);
 
   // Auto-renew cancel state
@@ -278,7 +273,9 @@ export default function OwnerPlanAndSupportPage() {
           cancelImmediately: false,
         }),
       });
-      setNotice('Auto-renew disabled. Your subscription will remain operational until the end of the current billing cycle.');
+      setNotice(
+        'Auto-renew disabled. Your subscription will remain operational until the end of the current billing cycle.',
+      );
       setShowCancelConfirm(false);
       setCancelReason('');
       await loadAll();
@@ -290,15 +287,14 @@ export default function OwnerPlanAndSupportPage() {
   };
 
   const handleViewReceipt = async (invoiceId: string) => {
-    setReceiptLoading(true);
     setError(null);
     try {
-      const receipt = await apiRequest<InvoiceReceiptData>(`/subscriptions/invoices/${invoiceId}/receipt`);
+      const receipt = await apiRequest<InvoiceReceiptData>(
+        `/subscriptions/invoices/${invoiceId}/receipt`,
+      );
       setReceiptData(receipt);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load tax invoice receipt');
-    } finally {
-      setReceiptLoading(false);
     }
   };
 
@@ -314,7 +310,9 @@ export default function OwnerPlanAndSupportPage() {
       });
       setSubject('');
       setDescription('');
-      setNotice('Support case submitted. ORDINO support team (AutoNex Technologies) will respond shortly.');
+      setNotice(
+        'Support case submitted. ORDINO support team (AutoNex Technologies) will respond shortly.',
+      );
       await loadAll();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create support case');
@@ -357,7 +355,11 @@ export default function OwnerPlanAndSupportPage() {
       {error && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="text-rose-600 hover:text-rose-800">
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-rose-600 hover:text-rose-800"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -365,7 +367,11 @@ export default function OwnerPlanAndSupportPage() {
       {notice && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between">
           <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="text-emerald-600 hover:text-emerald-800">
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-emerald-600 hover:text-emerald-800"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -381,9 +387,10 @@ export default function OwnerPlanAndSupportPage() {
                 ORDINO Subscription Expired — Read-Only Mode Active
               </h3>
               <p className="text-sm text-rose-800">
-                Your software license has expired. To safeguard diner experience, any in-flight meals can be completed
-                and settled normally. You can export today&apos;s settlement CSV anytime. To resume live table ordering and
-                kitchen tickets, select a plan below or contact AutoNex billing.
+                Your software license has expired. To safeguard diner experience, any in-flight
+                meals can be completed and settled normally. You can export today&apos;s settlement
+                CSV anytime. To resume live table ordering and kitchen tickets, select a plan below
+                or contact AutoNex billing.
               </p>
             </div>
           </div>
@@ -399,8 +406,9 @@ export default function OwnerPlanAndSupportPage() {
                 Grace Period Active — {sub?.evaluation?.graceDaysRemaining ?? 3} Days Remaining
               </h3>
               <p className="text-sm text-amber-800">
-                Your billing period has concluded. Full live ordering and KDS features remain operational during the grace
-                window. Please renew your plan below to prevent transition to read-only mode.
+                Your billing period has concluded. Full live ordering and KDS features remain
+                operational during the grace window. Please renew your plan below to prevent
+                transition to read-only mode.
               </p>
             </div>
           </div>
@@ -412,12 +420,10 @@ export default function OwnerPlanAndSupportPage() {
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-6 w-6 text-orange-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h3 className="font-bold text-base text-orange-900">
-                Renewal Payment Past Due
-              </h3>
+              <h3 className="font-bold text-base text-orange-900">Renewal Payment Past Due</h3>
               <p className="text-sm text-orange-800">
-                A pending renewal payment is awaiting reconciliation. Please review your invoice below or contact AutoNex
-                support to record your UTR/Reference.
+                A pending renewal payment is awaiting reconciliation. Please review your invoice
+                below or contact AutoNex support to record your UTR/Reference.
               </p>
             </div>
           </div>
@@ -433,7 +439,11 @@ export default function OwnerPlanAndSupportPage() {
               <p className="text-sm text-sky-800">{changePlanMessage}</p>
             </div>
           </div>
-          <button type="button" onClick={() => setChangePlanMessage(null)} className="text-sky-600 hover:text-sky-800">
+          <button
+            type="button"
+            onClick={() => setChangePlanMessage(null)}
+            className="text-sky-600 hover:text-sky-800"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -475,7 +485,8 @@ export default function OwnerPlanAndSupportPage() {
                   </div>
                   <h2 className="mt-2 text-xl font-bold text-slate-900">{data?.tenant.name}</h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    {sub?.plan.description || 'Full-stack table ordering, Gujarat & Hindi KDS, and GST billing.'}
+                    {sub?.plan.description ||
+                      'Full-stack table ordering, Gujarat & Hindi KDS, and GST billing.'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -505,11 +516,13 @@ export default function OwnerPlanAndSupportPage() {
                     <p className="mt-1 text-base font-bold text-slate-900">
                       {sub.billingCycle}{' '}
                       <span className="text-xs font-normal text-slate-500">
-                        ({formatInrFromPaise(
+                        (
+                        {formatInrFromPaise(
                           sub.billingCycle === 'YEARLY'
                             ? sub.plan.yearlyPricePaise
                             : sub.plan.monthlyPricePaise,
-                        )})
+                        )}
+                        )
                       </span>
                     </p>
                   </div>
@@ -590,7 +603,8 @@ export default function OwnerPlanAndSupportPage() {
                   <h3 className="font-bold">Today&apos;s Settlement Export</h3>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  Unrestricted access: download your counter accounts and daily payment reconciliation anytime.
+                  Unrestricted access: download your counter accounts and daily payment
+                  reconciliation anytime.
                 </p>
 
                 {dailySummary && (
@@ -638,9 +652,12 @@ export default function OwnerPlanAndSupportPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Available ORDINO Subscription Plans</h3>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Available ORDINO Subscription Plans
+                </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Select a plan tailored to your restaurant floor layout and staff volume. Prices are transparent & configurable.
+                  Select a plan tailored to your restaurant floor layout and staff volume. Prices
+                  are transparent & configurable.
                 </p>
               </div>
 
@@ -650,7 +667,9 @@ export default function OwnerPlanAndSupportPage() {
                   type="button"
                   onClick={() => setCycleTab('MONTHLY')}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
-                    cycleTab === 'MONTHLY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    cycleTab === 'MONTHLY'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Monthly Billing
@@ -659,7 +678,9 @@ export default function OwnerPlanAndSupportPage() {
                   type="button"
                   onClick={() => setCycleTab('YEARLY')}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 ${
-                    cycleTab === 'YEARLY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    cycleTab === 'YEARLY'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Annual Billing
@@ -713,15 +734,21 @@ export default function OwnerPlanAndSupportPage() {
                       <div className="mt-4 space-y-2 text-xs text-slate-700">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Up to <strong>{plan.maxTables}</strong> dining tables</span>
+                          <span>
+                            Up to <strong>{plan.maxTables}</strong> dining tables
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Up to <strong>{plan.maxStaff}</strong> staff logins</span>
+                          <span>
+                            Up to <strong>{plan.maxStaff}</strong> staff logins
+                          </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span><strong>{plan.graceDays}</strong>-day safety grace period</span>
+                          <span>
+                            <strong>{plan.graceDays}</strong>-day safety grace period
+                          </span>
                         </div>
                         {plan.features?.map((feat, idx) => (
                           <div key={idx} className="flex items-center gap-2">
@@ -748,7 +775,9 @@ export default function OwnerPlanAndSupportPage() {
                           onClick={() => handlePlanChange(plan)}
                           className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-orange-600 py-2.5 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50"
                         >
-                          {isBusy ? 'Processing...' : (
+                          {isBusy ? (
+                            'Processing...'
+                          ) : (
                             <>
                               Switch to {plan.name}
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -767,7 +796,9 @@ export default function OwnerPlanAndSupportPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Subscription Invoices & Payment Receipts</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  Subscription Invoices & Payment Receipts
+                </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Official GST-compliant tax invoices for your ORDINO SaaS software subscriptions.
                 </p>
@@ -862,10 +893,13 @@ export default function OwnerPlanAndSupportPage() {
             >
               <div className="flex items-center gap-2">
                 <MessageSquarePlus className="h-5 w-5 text-orange-600" />
-                <h3 className="text-base font-bold text-slate-900">Raise Support / Billing Request</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  Raise Support / Billing Request
+                </h3>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Reach AutoNex platform engineers for plan upgrades, hardware setup or billing questions.
+                Reach AutoNex platform engineers for plan upgrades, hardware setup or billing
+                questions.
               </p>
               <div className="mt-4 space-y-3">
                 <div>
@@ -1044,7 +1078,9 @@ export default function OwnerPlanAndSupportPage() {
                 <p className="text-slate-700">{receiptData.issuer.product}</p>
                 <p>{receiptData.issuer.address}</p>
                 <p>Email: {receiptData.issuer.supportEmail}</p>
-                <p className="mt-1 font-semibold text-slate-700">SAC Code: {receiptData.hsnSacCode}</p>
+                <p className="mt-1 font-semibold text-slate-700">
+                  SAC Code: {receiptData.hsnSacCode}
+                </p>
               </div>
               <div>
                 <p className="font-bold uppercase tracking-wider text-slate-400">Billed To</p>
@@ -1100,7 +1136,9 @@ export default function OwnerPlanAndSupportPage() {
               {receiptData.paymentRef && (
                 <div className="mt-4 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600 flex justify-between">
                   <span>Payment Reference:</span>
-                  <span className="font-mono font-bold text-slate-900">{receiptData.paymentRef}</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    {receiptData.paymentRef}
+                  </span>
                 </div>
               )}
             </div>
@@ -1132,13 +1170,18 @@ export default function OwnerPlanAndSupportPage() {
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-900">Disable Subscription Auto-Renew?</h3>
             <p className="mt-2 text-xs text-slate-600">
-              Disabling auto-renew will allow your restaurant to continue operating until your current period ends (
-              {sub?.currentPeriodEnd ? new Date(sub.currentPeriodEnd).toLocaleDateString() : 'period end'}). After that,
-              the workspace will enter the safety grace period.
+              Disabling auto-renew will allow your restaurant to continue operating until your
+              current period ends (
+              {sub?.currentPeriodEnd
+                ? new Date(sub.currentPeriodEnd).toLocaleDateString()
+                : 'period end'}
+              ). After that, the workspace will enter the safety grace period.
             </p>
 
             <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-700">Reason (Optional)</label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Reason (Optional)
+              </label>
               <textarea
                 rows={3}
                 value={cancelReason}

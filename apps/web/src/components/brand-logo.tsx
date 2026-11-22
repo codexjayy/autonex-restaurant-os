@@ -52,7 +52,7 @@ const ASSET_MAP: Record<BrandLogoVariant, { src: string; width: number; height: 
     width: 235,
     height: 235,
   },
-  'favicon': {
+  favicon: {
     src: '/branding/ordino-favicon.png',
     width: 256,
     height: 256,
@@ -84,4 +84,3 @@ export function BrandLogo({
     />
   );
 }
-

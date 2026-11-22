@@ -23,7 +23,7 @@ describe('Reports & Analytics Shared Logic', () => {
     assert.equal(gross, 100000); // ₹1,000
 
     const discounts = 15000; // ₹150
-    const refunds = 5000;    // ₹50
+    const refunds = 5000; // ₹50
     const net = calculateNetSalesPaise(gross, discounts, refunds);
     assert.equal(net, 80000); // ₹800
 
@@ -56,19 +56,43 @@ describe('Reports & Analytics Shared Logic', () => {
     assert.equal(today.toStr, '2026-11-19');
     assert.equal(today.from.toISOString(), '2026-11-18T18:30:00.000Z');
 
-    const yesterday = getBusinessDateRange('yesterday', undefined, undefined, fixedNow, 'Asia/Kolkata');
+    const yesterday = getBusinessDateRange(
+      'yesterday',
+      undefined,
+      undefined,
+      fixedNow,
+      'Asia/Kolkata',
+    );
     assert.equal(yesterday.fromStr, '2026-11-18');
     assert.equal(yesterday.toStr, '2026-11-18');
 
-    const last7 = getBusinessDateRange('last_7_days', undefined, undefined, fixedNow, 'Asia/Kolkata');
+    const last7 = getBusinessDateRange(
+      'last_7_days',
+      undefined,
+      undefined,
+      fixedNow,
+      'Asia/Kolkata',
+    );
     assert.equal(last7.fromStr, '2026-11-13');
     assert.equal(last7.toStr, '2026-11-19');
 
-    const thisMonth = getBusinessDateRange('this_month', undefined, undefined, fixedNow, 'Asia/Kolkata');
+    const thisMonth = getBusinessDateRange(
+      'this_month',
+      undefined,
+      undefined,
+      fixedNow,
+      'Asia/Kolkata',
+    );
     assert.equal(thisMonth.fromStr, '2026-11-01');
     assert.equal(thisMonth.toStr, '2026-11-19');
 
-    const custom = getBusinessDateRange('custom', '2026-11-10', '2026-11-15', fixedNow, 'Asia/Kolkata');
+    const custom = getBusinessDateRange(
+      'custom',
+      '2026-11-10',
+      '2026-11-15',
+      fixedNow,
+      'Asia/Kolkata',
+    );
     assert.equal(custom.fromStr, '2026-11-10');
     assert.equal(custom.toStr, '2026-11-15');
   });
@@ -102,7 +126,8 @@ describe('Reports & Analytics Shared Logic', () => {
     assert.ok(FINANCIAL_DEFINITIONS.refunds.length > 10);
     assert.ok(FINANCIAL_DEFINITIONS.netSales.length > 10);
     assert.ok(FINANCIAL_DEFINITIONS.profitDisclaimer.includes('Revenue (Net Sales) is NOT Profit'));
-    assert.ok(FINANCIAL_DEFINITIONS.statutoryDisclaimer.includes('NOT constitute a statutory GST filing'));
+    assert.ok(
+      FINANCIAL_DEFINITIONS.statutoryDisclaimer.includes('NOT constitute a statutory GST filing'),
+    );
   });
 });
-

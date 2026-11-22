@@ -13,4 +13,3 @@ export class LoginDto {
   @IsUUID()
   outletId?: string;
 }
-

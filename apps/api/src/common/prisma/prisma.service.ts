@@ -66,30 +66,76 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Delegating getters for direct model access on appClient
-  get inventoryCategory() { return this.appClient.inventoryCategory; }
-  get inventoryItem() { return this.appClient.inventoryItem; }
-  get outletStock() { return this.appClient.outletStock; }
-  get stockMovement() { return this.appClient.stockMovement; }
-  get stockTransfer() { return this.appClient.stockTransfer; }
-  get stockTransferItem() { return this.appClient.stockTransferItem; }
-  get recipe() { return this.appClient.recipe; }
-  get recipeItem() { return this.appClient.recipeItem; }
-  get recipeHistory() { return this.appClient.recipeHistory; }
-  get orderStockDeduction() { return this.appClient.orderStockDeduction; }
-  get outlet() { return this.appClient.outlet; }
-  get membership() { return this.appClient.membership; }
-  get user() { return this.appClient.user; }
-  get tenant() { return this.appClient.tenant; }
-  get order() { return this.appClient.order; }
-  get orderItem() { return this.appClient.orderItem; }
-  get menuItem() { return this.appClient.menuItem; }
-  get category() { return this.appClient.category; }
-  get serviceRequest() { return this.appClient.serviceRequest; }
-  get outletSettings() { return this.appClient.outletSettings; }
+  get inventoryCategory() {
+    return this.appClient.inventoryCategory;
+  }
+  get inventoryItem() {
+    return this.appClient.inventoryItem;
+  }
+  get outletStock() {
+    return this.appClient.outletStock;
+  }
+  get stockMovement() {
+    return this.appClient.stockMovement;
+  }
+  get stockTransfer() {
+    return this.appClient.stockTransfer;
+  }
+  get stockTransferItem() {
+    return this.appClient.stockTransferItem;
+  }
+  get recipe() {
+    return this.appClient.recipe;
+  }
+  get recipeItem() {
+    return this.appClient.recipeItem;
+  }
+  get recipeHistory() {
+    return this.appClient.recipeHistory;
+  }
+  get orderStockDeduction() {
+    return this.appClient.orderStockDeduction;
+  }
+  get outlet() {
+    return this.appClient.outlet;
+  }
+  get membership() {
+    return this.appClient.membership;
+  }
+  get user() {
+    return this.appClient.user;
+  }
+  get tenant() {
+    return this.appClient.tenant;
+  }
+  get order() {
+    return this.appClient.order;
+  }
+  get orderItem() {
+    return this.appClient.orderItem;
+  }
+  get menuItem() {
+    return this.appClient.menuItem;
+  }
+  get category() {
+    return this.appClient.category;
+  }
+  get serviceRequest() {
+    return this.appClient.serviceRequest;
+  }
+  get outletSettings() {
+    return this.appClient.outletSettings;
+  }
 
-  get $transaction() { return this.appClient.$transaction.bind(this.appClient); }
-  get $executeRaw() { return this.appClient.$executeRaw.bind(this.appClient); }
-  get $queryRaw() { return this.appClient.$queryRaw.bind(this.appClient); }
+  get $transaction() {
+    return this.appClient.$transaction.bind(this.appClient);
+  }
+  get $executeRaw() {
+    return this.appClient.$executeRaw.bind(this.appClient);
+  }
+  get $queryRaw() {
+    return this.appClient.$queryRaw.bind(this.appClient);
+  }
 
   /**
    * Executes work inside a PostgreSQL transaction with BOTH:
@@ -125,4 +171,3 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     return fn(this.adminClient);
   }
 }
-

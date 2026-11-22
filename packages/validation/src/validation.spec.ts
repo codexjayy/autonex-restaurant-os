@@ -36,9 +36,13 @@ test('registerRestaurantSchema rejects invalid phone or short PIN', () => {
 });
 
 test('loginSchema and createOutletSchema validate cleanly', () => {
-  assert.equal(loginSchema.safeParse({ identifier: 'owner@thali.in', password: 'Password123' }).success, true);
   assert.equal(
-    createOutletSchema.safeParse({ name: 'Satellite Branch', contactPhone: '+919876543210' }).success,
+    loginSchema.safeParse({ identifier: 'owner@thali.in', password: 'Password123' }).success,
+    true,
+  );
+  assert.equal(
+    createOutletSchema.safeParse({ name: 'Satellite Branch', contactPhone: '+919876543210' })
+      .success,
     true,
   );
   assert.equal(
@@ -50,4 +54,3 @@ test('loginSchema and createOutletSchema validate cleanly', () => {
     true,
   );
 });
-

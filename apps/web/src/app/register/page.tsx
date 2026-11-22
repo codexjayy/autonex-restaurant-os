@@ -337,12 +337,7 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <Button
-                type="submit"
-                data-testid="reg-submit"
-                disabled={loading}
-                className="w-full"
-              >
+              <Button type="submit" data-testid="reg-submit" disabled={loading} className="w-full">
                 {loading ? 'Provisioning Workspace...' : 'Create Restaurant Account'}
               </Button>
             </form>

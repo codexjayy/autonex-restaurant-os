@@ -199,7 +199,9 @@ export default function DashboardOverviewPage() {
       } else {
         inspectRestricted(outletRes.reason);
         errors.push(
-          outletRes.reason instanceof ApiError ? outletRes.reason.message : 'Unable to load outlets',
+          outletRes.reason instanceof ApiError
+            ? outletRes.reason.message
+            : 'Unable to load outlets',
         );
       }
 
@@ -347,9 +349,8 @@ export default function DashboardOverviewPage() {
                 Your restaurant registration is under ORDINO verification.
               </p>
               <p className="text-xs text-amber-900/80">
-                You can configure outlets, menu items, tables, and staff while an ORDINO
-                platform administrator reviews your account. Status updates automatically upon
-                approval.
+                You can configure outlets, menu items, tables, and staff while an ORDINO platform
+                administrator reviews your account. Status updates automatically upon approval.
               </p>
             </div>
           </div>
@@ -538,7 +539,10 @@ export default function DashboardOverviewPage() {
                   <span>
                     {metrics?.occupiedTables ?? 0} occupied • {metrics?.activeQrCount ?? 0} QR
                   </span>
-                  <Link href="/dashboard/tables" className="font-medium text-primary hover:underline">
+                  <Link
+                    href="/dashboard/tables"
+                    className="font-medium text-primary hover:underline"
+                  >
                     Tables
                   </Link>
                 </div>
@@ -657,7 +661,11 @@ export default function DashboardOverviewPage() {
                           ) : (
                             <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
                           )}
-                          <span className={item.done ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                          <span
+                            className={
+                              item.done ? 'font-medium text-foreground' : 'text-muted-foreground'
+                            }
+                          >
                             {item.label}
                           </span>
                         </span>
@@ -808,8 +816,8 @@ export default function DashboardOverviewPage() {
               {liveTenantStatus === 'PENDING_APPROVAL' && (
                 <Alert className="border-amber-300 bg-amber-50 text-amber-950">
                   <AlertDescription className="text-xs">
-                    <strong>Your restaurant registration is under ORDINO verification.</strong>{' '}
-                    Only an authorized ORDINO Super Admin can approve your account. This dashboard
+                    <strong>Your restaurant registration is under ORDINO verification.</strong> Only
+                    an authorized ORDINO Super Admin can approve your account. This dashboard
                     refreshes automatically once verification completes.
                   </AlertDescription>
                 </Alert>
@@ -826,9 +834,7 @@ export default function DashboardOverviewPage() {
               <div className="grid gap-2.5 rounded-lg border border-border p-3.5 text-xs">
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Registered At</span>
-                  <span className="font-medium">
-                    {formatDateTime(overview?.tenant?.createdAt)}
-                  </span>
+                  <span className="font-medium">{formatDateTime(overview?.tenant?.createdAt)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted-foreground">Approved At</span>

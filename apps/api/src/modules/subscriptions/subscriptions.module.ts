@@ -24,4 +24,3 @@ import { SupportCasesService } from './support-cases.service';
   ],
 })
 export class SubscriptionsModule {}
-

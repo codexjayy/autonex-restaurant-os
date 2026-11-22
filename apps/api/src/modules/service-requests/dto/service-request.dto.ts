@@ -43,4 +43,3 @@ export class QueryServiceRequestsDto {
   @Min(0)
   offset?: number = 0;
 }
-

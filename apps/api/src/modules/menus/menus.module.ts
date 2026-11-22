@@ -9,4 +9,3 @@ import { MenusService } from './menus.service';
   exports: [MenusService, MediaService],
 })
 export class MenusModule {}
-

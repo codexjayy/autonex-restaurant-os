@@ -6,16 +6,7 @@ import {
   type CashDrawerSessionSummaryDto,
   type ZReportSummaryDto,
 } from '@autonex/shared';
-import {
-  Alert,
-  AlertDescription,
-  Badge,
-  Button,
-  Card,
-  Input,
-  Label,
-  Separator,
-} from '@autonex/ui';
+import { Alert, AlertDescription, Badge, Button, Card, Input, Label, Separator } from '@autonex/ui';
 import {
   AlertCircle,
   ArrowDownRight,
@@ -69,7 +60,9 @@ export default function CashDrawerPage() {
   const [openNotes, setOpenNotes] = useState('');
 
   const [movementModalVisible, setMovementModalVisible] = useState(false);
-  const [movementType, setMovementType] = useState<'ADDITION' | 'EXPENSE' | 'VENDOR_PAYOUT' | 'WITHDRAWAL'>('EXPENSE');
+  const [movementType, setMovementType] = useState<
+    'ADDITION' | 'EXPENSE' | 'VENDOR_PAYOUT' | 'WITHDRAWAL'
+  >('EXPENSE');
   const [movementAmountRupees, setMovementAmountRupees] = useState('');
   const [movementReason, setMovementReason] = useState('');
 
@@ -160,7 +153,9 @@ export default function CashDrawerPage() {
         amountPaise,
         reason: movementReason.trim(),
       });
-      setSuccessMsg(`Recorded cash ${movementType.toLowerCase().replace('_', ' ')} of ₹${(amountPaise / 100).toFixed(2)}`);
+      setSuccessMsg(
+        `Recorded cash ${movementType.toLowerCase().replace('_', ' ')} of ₹${(amountPaise / 100).toFixed(2)}`,
+      );
       setMovementModalVisible(false);
       setMovementAmountRupees('');
       setMovementReason('');
@@ -223,9 +218,12 @@ export default function CashDrawerPage() {
                 <Wallet className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">Cash Drawer & Shift Management</h1>
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  Cash Drawer & Shift Management
+                </h1>
                 <p className="text-sm text-slate-500">
-                  Track physical cash float, sales, drops, petty cash and generate end-of-shift Z-Reports.
+                  Track physical cash float, sales, drops, petty cash and generate end-of-shift
+                  Z-Reports.
                 </p>
               </div>
             </div>
@@ -291,7 +289,10 @@ export default function CashDrawerPage() {
               <AlertCircle className="w-4 h-4 shrink-0" />
               <AlertDescription>{errorMsg}</AlertDescription>
             </div>
-            <button onClick={() => setErrorMsg(null)} className="text-slate-400 hover:text-slate-600">
+            <button
+              onClick={() => setErrorMsg(null)}
+              className="text-slate-400 hover:text-slate-600"
+            >
               <X className="w-4 h-4" />
             </button>
           </Alert>
@@ -301,9 +302,14 @@ export default function CashDrawerPage() {
           <Alert className="border-emerald-200 bg-emerald-50 text-emerald-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <AlertDescription className="text-emerald-800 font-medium">{successMsg}</AlertDescription>
+              <AlertDescription className="text-emerald-800 font-medium">
+                {successMsg}
+              </AlertDescription>
             </div>
-            <button onClick={() => setSuccessMsg(null)} className="text-emerald-600 hover:text-emerald-800">
+            <button
+              onClick={() => setSuccessMsg(null)}
+              className="text-emerald-600 hover:text-emerald-800"
+            >
               <X className="w-4 h-4" />
             </button>
           </Alert>
@@ -327,20 +333,29 @@ export default function CashDrawerPage() {
                       ID: {activeSession.id.slice(0, 8)}
                     </Badge>
                   </div>
-                  <h2 className="text-xl font-bold text-white mt-0.5">
-                    Cash Register Open
-                  </h2>
+                  <h2 className="text-xl font-bold text-white mt-0.5">Cash Register Open</h2>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
                 <div className="flex items-center gap-1.5">
                   <User className="w-4 h-4 text-slate-400" />
-                  <span>Opened by: <strong className="text-white">{activeSession.openedByStaffName || 'Staff'}</strong></span>
+                  <span>
+                    Opened by:{' '}
+                    <strong className="text-white">
+                      {activeSession.openedByStaffName || 'Staff'}
+                    </strong>
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-slate-400" />
-                  <span>Started: {new Date(activeSession.openedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span>
+                    Started:{' '}
+                    {new Date(activeSession.openedAt).toLocaleTimeString('en-IN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
                 </div>
               </div>
             </div>
@@ -380,7 +395,12 @@ export default function CashDrawerPage() {
                   <ArrowDownRight className="w-3.5 h-3.5" /> Cash Out / Drops
                 </p>
                 <p className="text-xl font-bold text-rose-400 mt-1">
-                  -{formatInrFromPaise(activeSession.cashExpensesPaise + activeSession.vendorPayoutsPaise + activeSession.cashWithdrawalsPaise)}
+                  -
+                  {formatInrFromPaise(
+                    activeSession.cashExpensesPaise +
+                      activeSession.vendorPayoutsPaise +
+                      activeSession.cashWithdrawalsPaise,
+                  )}
                 </p>
                 <span className="text-[11px] text-slate-400">Expenses & payouts</span>
               </div>
@@ -403,7 +423,8 @@ export default function CashDrawerPage() {
             </div>
             <h3 className="text-lg font-bold text-amber-900">Cash Drawer is Currently Closed</h3>
             <p className="text-sm text-amber-700 max-w-md mx-auto mt-1 mb-5">
-              No active cash shift is open for this branch. Manual counter cash payments are locked until an opening float is assigned.
+              No active cash shift is open for this branch. Manual counter cash payments are locked
+              until an opening float is assigned.
             </p>
             <Button
               variant="default"
@@ -462,7 +483,9 @@ export default function CashDrawerPage() {
             <div className="p-4 border-b bg-slate-50/70 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-slate-900 text-sm">Real-time Shift Cash Ledger</h3>
-                <p className="text-xs text-slate-500">Every cash sale, float addition, payout, and expense.</p>
+                <p className="text-xs text-slate-500">
+                  Every cash sale, float addition, payout, and expense.
+                </p>
               </div>
 
               {activeSession && (
@@ -481,7 +504,9 @@ export default function CashDrawerPage() {
               )}
             </div>
 
-            {activeSession && activeSession.recentMovements && activeSession.recentMovements.length > 0 ? (
+            {activeSession &&
+            activeSession.recentMovements &&
+            activeSession.recentMovements.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
@@ -499,7 +524,11 @@ export default function CashDrawerPage() {
                       return (
                         <tr key={m.id} className="hover:bg-slate-50/60 transition-colors">
                           <td className="py-2.5 px-4 text-xs text-slate-500">
-                            {new Date(m.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {new Date(m.createdAt).toLocaleTimeString('en-IN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              second: '2-digit',
+                            })}
                           </td>
                           <td className="py-2.5 px-4">
                             <Badge
@@ -523,8 +552,11 @@ export default function CashDrawerPage() {
                           <td className="py-2.5 px-4 text-xs text-slate-500">
                             {m.staffName || 'Staff'} {m.staffRole ? `(${m.staffRole})` : ''}
                           </td>
-                          <td className={`py-2.5 px-4 text-right font-bold text-sm ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            {isPositive ? '+' : '-'}{formatInrFromPaise(m.amountPaise)}
+                          <td
+                            className={`py-2.5 px-4 text-right font-bold text-sm ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}
+                          >
+                            {isPositive ? '+' : '-'}
+                            {formatInrFromPaise(m.amountPaise)}
                           </td>
                         </tr>
                       );
@@ -536,7 +568,9 @@ export default function CashDrawerPage() {
               <div className="py-12 text-center text-slate-400">
                 <Banknote className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm font-medium">No cash movements recorded in this shift yet.</p>
-                <p className="text-xs text-slate-400 mt-1">Cash payments on settled bills will automatically reflect here.</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Cash payments on settled bills will automatically reflect here.
+                </p>
               </div>
             )}
           </Card>
@@ -547,8 +581,12 @@ export default function CashDrawerPage() {
           <Card className="p-0 overflow-hidden shadow-sm">
             <div className="p-4 border-b bg-slate-50/70 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Official Z-Reports (End-of-Shift Audits)</h3>
-                <p className="text-xs text-slate-500">Outlet-specific financial closing receipts with tax & variance reconciliations.</p>
+                <h3 className="font-bold text-slate-900 text-sm">
+                  Official Z-Reports (End-of-Shift Audits)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Outlet-specific financial closing receipts with tax & variance reconciliations.
+                </p>
               </div>
             </div>
 
@@ -606,7 +644,11 @@ export default function CashDrawerPage() {
                                     : 'bg-rose-50 text-rose-700 border-rose-200'
                               }`}
                             >
-                              {isBalanced ? 'BALANCED' : isOver ? `+${formatInrFromPaise(zr.variancePaise)}` : formatInrFromPaise(zr.variancePaise)}
+                              {isBalanced
+                                ? 'BALANCED'
+                                : isOver
+                                  ? `+${formatInrFromPaise(zr.variancePaise)}`
+                                  : formatInrFromPaise(zr.variancePaise)}
                             </Badge>
                           </td>
                           <td className="py-3 px-4 text-center">
@@ -639,7 +681,9 @@ export default function CashDrawerPage() {
               <div className="py-12 text-center text-slate-400">
                 <FileText className="w-8 h-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm font-medium">No closed Z-Reports generated yet.</p>
-                <p className="text-xs text-slate-400 mt-1">Closing an active shift will archive and generate an official Z-Report.</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Closing an active shift will archive and generate an official Z-Report.
+                </p>
               </div>
             )}
           </Card>
@@ -650,7 +694,9 @@ export default function CashDrawerPage() {
           <Card className="p-0 overflow-hidden shadow-sm">
             <div className="p-4 border-b bg-slate-50/70">
               <h3 className="font-bold text-slate-900 text-sm">Shift Register Sessions</h3>
-              <p className="text-xs text-slate-500">Audit log of all opened and closed drawer sessions.</p>
+              <p className="text-xs text-slate-500">
+                Audit log of all opened and closed drawer sessions.
+              </p>
             </div>
 
             {pastSessions.length > 0 ? (
@@ -684,23 +730,49 @@ export default function CashDrawerPage() {
                           </Badge>
                         </td>
                         <td className="py-2.5 px-4 text-xs text-slate-500">
-                          {new Date(s.openedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                          {new Date(s.openedAt).toLocaleString('en-IN', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })}
                         </td>
                         <td className="py-2.5 px-4 text-xs text-slate-500">
-                          {s.closedAt ? new Date(s.closedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                          {s.closedAt
+                            ? new Date(s.closedAt).toLocaleString('en-IN', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })
+                            : '—'}
                         </td>
-                        <td className="py-2.5 px-4 text-xs text-slate-700">{s.openedByStaffName || 'Staff'}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-700">{s.closedByStaffName || '—'}</td>
-                        <td className="py-2.5 px-4 text-right text-xs font-medium">{formatInrFromPaise(s.openingFloatPaise)}</td>
+                        <td className="py-2.5 px-4 text-xs text-slate-700">
+                          {s.openedByStaffName || 'Staff'}
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-700">
+                          {s.closedByStaffName || '—'}
+                        </td>
                         <td className="py-2.5 px-4 text-right text-xs font-medium">
-                          {s.closingActualPaise !== null ? formatInrFromPaise(s.closingActualPaise) : '—'}
+                          {formatInrFromPaise(s.openingFloatPaise)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-xs font-medium">
+                          {s.closingActualPaise !== null
+                            ? formatInrFromPaise(s.closingActualPaise)
+                            : '—'}
                         </td>
                         <td className="py-2.5 px-4 text-right text-xs font-bold">
                           {s.variancePaise !== null ? (
-                            <span className={s.variancePaise === 0 ? 'text-emerald-600' : s.variancePaise > 0 ? 'text-sky-600' : 'text-rose-600'}>
+                            <span
+                              className={
+                                s.variancePaise === 0
+                                  ? 'text-emerald-600'
+                                  : s.variancePaise > 0
+                                    ? 'text-sky-600'
+                                    : 'text-rose-600'
+                              }
+                            >
                               {formatInrFromPaise(s.variancePaise)}
                             </span>
-                          ) : '—'}
+                          ) : (
+                            '—'
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -739,7 +811,9 @@ export default function CashDrawerPage() {
                     Opening Float Amount (₹)
                   </Label>
                   <div className="relative mt-1">
-                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
+                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">
+                      ₹
+                    </span>
                     <Input
                       id="openingFloat"
                       type="number"
@@ -883,7 +957,9 @@ export default function CashDrawerPage() {
                     Amount (₹)
                   </Label>
                   <div className="relative mt-1">
-                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
+                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">
+                      ₹
+                    </span>
                     <Input
                       id="movementAmount"
                       type="number"
@@ -958,12 +1034,17 @@ export default function CashDrawerPage() {
                   <div className="flex justify-between text-xs text-slate-600">
                     <span>Shift Opened At:</span>
                     <span className="font-semibold text-slate-900">
-                      {new Date(activeSession.openedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(activeSession.openedAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs text-slate-600">
                     <span>Opening Float:</span>
-                    <span className="font-semibold">{formatInrFromPaise(activeSession.openingFloatPaise)}</span>
+                    <span className="font-semibold">
+                      {formatInrFromPaise(activeSession.openingFloatPaise)}
+                    </span>
                   </div>
                   <div className="flex justify-between text-xs text-emerald-700 font-medium">
                     <span>Total Cash Sales (+):</span>
@@ -972,13 +1053,21 @@ export default function CashDrawerPage() {
                   <div className="flex justify-between text-xs text-rose-700 font-medium">
                     <span>Net Cash Drops & Expenses (-):</span>
                     <span>
-                      -{formatInrFromPaise(activeSession.cashExpensesPaise + activeSession.vendorPayoutsPaise + activeSession.cashWithdrawalsPaise - activeSession.cashAdditionsPaise)}
+                      -
+                      {formatInrFromPaise(
+                        activeSession.cashExpensesPaise +
+                          activeSession.vendorPayoutsPaise +
+                          activeSession.cashWithdrawalsPaise -
+                          activeSession.cashAdditionsPaise,
+                      )}
                     </span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-sm font-bold text-slate-900 pt-1">
                     <span>System Expected Cash:</span>
-                    <span className="text-emerald-700 text-base">{formatInrFromPaise(activeSession.expectedCashPaise)}</span>
+                    <span className="text-emerald-700 text-base">
+                      {formatInrFromPaise(activeSession.expectedCashPaise)}
+                    </span>
                   </div>
                 </div>
 
@@ -987,7 +1076,9 @@ export default function CashDrawerPage() {
                     Physical Counted Cash in Drawer (₹)
                   </Label>
                   <div className="relative mt-1">
-                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">₹</span>
+                    <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-sm">
+                      ₹
+                    </span>
                     <Input
                       id="closingCount"
                       type="number"
@@ -1095,8 +1186,12 @@ export default function CashDrawerPage() {
               <div className="overflow-y-auto flex-1 my-4 p-4 bg-slate-50 border rounded-xl font-mono text-xs text-slate-800 space-y-3">
                 <div className="text-center">
                   <p className="font-bold text-sm tracking-wider uppercase">ORDINO</p>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Powered by AutoNex Technologies</p>
-                  <p className="text-[11px] text-slate-500">{viewZReport.outletName || 'Main Branch'}</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">
+                    Powered by AutoNex Technologies
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {viewZReport.outletName || 'Main Branch'}
+                  </p>
                   <p className="font-bold mt-1 text-slate-900">*** DAILY Z-REPORT ***</p>
                   <p className="text-[10px] text-slate-400">Report #{viewZReport.reportNumber}</p>
                   <p className="text-[10px] text-slate-400">Date: {viewZReport.businessDate}</p>
@@ -1106,56 +1201,126 @@ export default function CashDrawerPage() {
 
                 <div className="space-y-1">
                   <p className="font-bold text-slate-700 uppercase text-[10px]">Sales Summary</p>
-                  <div className="flex justify-between"><span>Gross Sales:</span><span>{formatInrFromPaise(viewZReport.grossSalesPaise)}</span></div>
-                  <div className="flex justify-between"><span>Discounts:</span><span>-{formatInrFromPaise(viewZReport.discountPaise)}</span></div>
-                  <div className="flex justify-between"><span>Refunds:</span><span>-{formatInrFromPaise(viewZReport.refundPaise)}</span></div>
-                  <div className="flex justify-between font-bold border-t pt-1"><span>Net Sales:</span><span>{formatInrFromPaise(viewZReport.netSalesPaise)}</span></div>
+                  <div className="flex justify-between">
+                    <span>Gross Sales:</span>
+                    <span>{formatInrFromPaise(viewZReport.grossSalesPaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Discounts:</span>
+                    <span>-{formatInrFromPaise(viewZReport.discountPaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Refunds:</span>
+                    <span>-{formatInrFromPaise(viewZReport.refundPaise)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold border-t pt-1">
+                    <span>Net Sales:</span>
+                    <span>{formatInrFromPaise(viewZReport.netSalesPaise)}</span>
+                  </div>
                 </div>
 
                 <Separator />
 
                 <div className="space-y-1">
-                  <p className="font-bold text-slate-700 uppercase text-[10px]">Tax Breakdown (GST)</p>
-                  <div className="flex justify-between"><span>Taxable:</span><span>{formatInrFromPaise(viewZReport.taxablePaise)}</span></div>
-                  <div className="flex justify-between"><span>CGST:</span><span>{formatInrFromPaise(viewZReport.cgstPaise)}</span></div>
-                  <div className="flex justify-between"><span>SGST:</span><span>{formatInrFromPaise(viewZReport.sgstPaise)}</span></div>
-                  <div className="flex justify-between font-bold border-t pt-1"><span>Total Tax:</span><span>{formatInrFromPaise(viewZReport.cgstPaise + viewZReport.sgstPaise)}</span></div>
+                  <p className="font-bold text-slate-700 uppercase text-[10px]">
+                    Tax Breakdown (GST)
+                  </p>
+                  <div className="flex justify-between">
+                    <span>Taxable:</span>
+                    <span>{formatInrFromPaise(viewZReport.taxablePaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>CGST:</span>
+                    <span>{formatInrFromPaise(viewZReport.cgstPaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>SGST:</span>
+                    <span>{formatInrFromPaise(viewZReport.sgstPaise)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold border-t pt-1">
+                    <span>Total Tax:</span>
+                    <span>{formatInrFromPaise(viewZReport.cgstPaise + viewZReport.sgstPaise)}</span>
+                  </div>
                 </div>
 
                 <Separator />
 
                 <div className="space-y-1">
-                  <p className="font-bold text-slate-700 uppercase text-[10px]">Payment Settlement</p>
-                  <div className="flex justify-between"><span>Cash Tendered:</span><span className="font-bold text-emerald-700">{formatInrFromPaise(viewZReport.cashSalesPaise)}</span></div>
-                  <div className="flex justify-between"><span>UPI:</span><span>{formatInrFromPaise(viewZReport.upiSalesPaise)}</span></div>
-                  <div className="flex justify-between"><span>Card:</span><span>{formatInrFromPaise(viewZReport.cardSalesPaise)}</span></div>
-                  <div className="flex justify-between"><span>Other:</span><span>{formatInrFromPaise(viewZReport.otherSalesPaise)}</span></div>
+                  <p className="font-bold text-slate-700 uppercase text-[10px]">
+                    Payment Settlement
+                  </p>
+                  <div className="flex justify-between">
+                    <span>Cash Tendered:</span>
+                    <span className="font-bold text-emerald-700">
+                      {formatInrFromPaise(viewZReport.cashSalesPaise)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>UPI:</span>
+                    <span>{formatInrFromPaise(viewZReport.upiSalesPaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Card:</span>
+                    <span>{formatInrFromPaise(viewZReport.cardSalesPaise)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Other:</span>
+                    <span>{formatInrFromPaise(viewZReport.otherSalesPaise)}</span>
+                  </div>
                 </div>
 
                 <Separator />
 
                 <div className="space-y-1 bg-white p-2.5 rounded border">
-                  <p className="font-bold text-slate-900 uppercase text-[10px]">Cash Reconciliation</p>
-                  <div className="flex justify-between"><span>Opening Float:</span><span>{formatInrFromPaise(viewZReport.openingFloatPaise)}</span></div>
-                  <div className="flex justify-between text-emerald-700"><span>Cash In / Sales (+):</span><span>+{formatInrFromPaise(viewZReport.cashSalesPaise + viewZReport.cashAdditionsPaise)}</span></div>
-                  <div className="flex justify-between text-rose-700"><span>Cash Out / Drops (-):</span><span>-{formatInrFromPaise(viewZReport.cashExpensesPaise)}</span></div>
-                  <div className="flex justify-between font-bold border-t pt-1"><span>Expected Cash:</span><span>{formatInrFromPaise(viewZReport.expectedCashPaise)}</span></div>
-                  <div className="flex justify-between font-bold"><span>Actual Count:</span><span>{formatInrFromPaise(viewZReport.actualCashPaise)}</span></div>
+                  <p className="font-bold text-slate-900 uppercase text-[10px]">
+                    Cash Reconciliation
+                  </p>
+                  <div className="flex justify-between">
+                    <span>Opening Float:</span>
+                    <span>{formatInrFromPaise(viewZReport.openingFloatPaise)}</span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Cash In / Sales (+):</span>
+                    <span>
+                      +
+                      {formatInrFromPaise(
+                        viewZReport.cashSalesPaise + viewZReport.cashAdditionsPaise,
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-rose-700">
+                    <span>Cash Out / Drops (-):</span>
+                    <span>-{formatInrFromPaise(viewZReport.cashExpensesPaise)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold border-t pt-1">
+                    <span>Expected Cash:</span>
+                    <span>{formatInrFromPaise(viewZReport.expectedCashPaise)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <span>Actual Count:</span>
+                    <span>{formatInrFromPaise(viewZReport.actualCashPaise)}</span>
+                  </div>
                   <div className="flex justify-between font-extrabold border-t pt-1">
                     <span>Variance:</span>
-                    <span className={viewZReport.variancePaise === 0 ? 'text-emerald-700' : viewZReport.variancePaise > 0 ? 'text-sky-700' : 'text-rose-700'}>
-                      {viewZReport.variancePaise === 0 ? 'BALANCED' : formatInrFromPaise(viewZReport.variancePaise)}
+                    <span
+                      className={
+                        viewZReport.variancePaise === 0
+                          ? 'text-emerald-700'
+                          : viewZReport.variancePaise > 0
+                            ? 'text-sky-700'
+                            : 'text-rose-700'
+                      }
+                    >
+                      {viewZReport.variancePaise === 0
+                        ? 'BALANCED'
+                        : formatInrFromPaise(viewZReport.variancePaise)}
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setViewZReport(null)}
-                >
+                <Button variant="outline" size="sm" onClick={() => setViewZReport(null)}>
                   Close
                 </Button>
                 <Button

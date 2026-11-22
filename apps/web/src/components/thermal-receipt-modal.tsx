@@ -70,7 +70,9 @@ export function ThermalReceiptModal({
                   type="button"
                   onClick={() => setPaperWidth(w)}
                   className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                    paperWidth === w ? 'bg-orange-600 text-white' : 'text-slate-300 hover:text-white'
+                    paperWidth === w
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   {w}
@@ -105,16 +107,20 @@ export function ThermalReceiptModal({
             <div className="font-semibold text-orange-400 mb-1">Thermal Printer Setup Tips:</div>
             <ul className="list-disc pl-4 space-y-1 text-slate-300">
               <li>
-                <strong>Margins:</strong> In the browser print dialog, set Margins to <em>&ldquo;None&rdquo;</em> or <em>&ldquo;Minimum&rdquo;</em>.
+                <strong>Margins:</strong> In the browser print dialog, set Margins to{' '}
+                <em>&ldquo;None&rdquo;</em> or <em>&ldquo;Minimum&rdquo;</em>.
               </li>
               <li>
-                <strong>Headers & Footers:</strong> Uncheck <em>&ldquo;Headers and footers&rdquo;</em> to remove browser URL and date stamp.
+                <strong>Headers & Footers:</strong> Uncheck{' '}
+                <em>&ldquo;Headers and footers&rdquo;</em> to remove browser URL and date stamp.
               </li>
               <li>
-                <strong>Paper Size:</strong> Choose <em>58mm / 2-inch roll</em> or <em>80mm / 3-inch roll</em> according to your printer.
+                <strong>Paper Size:</strong> Choose <em>58mm / 2-inch roll</em> or{' '}
+                <em>80mm / 3-inch roll</em> according to your printer.
               </li>
               <li>
-                <strong>Connectivity:</strong> Supports USB, Bluetooth, Wi-Fi thermal receipt printers via standard Windows or Android print spooler.
+                <strong>Connectivity:</strong> Supports USB, Bluetooth, Wi-Fi thermal receipt
+                printers via standard Windows or Android print spooler.
               </li>
             </ul>
           </div>
@@ -151,7 +157,10 @@ export function ThermalReceiptModal({
             <div className="py-2 border-b border-dashed border-slate-400 space-y-0.5 text-[10px]">
               <div className="flex justify-between">
                 <span>Invoice: #{bill.billNumber}</span>
-                <span>Table: {bill.tableNumber}{bill.tableLabel ? ` (${bill.tableLabel})` : ''}</span>
+                <span>
+                  Table: {bill.tableNumber}
+                  {bill.tableLabel ? ` (${bill.tableLabel})` : ''}
+                </span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>
@@ -298,7 +307,9 @@ export function ThermalReceiptModal({
             {/* Footer */}
             <div className="pt-3 text-center text-[10px] text-slate-600 space-y-1">
               <div>{bill.receiptFooter || 'Thank you for dining with us! Please visit again.'}</div>
-              <div className="text-[9px] text-slate-400">AutoNex Restaurant OS · Simple. Smart. Reliable.</div>
+              <div className="text-[9px] text-slate-400">
+                AutoNex Restaurant OS · Simple. Smart. Reliable.
+              </div>
             </div>
           </div>
         </div>

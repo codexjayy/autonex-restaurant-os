@@ -12,4 +12,3 @@ export class StaffPinLoginDto {
   @Matches(/^\d{4,6}$/)
   pin!: string;
 }
-

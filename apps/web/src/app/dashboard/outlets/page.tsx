@@ -271,7 +271,9 @@ export default function OutletsPage() {
             {loading ? (
               <Card className="flex h-40 flex-col items-center justify-center gap-2.5 border-dashed bg-secondary/30 text-center">
                 <RefreshCw className="h-5 w-5 animate-spin text-muted-foreground" />
-                <p className="text-xs font-medium text-muted-foreground">Loading restaurant outlets...</p>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Loading restaurant outlets...
+                </p>
               </Card>
             ) : outlets.length === 0 ? (
               <Card>
@@ -292,7 +294,10 @@ export default function OutletsPage() {
                             {outlet.isActive ? 'ACTIVE' : 'INACTIVE'}
                           </Badge>
                           {isSelected && (
-                            <Badge variant="outline" className="border-primary/50 text-primary font-medium">
+                            <Badge
+                              variant="outline"
+                              className="border-primary/50 text-primary font-medium"
+                            >
                               ACTIVE SCOPE
                             </Badge>
                           )}
@@ -394,4 +399,3 @@ export default function OutletsPage() {
     </DashboardShell>
   );
 }
-

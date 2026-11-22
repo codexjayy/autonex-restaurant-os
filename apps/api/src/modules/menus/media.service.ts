@@ -38,10 +38,9 @@ export class MediaService {
 
   constructor(private readonly config: ConfigService) {
     this.driver = config.get<'local' | 's3'>('S3_STORAGE_DRIVER') ?? 'local';
-    this.cdnBaseUrl = (config.get<string>('CDN_BASE_URL') ?? 'http://localhost:4000/uploads').replace(
-      /\/+$/,
-      '',
-    );
+    this.cdnBaseUrl = (
+      config.get<string>('CDN_BASE_URL') ?? 'http://localhost:4000/uploads'
+    ).replace(/\/+$/, '');
     this.localUploadDir = path.resolve(config.get<string>('LOCAL_UPLOAD_DIR') ?? './uploads');
     this.s3Bucket = config.get<string>('S3_BUCKET') ?? 'autonex-media';
 
@@ -76,7 +75,9 @@ export class MediaService {
       });
     }
 
-    if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.mimetype as (typeof ALLOWED_IMAGE_MIME_TYPES)[number])) {
+    if (
+      !ALLOWED_IMAGE_MIME_TYPES.includes(file.mimetype as (typeof ALLOWED_IMAGE_MIME_TYPES)[number])
+    ) {
       throw new BadRequestException({
         code: ErrorCode.INVALID_MEDIA,
         message: 'Only JPEG, PNG, and WebP images are supported.',
@@ -182,4 +183,3 @@ export class MediaService {
     };
   }
 }
-

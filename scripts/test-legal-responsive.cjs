@@ -31,7 +31,7 @@ async function run() {
     for (const vp of viewports) {
       const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
       const targetUrl = `http://localhost:3000${pageInfo.path}`;
-      
+
       const response = await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 10000 });
       const status = response.status();
 
@@ -40,7 +40,7 @@ async function run() {
         const docWidth = document.documentElement.scrollWidth;
         const winWidth = window.innerWidth;
         const hasOverflow = docWidth > winWidth;
-        
+
         let offendingElements = [];
         if (hasOverflow) {
           const all = document.querySelectorAll('*');
@@ -51,7 +51,7 @@ async function run() {
                 tag: el.tagName,
                 className: el.className,
                 right: rect.right,
-                winWidth: winWidth
+                winWidth: winWidth,
               });
               if (offendingElements.length >= 5) break;
             }
@@ -72,7 +72,7 @@ async function run() {
         docWidth: overflow.docWidth,
         winWidth: overflow.winWidth,
         hasOverflow: overflow.hasOverflow,
-        offendingElements: overflow.offendingElements
+        offendingElements: overflow.offendingElements,
       });
 
       await page.close();
@@ -102,8 +102,11 @@ async function run() {
   console.log('Cross-link test (Privacy -> Terms):', onTerms ? 'PASS' : 'FAIL');
   console.log('TOC Anchor Click test (#section-10):', hash === '#section-10' ? 'PASS' : 'FAIL');
 
-  const anyOverflow = results.some(r => r.hasOverflow);
-  console.log('\nOVERALL OVERFLOW CHECK:', anyOverflow ? 'FAILED - OVERFLOW DETECTED' : 'PASSED - ZERO HORIZONTAL OVERFLOW');
+  const anyOverflow = results.some((r) => r.hasOverflow);
+  console.log(
+    '\nOVERALL OVERFLOW CHECK:',
+    anyOverflow ? 'FAILED - OVERFLOW DETECTED' : 'PASSED - ZERO HORIZONTAL OVERFLOW',
+  );
 }
 
 run().catch(console.error);

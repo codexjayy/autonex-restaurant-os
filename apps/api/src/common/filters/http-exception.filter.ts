@@ -1,10 +1,4 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ErrorCode } from '@autonex/shared';
 import type { Response } from 'express';
@@ -188,4 +182,3 @@ export class HttpExceptionFilter implements ExceptionFilter {
     });
   }
 }
-

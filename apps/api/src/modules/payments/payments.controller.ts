@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Headers,
-  Param,
-  ParseUUIDPipe,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Headers, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import {
@@ -38,12 +31,7 @@ export class PaymentsController {
     @Body() dto: RecordManualPaymentDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.paymentsService.recordManualPayment(
-      principal,
-      billId,
-      dto,
-      idempotencyKey,
-    );
+    return this.paymentsService.recordManualPayment(principal, billId, dto, idempotencyKey);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
@@ -54,12 +42,7 @@ export class PaymentsController {
     @Body() dto: CreateRazorpayOrderDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.paymentsService.createRazorpayOrder(
-      principal,
-      billId,
-      dto,
-      idempotencyKey,
-    );
+    return this.paymentsService.createRazorpayOrder(principal, billId, dto, idempotencyKey);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
@@ -87,4 +70,3 @@ export class PaymentsController {
     return this.reconciliationService.runManualReconcile(principal);
   }
 }
-

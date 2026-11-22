@@ -25,7 +25,8 @@ function getEnv(key) {
 }
 
 const adminUrl = getEnv('DATABASE_ADMIN_URL') || getEnv('DATABASE_MIGRATION_URL');
-const qrSecret = getEnv('QR_SIGNING_SECRET') || 'dev_only_replace_with_64_char_random_hex_qr_signing_secret_003';
+const qrSecret =
+  getEnv('QR_SIGNING_SECRET') || 'dev_only_replace_with_64_char_random_hex_qr_signing_secret_003';
 const appUrl = (getEnv('APP_URL') || 'http://localhost:3000').replace(/\/+$/, '');
 const API_BASE = 'http://localhost:4000/api/v1';
 
@@ -76,74 +77,418 @@ function requestJson(method, url, body = null, headers = {}) {
 // 1. MENU DEFINITIONS (8 Categories, 42 Realistic Indian Casual Dining Dishes)
 // -----------------------------------------------------------------------------
 const CATEGORIES_DATA = [
-  { name: 'Soups', sortOrder: 1, description: 'Comforting, slow-simmered Indian & Indo-Chinese broths' },
-  { name: 'Starters', sortOrder: 2, description: 'Charcoal-grilled tandoori tikkas and crispy appetizers' },
-  { name: 'Paneer & Veg Main Course', sortOrder: 3, description: 'Rich curries, slow-cooked gravies & paneer delicacies' },
-  { name: 'Dal & Rice', sortOrder: 4, description: 'Traditional tempered lentils, basmati biryani & pulao' },
-  { name: 'Indian Breads', sortOrder: 5, description: 'Clay-oven baked rotis, flaky parathas & butter naans' },
-  { name: 'Chinese', sortOrder: 6, description: 'Wok-tossed noodles, fried rice & spicy Manchurian' },
-  { name: 'Beverages', sortOrder: 7, description: 'Thick churned lassi, masala chaas & refreshing drinks' },
+  {
+    name: 'Soups',
+    sortOrder: 1,
+    description: 'Comforting, slow-simmered Indian & Indo-Chinese broths',
+  },
+  {
+    name: 'Starters',
+    sortOrder: 2,
+    description: 'Charcoal-grilled tandoori tikkas and crispy appetizers',
+  },
+  {
+    name: 'Paneer & Veg Main Course',
+    sortOrder: 3,
+    description: 'Rich curries, slow-cooked gravies & paneer delicacies',
+  },
+  {
+    name: 'Dal & Rice',
+    sortOrder: 4,
+    description: 'Traditional tempered lentils, basmati biryani & pulao',
+  },
+  {
+    name: 'Indian Breads',
+    sortOrder: 5,
+    description: 'Clay-oven baked rotis, flaky parathas & butter naans',
+  },
+  {
+    name: 'Chinese',
+    sortOrder: 6,
+    description: 'Wok-tossed noodles, fried rice & spicy Manchurian',
+  },
+  {
+    name: 'Beverages',
+    sortOrder: 7,
+    description: 'Thick churned lassi, masala chaas & refreshing drinks',
+  },
   { name: 'Desserts', sortOrder: 8, description: 'Classic warm Indian sweets & sizzling delights' },
 ];
 
 const DISHES_DATA = [
   // 1. Soups
-  { category: 'Soups', name: 'Tomato Dhaniya Shorba', description: 'Traditional Indian spiced plum tomato broth with fresh coriander and roasted cumin.', pricePaise: 14000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Soups', name: 'Manchow Soup', description: 'Classic Indo-Chinese garlic and chilli soup topped with crispy fried noodles.', pricePaise: 16000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Soups', name: 'Sweet Corn Veg Soup', description: 'Creamy sweet corn kernels in a gently simmered aromatic vegetable broth.', pricePaise: 15000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Soups', name: 'Hot & Sour Soup', description: 'Tangy and spicy dark broth with finely minced tofu, bamboo shoots, and mushrooms.', pricePaise: 16000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Soups',
+    name: 'Tomato Dhaniya Shorba',
+    description:
+      'Traditional Indian spiced plum tomato broth with fresh coriander and roasted cumin.',
+    pricePaise: 14000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Soups',
+    name: 'Manchow Soup',
+    description: 'Classic Indo-Chinese garlic and chilli soup topped with crispy fried noodles.',
+    pricePaise: 16000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Soups',
+    name: 'Sweet Corn Veg Soup',
+    description: 'Creamy sweet corn kernels in a gently simmered aromatic vegetable broth.',
+    pricePaise: 15000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Soups',
+    name: 'Hot & Sour Soup',
+    description:
+      'Tangy and spicy dark broth with finely minced tofu, bamboo shoots, and mushrooms.',
+    pricePaise: 16000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 2. Starters
-  { category: 'Starters', name: 'Paneer Tikka Angara', description: 'Charcoal grilled cottage cheese cubes marinated in fiery tandoori spices and mustard oil.', pricePaise: 28000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Starters', name: 'Hara Bhara Kabab', description: 'Crispy pan-fried spinach and green pea patties infused with mild garam masala.', pricePaise: 22000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Starters', name: 'Veg Crispy', description: 'Wok-tossed julienned vegetables tossed in spicy Schezwan sauce with scallions.', pricePaise: 21000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Starters', name: 'Dahi Ke Kabab', description: 'Melt-in-mouth spiced hung curd patties coated with breadcrumbs and shallow fried.', pricePaise: 25000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Starters', name: 'Corn Cheese Balls', description: 'Golden fried corn and mozzarella croquettes served with herb mint chutney.', pricePaise: 23000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Starters', name: 'Mushroom Tikka Achari', description: 'Fresh button mushrooms marinated in tangy pickling spices and tandoor roasted.', pricePaise: 26000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Starters',
+    name: 'Paneer Tikka Angara',
+    description:
+      'Charcoal grilled cottage cheese cubes marinated in fiery tandoori spices and mustard oil.',
+    pricePaise: 28000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Starters',
+    name: 'Hara Bhara Kabab',
+    description: 'Crispy pan-fried spinach and green pea patties infused with mild garam masala.',
+    pricePaise: 22000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Starters',
+    name: 'Veg Crispy',
+    description: 'Wok-tossed julienned vegetables tossed in spicy Schezwan sauce with scallions.',
+    pricePaise: 21000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Starters',
+    name: 'Dahi Ke Kabab',
+    description:
+      'Melt-in-mouth spiced hung curd patties coated with breadcrumbs and shallow fried.',
+    pricePaise: 25000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Starters',
+    name: 'Corn Cheese Balls',
+    description: 'Golden fried corn and mozzarella croquettes served with herb mint chutney.',
+    pricePaise: 23000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Starters',
+    name: 'Mushroom Tikka Achari',
+    description: 'Fresh button mushrooms marinated in tangy pickling spices and tandoor roasted.',
+    pricePaise: 26000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 3. Paneer & Veg Main Course
-  { category: 'Paneer & Veg Main Course', name: 'Paneer Butter Masala', description: 'Soft paneer cubes in a rich, buttery tomato gravy scented with kasuri methi.', pricePaise: 31000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Kadai Paneer', description: 'Paneer tossed with freshly pounded coriander seeds, dried chillies, and bell peppers.', pricePaise: 30000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Palak Paneer', description: 'Fresh cottage cheese simmered in a mildly spiced, wholesome creamed spinach reduction.', pricePaise: 29000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Paneer Tikka Lababdar', description: 'Smoky tandoori paneer simmered in an onion-tomato gravy with chopped coriander.', pricePaise: 33000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Veg Diwani Handi', description: 'Assorted garden vegetables cooked with aromatic whole spices in rich brown gravy.', pricePaise: 27000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Dum Aloo Kashmiri', description: 'Stuffed baby potatoes slow cooked in a rich, mildly sweet yogurt and fennel gravy.', pricePaise: 26000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Paneer & Veg Main Course', name: 'Malai Kofta', description: 'Velvety cottage cheese and cashew dumplings in a smooth, fragrant cashew cream sauce.', pricePaise: 32000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Paneer Butter Masala',
+    description: 'Soft paneer cubes in a rich, buttery tomato gravy scented with kasuri methi.',
+    pricePaise: 31000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Kadai Paneer',
+    description:
+      'Paneer tossed with freshly pounded coriander seeds, dried chillies, and bell peppers.',
+    pricePaise: 30000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Palak Paneer',
+    description:
+      'Fresh cottage cheese simmered in a mildly spiced, wholesome creamed spinach reduction.',
+    pricePaise: 29000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Paneer Tikka Lababdar',
+    description: 'Smoky tandoori paneer simmered in an onion-tomato gravy with chopped coriander.',
+    pricePaise: 33000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Veg Diwani Handi',
+    description:
+      'Assorted garden vegetables cooked with aromatic whole spices in rich brown gravy.',
+    pricePaise: 27000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Dum Aloo Kashmiri',
+    description:
+      'Stuffed baby potatoes slow cooked in a rich, mildly sweet yogurt and fennel gravy.',
+    pricePaise: 26000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Paneer & Veg Main Course',
+    name: 'Malai Kofta',
+    description:
+      'Velvety cottage cheese and cashew dumplings in a smooth, fragrant cashew cream sauce.',
+    pricePaise: 32000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 4. Dal & Rice
-  { category: 'Dal & Rice', name: 'Dal Makhani', description: 'Overnight slow-simmered black lentils with churned white butter, cream, and tomato purée.', pricePaise: 25000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Dal & Rice', name: 'Dal Tadka', description: 'Yellow lentils tempered with cumin, garlic, dry red chillies, and pure desi ghee.', pricePaise: 19000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Dal & Rice', name: 'Dal Fry', description: 'Homestyle toor dal cooked with sautéed onions, tomatoes, ginger, and green chillies.', pricePaise: 18000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Dal & Rice', name: 'Steamed Basmati Rice', description: 'Long-grain fragrant basmati rice steamed to fluffy perfection.', pricePaise: 13000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Dal & Rice', name: 'Jeera Rice', description: 'Aged basmati rice tempered with crackling roasted cumin and fresh coriander.', pricePaise: 15000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Dal & Rice', name: 'Veg Dum Biryani', description: 'Fragrant basmati rice layered with spiced vegetables, saffron milk, and caramelized onions.', pricePaise: 28000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Dal & Rice',
+    name: 'Dal Makhani',
+    description:
+      'Overnight slow-simmered black lentils with churned white butter, cream, and tomato purée.',
+    pricePaise: 25000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Dal & Rice',
+    name: 'Dal Tadka',
+    description:
+      'Yellow lentils tempered with cumin, garlic, dry red chillies, and pure desi ghee.',
+    pricePaise: 19000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Dal & Rice',
+    name: 'Dal Fry',
+    description:
+      'Homestyle toor dal cooked with sautéed onions, tomatoes, ginger, and green chillies.',
+    pricePaise: 18000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Dal & Rice',
+    name: 'Steamed Basmati Rice',
+    description: 'Long-grain fragrant basmati rice steamed to fluffy perfection.',
+    pricePaise: 13000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Dal & Rice',
+    name: 'Jeera Rice',
+    description: 'Aged basmati rice tempered with crackling roasted cumin and fresh coriander.',
+    pricePaise: 15000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Dal & Rice',
+    name: 'Veg Dum Biryani',
+    description:
+      'Fragrant basmati rice layered with spiced vegetables, saffron milk, and caramelized onions.',
+    pricePaise: 28000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 5. Indian Breads
-  { category: 'Indian Breads', name: 'Tandoori Roti', description: 'Whole wheat unleavened flatbread baked crisp in a traditional clay oven.', pricePaise: 3000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Indian Breads', name: 'Butter Tandoori Roti', description: 'Traditional clay-oven baked wheat roti brushed generously with melted butter.', pricePaise: 4000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Indian Breads', name: 'Plain Naan', description: 'Soft and pillowy refined flour flatbread baked on the walls of a tandoor.', pricePaise: 5000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Indian Breads', name: 'Butter Naan', description: 'Classic tandoori naan brushed with pure butter and sprinkled with nigella seeds.', pricePaise: 6000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Indian Breads', name: 'Garlic Butter Naan', description: 'Tandoor baked naan topped with roasted minced garlic and fresh coriander.', pricePaise: 7500, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Indian Breads',
+    name: 'Tandoori Roti',
+    description: 'Whole wheat unleavened flatbread baked crisp in a traditional clay oven.',
+    pricePaise: 3000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Indian Breads',
+    name: 'Butter Tandoori Roti',
+    description: 'Traditional clay-oven baked wheat roti brushed generously with melted butter.',
+    pricePaise: 4000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Indian Breads',
+    name: 'Plain Naan',
+    description: 'Soft and pillowy refined flour flatbread baked on the walls of a tandoor.',
+    pricePaise: 5000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Indian Breads',
+    name: 'Butter Naan',
+    description: 'Classic tandoori naan brushed with pure butter and sprinkled with nigella seeds.',
+    pricePaise: 6000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Indian Breads',
+    name: 'Garlic Butter Naan',
+    description: 'Tandoor baked naan topped with roasted minced garlic and fresh coriander.',
+    pricePaise: 7500,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 6. Chinese
-  { category: 'Chinese', name: 'Veg Hakka Noodles', description: 'Wok-tossed noodles with shredded cabbage, carrots, bell peppers, and light soy sauce.', pricePaise: 21000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Chinese', name: 'Schezwan Fried Rice', description: 'Fiery stir-fried rice with seasonal vegetables in house-made red chilli Schezwan paste.', pricePaise: 22000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Chinese', name: 'Veg Manchurian Dry', description: 'Crispy fried vegetable dumplings tossed in ginger, garlic, green chillies, and dark soy.', pricePaise: 23000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Chinese', name: 'Veg Manchurian Gravy', description: 'Minced vegetable dumplings in a savoury, glossy garlic-soy reduction with spring onions.', pricePaise: 24000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
-  { category: 'Chinese', name: 'Chilli Paneer Dry', description: 'Fried paneer tossed with capsicum, onion petals, and spicy green chilli glaze.', pricePaise: 27000, dietaryType: 'VEG', kitchenStation: 'MAIN_KITCHEN' },
+  {
+    category: 'Chinese',
+    name: 'Veg Hakka Noodles',
+    description:
+      'Wok-tossed noodles with shredded cabbage, carrots, bell peppers, and light soy sauce.',
+    pricePaise: 21000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Chinese',
+    name: 'Schezwan Fried Rice',
+    description:
+      'Fiery stir-fried rice with seasonal vegetables in house-made red chilli Schezwan paste.',
+    pricePaise: 22000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Chinese',
+    name: 'Veg Manchurian Dry',
+    description:
+      'Crispy fried vegetable dumplings tossed in ginger, garlic, green chillies, and dark soy.',
+    pricePaise: 23000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Chinese',
+    name: 'Veg Manchurian Gravy',
+    description:
+      'Minced vegetable dumplings in a savoury, glossy garlic-soy reduction with spring onions.',
+    pricePaise: 24000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
+  {
+    category: 'Chinese',
+    name: 'Chilli Paneer Dry',
+    description: 'Fried paneer tossed with capsicum, onion petals, and spicy green chilli glaze.',
+    pricePaise: 27000,
+    dietaryType: 'VEG',
+    kitchenStation: 'MAIN_KITCHEN',
+  },
 
   // 7. Beverages
-  { category: 'Beverages', name: 'Sweet Lassi', description: 'Traditional churned thick yogurt drink sweetened and infused with cardamom and rose water.', pricePaise: 9000, dietaryType: 'VEG', kitchenStation: 'BAR' },
-  { category: 'Beverages', name: 'Masala Buttermilk (Chaas)', description: 'Refreshing spiced buttermilk tempered with roasted cumin, rock salt, and mint.', pricePaise: 6000, dietaryType: 'VEG', kitchenStation: 'BAR' },
-  { category: 'Beverages', name: 'Fresh Lime Soda', description: 'Zesty freshly squeezed lime juice with sparkling club soda (sweet or salted).', pricePaise: 7000, dietaryType: 'VEG', kitchenStation: 'BAR' },
-  { category: 'Beverages', name: 'Masala Chai', description: 'Robust slow-brewed Indian tea infused with crushed ginger, cardamom, and cinnamon.', pricePaise: 5000, dietaryType: 'VEG', kitchenStation: 'BAR' },
-  { category: 'Beverages', name: 'Cold Coffee with Ice Cream', description: 'Thick blended cold coffee topped with a scoop of classic vanilla ice cream.', pricePaise: 12000, dietaryType: 'VEG', kitchenStation: 'BAR' },
+  {
+    category: 'Beverages',
+    name: 'Sweet Lassi',
+    description:
+      'Traditional churned thick yogurt drink sweetened and infused with cardamom and rose water.',
+    pricePaise: 9000,
+    dietaryType: 'VEG',
+    kitchenStation: 'BAR',
+  },
+  {
+    category: 'Beverages',
+    name: 'Masala Buttermilk (Chaas)',
+    description: 'Refreshing spiced buttermilk tempered with roasted cumin, rock salt, and mint.',
+    pricePaise: 6000,
+    dietaryType: 'VEG',
+    kitchenStation: 'BAR',
+  },
+  {
+    category: 'Beverages',
+    name: 'Fresh Lime Soda',
+    description: 'Zesty freshly squeezed lime juice with sparkling club soda (sweet or salted).',
+    pricePaise: 7000,
+    dietaryType: 'VEG',
+    kitchenStation: 'BAR',
+  },
+  {
+    category: 'Beverages',
+    name: 'Masala Chai',
+    description:
+      'Robust slow-brewed Indian tea infused with crushed ginger, cardamom, and cinnamon.',
+    pricePaise: 5000,
+    dietaryType: 'VEG',
+    kitchenStation: 'BAR',
+  },
+  {
+    category: 'Beverages',
+    name: 'Cold Coffee with Ice Cream',
+    description: 'Thick blended cold coffee topped with a scoop of classic vanilla ice cream.',
+    pricePaise: 12000,
+    dietaryType: 'VEG',
+    kitchenStation: 'BAR',
+  },
 
   // 8. Desserts
-  { category: 'Desserts', name: 'Gulab Jamun (2 pcs)', description: 'Warm, golden milk dumplings soaked in fragrant green cardamom and saffron sugar syrup.', pricePaise: 9000, dietaryType: 'VEG', kitchenStation: 'DESSERTS' },
-  { category: 'Desserts', name: 'Rasgulla (2 pcs)', description: 'Spongy chenna balls simmered and served chilled in light sugar syrup.', pricePaise: 8000, dietaryType: 'VEG', kitchenStation: 'DESSERTS' },
-  { category: 'Desserts', name: 'Sizzling Brownie with Ice Cream', description: 'Warm walnut fudge brownie served on a smoking hot sizzler plate with vanilla scoop.', pricePaise: 19000, dietaryType: 'VEG', kitchenStation: 'DESSERTS' },
-  { category: 'Desserts', name: 'Kesar Pista Kulfi', description: 'Traditional slow-reduced dense Indian ice cream loaded with saffron and sliced pistachios.', pricePaise: 11000, dietaryType: 'VEG', kitchenStation: 'DESSERTS' },
+  {
+    category: 'Desserts',
+    name: 'Gulab Jamun (2 pcs)',
+    description:
+      'Warm, golden milk dumplings soaked in fragrant green cardamom and saffron sugar syrup.',
+    pricePaise: 9000,
+    dietaryType: 'VEG',
+    kitchenStation: 'DESSERTS',
+  },
+  {
+    category: 'Desserts',
+    name: 'Rasgulla (2 pcs)',
+    description: 'Spongy chenna balls simmered and served chilled in light sugar syrup.',
+    pricePaise: 8000,
+    dietaryType: 'VEG',
+    kitchenStation: 'DESSERTS',
+  },
+  {
+    category: 'Desserts',
+    name: 'Sizzling Brownie with Ice Cream',
+    description:
+      'Warm walnut fudge brownie served on a smoking hot sizzler plate with vanilla scoop.',
+    pricePaise: 19000,
+    dietaryType: 'VEG',
+    kitchenStation: 'DESSERTS',
+  },
+  {
+    category: 'Desserts',
+    name: 'Kesar Pista Kulfi',
+    description:
+      'Traditional slow-reduced dense Indian ice cream loaded with saffron and sliced pistachios.',
+    pricePaise: 11000,
+    dietaryType: 'VEG',
+    kitchenStation: 'DESSERTS',
+  },
 ];
 
 // -----------------------------------------------------------------------------
@@ -318,7 +663,9 @@ async function main() {
     data: { isActive: false, inStock: false },
   });
 
-  console.log(`✓ 42 Curated Dishes Active (${createdCount} created, ${updatedCount} updated, ${deactivatedOld.count} obsolete items archived).`);
+  console.log(
+    `✓ 42 Curated Dishes Active (${createdCount} created, ${updatedCount} updated, ${deactivatedOld.count} obsolete items archived).`,
+  );
 
   // STEP 4: DINING TABLES SETUP (T01 - T10)
   console.log('\n[Step 4/6] Setting Up Exactly 10 Demo Tables (T01 - T10)...');
@@ -404,7 +751,9 @@ async function main() {
     });
 
     tableResultList.push(table);
-    console.log(`  ✓ Table #${table.tableNumber}: "${table.label}" (${table.floorSection}, Capacity: ${table.capacity}) -> QR Token Generated`);
+    console.log(
+      `  ✓ Table #${table.tableNumber}: "${table.label}" (${table.floorSection}, Capacity: ${table.capacity}) -> QR Token Generated`,
+    );
   }
 
   // STEP 5: WAITER STAFF SETUP (5 WAITERS)
@@ -472,7 +821,9 @@ async function main() {
       pin: wDef.pin,
     });
 
-    const loginSuccess = (pinLoginRes.status === 200 || pinLoginRes.status === 201) && Boolean(pinLoginRes.data?.accessToken);
+    const loginSuccess =
+      (pinLoginRes.status === 200 || pinLoginRes.status === 201) &&
+      Boolean(pinLoginRes.data?.accessToken);
     waiterResults.push({
       name: wDef.name,
       phone: wDef.phone,
@@ -481,7 +832,9 @@ async function main() {
       loginVerified: loginSuccess,
     });
 
-    console.log(`  ✓ ${wDef.name} (${wDef.phone}, Role: WAITER) -> Staff PIN Login Verified: ${loginSuccess ? 'SUCCESS' : 'FAILED'}`);
+    console.log(
+      `  ✓ ${wDef.name} (${wDef.phone}, Role: WAITER) -> Staff PIN Login Verified: ${loginSuccess ? 'SUCCESS' : 'FAILED'}`,
+    );
   }
 
   // STEP 6: END-TO-END VERIFICATION & AUDIT
@@ -504,7 +857,9 @@ async function main() {
       sampleCategories = resolveRes.data?.categories || [];
     }
   }
-  console.log('  [PASS] All 10 QR tokens resolve to their exact table numbers via public QR endpoint.');
+  console.log(
+    '  [PASS] All 10 QR tokens resolve to their exact table numbers via public QR endpoint.',
+  );
 
   // 2. Verify digital menu resolution via QR
   console.log(`  [PASS] Digital menu loaded via QR: ${sampleCategories.length} categories active.`);
@@ -516,7 +871,9 @@ async function main() {
   const totalActiveDishes = await prisma.menuItem.count({
     where: { outletId, isActive: true },
   });
-  console.log(`  [PASS] Total active dishes in database: ${totalActiveDishes} dishes (Target: 42).`);
+  console.log(
+    `  [PASS] Total active dishes in database: ${totalActiveDishes} dishes (Target: 42).`,
+  );
 
   // 3. Test QR ordering on Table T01 (Zero Waiter Gatekeeping)
   console.log('  [TEST] Testing autonomous customer ordering on Table T01...');
@@ -544,12 +901,16 @@ async function main() {
   }
   const placedOrder = orderRes.data?.order || orderRes.data;
   const guestToken = orderRes.data?.guestToken;
-  console.log(`  [PASS] Customer placed QR order #${placedOrder.kotNumber || placedOrder.id} without login or waiter approval.`);
+  console.log(
+    `  [PASS] Customer placed QR order #${placedOrder.kotNumber || placedOrder.id} without login or waiter approval.`,
+  );
 
   // 4. Verify order reached Kitchen KDS
   const kdsRes = await requestJson('GET', `${API_BASE}/kds/orders`, null, ownerAuth);
   const kdsTickets = kdsRes.data?.orders || (Array.isArray(kdsRes.data) ? kdsRes.data : []);
-  const foundInKds = kdsTickets.some((t) => t.id === placedOrder.id || t.orderId === placedOrder.id || t.tableNumber === 'T01');
+  const foundInKds = kdsTickets.some(
+    (t) => t.id === placedOrder.id || t.orderId === placedOrder.id || t.tableNumber === 'T01',
+  );
   if (!foundInKds) {
     throw new Error('Placed QR order did not appear on Kitchen KDS board!');
   }
@@ -577,9 +938,16 @@ async function main() {
     where: { tableId: generatedTokens[0].tableId, status: { not: 'CLOSED' } },
   });
 
-  const billRes = await requestJson('POST', `${API_BASE}/billing/sessions/${activeSession.id}/bill`, {}, ownerAuth);
+  const billRes = await requestJson(
+    'POST',
+    `${API_BASE}/billing/sessions/${activeSession.id}/bill`,
+    {},
+    ownerAuth,
+  );
   const bill = billRes.data?.bill || billRes.data;
-  console.log(`  [PASS] Consolidated GST bill generated: #${bill.billNumber} (Total: ₹${(bill.totalPaise / 100).toFixed(2)})`);
+  console.log(
+    `  [PASS] Consolidated GST bill generated: #${bill.billNumber} (Total: ₹${(bill.totalPaise / 100).toFixed(2)})`,
+  );
 
   // Settle bill
   await requestJson(
@@ -591,10 +959,22 @@ async function main() {
   console.log(`  [PASS] Bill #${bill.billNumber} settled with Cash payment.`);
 
   // Settle & close session
-  await requestJson('POST', `${API_BASE}/sessions/${activeSession.id}/settle`, { note: 'Demo settlement' }, ownerAuth);
-  await requestJson('POST', `${API_BASE}/sessions/${activeSession.id}/close`, { reason: 'Demo session checkout' }, ownerAuth);
+  await requestJson(
+    'POST',
+    `${API_BASE}/sessions/${activeSession.id}/settle`,
+    { note: 'Demo settlement' },
+    ownerAuth,
+  );
+  await requestJson(
+    'POST',
+    `${API_BASE}/sessions/${activeSession.id}/close`,
+    { reason: 'Demo session checkout' },
+    ownerAuth,
+  );
   console.log(`  [PASS] Dining session closed and Table T01 freed.`);
-  console.log(`  [PASS] Consolidated GST bill generated: #${bill.billNumber} (Total: ₹${(bill.totalPaise / 100).toFixed(2)})`);
+  console.log(
+    `  [PASS] Consolidated GST bill generated: #${bill.billNumber} (Total: ₹${(bill.totalPaise / 100).toFixed(2)})`,
+  );
 
   // Settle bill
   await requestJson(
@@ -606,7 +986,12 @@ async function main() {
   console.log(`  [PASS] Bill #${bill.billNumber} settled with Cash payment.`);
 
   // Close session
-  await requestJson('POST', `${API_BASE}/sessions/${activeSession.id}/close`, { reason: 'Demo session checkout' }, ownerAuth);
+  await requestJson(
+    'POST',
+    `${API_BASE}/sessions/${activeSession.id}/close`,
+    { reason: 'Demo session checkout' },
+    ownerAuth,
+  );
   console.log(`  [PASS] Dining session closed and Table T01 freed.`);
 
   console.log('\n================================================================');

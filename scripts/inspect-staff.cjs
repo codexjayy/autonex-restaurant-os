@@ -10,19 +10,25 @@ async function check() {
     include: { memberships: { include: { outlet: true } } },
     take: 15,
   });
-  console.log(JSON.stringify(users.map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    phone: u.phone,
-    isSuperAdmin: u.isSuperAdmin,
-    memberships: u.memberships.map((m) => ({
-      membershipId: m.id,
-      role: m.role,
-      outletId: m.outletId,
-      outletName: m.outlet?.name,
-    })),
-  })), null, 2));
+  console.log(
+    JSON.stringify(
+      users.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+        isSuperAdmin: u.isSuperAdmin,
+        memberships: u.memberships.map((m) => ({
+          membershipId: m.id,
+          role: m.role,
+          outletId: m.outletId,
+          outletName: m.outlet?.name,
+        })),
+      })),
+      null,
+      2,
+    ),
+  );
   await prisma.$disconnect();
 }
 

@@ -8,11 +8,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-autonex}
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d autonex"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d autonex']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,11 +22,11 @@ services:
     container_name: autonex_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 5
@@ -43,10 +43,10 @@ services:
       DATABASE_MIGRATION_URL: postgresql://postgres:postgres@postgres:5432/autonex?schema=public
       DATABASE_ADMIN_URL: postgresql://autonex_admin:autonex_admin_pass@postgres:5432/autonex?schema=public
       REDIS_URL: redis://redis:6379
-      REDIS_ENABLED: "true"
-      SKIP_REDIS_CONNECT: "false"
+      REDIS_ENABLED: 'true'
+      SKIP_REDIS_CONNECT: 'false'
     ports:
-      - "4000:4000"
+      - '4000:4000'
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,7 +64,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
     ports:
-      - "3000:3000"
+      - '3000:3000'
     depends_on:
       - api
 
