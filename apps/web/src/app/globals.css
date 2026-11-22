@@ -18,16 +18,129 @@
     --accent-foreground: 222 47% 15%;
     --destructive: 0 78% 50%;
     --destructive-foreground: 0 0% 100%;
+    --success: 158 64% 42%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+    --info: 201 96% 32%;
+    --info-foreground: 0 0% 100%;
     --border: 34 22% 88%;
     --input: 34 22% 86%;
     --ring: 24 95% 47%;
     --radius: 0.75rem;
   }
 
+  /* Dark Theme for Kitchen / Night POS operations */
+  .dark {
+    --background: 224 71% 4%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 8%;
+    --card-foreground: 210 40% 98%;
+    --primary: 24 95% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 15%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 18%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 158 64% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 222 47% 11%;
+    --info: 199 89% 48%;
+    --info-foreground: 0 0% 100%;
+    --border: 217 33% 20%;
+    --input: 217 33% 20%;
+    --ring: 24 95% 53%;
+  }
+
+  /* High-Contrast Mode for KDS Displays at 2m Distance */
+  .high-contrast,
+  [data-theme='high-contrast'] {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 100%;
+    --primary: 48 100% 50%; /* Vibrant yellow primary */
+    --primary-foreground: 0 0% 0%;
+    --secondary: 0 0% 20%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 20%;
+    --muted-foreground: 0 0% 85%;
+    --accent: 0 0% 25%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 100% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 120 100% 50%;
+    --success-foreground: 0 0% 0%;
+    --warning: 50 100% 50%;
+    --warning-foreground: 0 0% 0%;
+    --info: 190 100% 50%;
+    --info-foreground: 0 0% 0%;
+    --border: 0 0% 40%;
+    --input: 0 0% 30%;
+    --ring: 48 100% 50%;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings:
       'rlig' 1,
-      'calt' 1;
+      'calt' 1,
+      'tnum' 1;
+    font-family:
+      var(--font-sans),
+      'Inter',
+      'Noto Sans Devanagari',
+      'Noto Sans Gujarati',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
   }
+}
+
+/* POS & KDS Specific Utilities */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 44px Minimum Touch Target Ergonomics */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Bill Request Pulse Indicator */
+@keyframes billPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+  }
+}
+
+.animate-bill-pulse {
+  animation: billPulse 1.8s infinite ease-in-out;
+}
+
+/* Expedite / Rush KDS Flashing */
+@keyframes kdsExpedite {
+  0%,
+  100% {
+    background-color: rgba(239, 68, 68, 0.15);
+  }
+  50% {
+    background-color: rgba(239, 68, 68, 0.4);
+  }
+}
+
+.animate-kds-expedite {
+  animation: kdsExpedite 1.2s infinite ease-in-out;
 }

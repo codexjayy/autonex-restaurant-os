@@ -166,9 +166,7 @@ export function DeliveryOrderDialog({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
-                Rider Phone
-              </label>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">Rider Phone</label>
               <input
                 type="tel"
                 value={riderPhone}

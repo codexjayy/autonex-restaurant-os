@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "node -e \"console.log('@autonex/ui primitives ready')\""
+    "test": "tsc -p tsconfig.json && node --test dist/ui.spec.js"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.2",
@@ -16,6 +16,7 @@
     "@radix-ui/react-slot": "^1.1.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lucide-react": "^1.77.0",
     "tailwind-merge": "^3.0.2"
   },
   "peerDependencies": {

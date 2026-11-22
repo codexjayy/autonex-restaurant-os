@@ -1,10 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  DietaryType,
-  OrderType,
-  PaymentMethod,
-  PaymentStatus,
-} from '@autonex/shared';
+import { DietaryType, OrderType, PaymentMethod, PaymentStatus } from '@autonex/shared';
 import { CounterTakeawayService } from '../src/modules/ordering/counter-takeaway.service';
 import { DailyTokenService } from '../src/modules/ordering/daily-token.service';
 
