@@ -23,3 +23,21 @@ test('hasAllPermissions validates multi-permission checks cleanly', () => {
   assert.equal(hasAllPermissions(StaffRole.MANAGER, [Permissions.OUTLET_CREATE]), false);
   assert.ok(getPermissionsForRole(SYSTEM_ROLE_SUPER_ADMIN).includes(Permissions.ADMIN_PLATFORM));
 });
+
+test('Phase 1 POS permissions (APPROVAL_MANAGE, TABLE_OPERATIONS, WASTE_MANAGE) are correctly scoped', () => {
+  // Manager & Owner can approve
+  assert.equal(hasPermission(StaffRole.OWNER, Permissions.APPROVAL_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.APPROVAL_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.APPROVAL_MANAGE), false);
+  assert.equal(hasPermission(StaffRole.WAITER, Permissions.APPROVAL_MANAGE), false);
+
+  // Table operations
+  assert.equal(hasPermission(StaffRole.WAITER, Permissions.TABLE_OPERATIONS), true);
+  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.TABLE_OPERATIONS), true);
+  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.TABLE_OPERATIONS), true);
+
+  // Waste management
+  assert.equal(hasPermission(StaffRole.KITCHEN, Permissions.WASTE_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.WASTE_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.WAITER, Permissions.WASTE_MANAGE), false);
+});

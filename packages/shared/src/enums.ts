@@ -54,6 +54,36 @@ export enum GuestJoinStatus {
   REVOKED = 'REVOKED',
 }
 
+export enum OrderType {
+  DINE_IN = 'DINE_IN',
+  TAKEAWAY = 'TAKEAWAY',
+  DELIVERY = 'DELIVERY',
+  COUNTER = 'COUNTER',
+}
+
+export enum DeliveryStatus {
+  PENDING = 'PENDING',
+  PREPARING = 'PREPARING',
+  READY_FOR_PICKUP = 'READY_FOR_PICKUP',
+  DISPATCHED = 'DISPATCHED',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum SplitType {
+  NONE = 'NONE',
+  EQUAL_SPLIT = 'EQUAL_SPLIT',
+  ITEM_SPLIT = 'ITEM_SPLIT',
+}
+
+export enum ManagerApprovalAction {
+  DISCOUNT_OVERRIDE = 'DISCOUNT_OVERRIDE',
+  VOID_AFTER_KOT = 'VOID_AFTER_KOT',
+  BILL_REOPEN = 'BILL_REOPEN',
+  WASTE_LOG = 'WASTE_LOG',
+  TABLE_TRANSFER = 'TABLE_TRANSFER',
+}
+
 export enum OrderSource {
   CUSTOMER_QR = 'CUSTOMER_QR',
   STAFF_POS = 'STAFF_POS',
@@ -106,6 +136,9 @@ export enum BillLineType {
   CGST = 'CGST',
   SGST = 'SGST',
   ROUND_OFF = 'ROUND_OFF',
+  SERVICE_CHARGE = 'SERVICE_CHARGE',
+  DELIVERY_CHARGE = 'DELIVERY_CHARGE',
+  TIP = 'TIP',
 }
 
 export enum PaymentMethod {
@@ -113,6 +146,8 @@ export enum PaymentMethod {
   UPI_MANUAL = 'UPI_MANUAL',
   CASH = 'CASH',
   CARD = 'CARD',
+  WALLET = 'WALLET',
+  ON_ACCOUNT = 'ON_ACCOUNT',
 }
 
 export enum PaymentProvider {

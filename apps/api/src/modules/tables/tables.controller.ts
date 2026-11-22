@@ -18,12 +18,16 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AssignWaiterDto, CreateTableDto, UpdateTableDto } from './dto/table.dto';
+import { TableOperationsService } from './table-operations.service';
 import { TablesService } from './tables.service';
 
 @AllowPendingTenant()
 @Controller('tables')
 export class TablesController {
-  constructor(private readonly tablesService: TablesService) {}
+  constructor(
+    private readonly tablesService: TablesService,
+    private readonly tableOperationsService: TableOperationsService,
+  ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get()
@@ -106,5 +110,33 @@ export class TablesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.tablesService.deleteTable(principal, id);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @Post('transfer')
+  transferTable(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+    return this.tableOperationsService.transferTable({
+      tenantId: principal.tenantId!,
+      outletId: principal.outletId ?? dto.outletId,
+      fromTableId: dto.fromTableId,
+      toTableId: dto.toTableId,
+      staffMembershipId: principal.membershipId!,
+      reason: dto.reason,
+      managerPin: dto.managerPin,
+    });
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @Post('merge')
+  mergeTables(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+    return this.tableOperationsService.mergeTables({
+      tenantId: principal.tenantId!,
+      outletId: principal.outletId ?? dto.outletId,
+      sourceTableIds: dto.sourceTableIds,
+      targetTableId: dto.targetTableId,
+      staffMembershipId: principal.membershipId!,
+      reason: dto.reason,
+      managerPin: dto.managerPin,
+    });
   }
 }

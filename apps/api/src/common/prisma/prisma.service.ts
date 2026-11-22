@@ -126,6 +126,33 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get outletSettings() {
     return this.appClient.outletSettings;
   }
+  get bill() {
+    return this.appClient.bill;
+  }
+  get billLine() {
+    return this.appClient.billLine;
+  }
+  get restaurantTable() {
+    return this.appClient.restaurantTable;
+  }
+  get diningSession() {
+    return this.appClient.diningSession;
+  }
+  get auditLog() {
+    return this.appClient.auditLog;
+  }
+  get outboxEvent() {
+    return this.appClient.outboxEvent;
+  }
+  get dailyTokenSequence() {
+    return this.appClient.dailyTokenSequence;
+  }
+  get managerApproval() {
+    return this.appClient.managerApproval;
+  }
+  get foodWasteLog() {
+    return this.appClient.foodWasteLog;
+  }
 
   get $transaction() {
     return this.appClient.$transaction.bind(this.appClient);

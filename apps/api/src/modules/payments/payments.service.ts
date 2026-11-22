@@ -350,10 +350,12 @@ export class PaymentsService {
           },
         });
 
-        await tx.restaurantTable?.update?.({
-          where: { id: bill.session.tableId },
-          data: { status: PrismaTableStatus.AVAILABLE },
-        });
+        if (bill.session.tableId) {
+          await tx.restaurantTable?.update?.({
+            where: { id: bill.session.tableId },
+            data: { status: PrismaTableStatus.AVAILABLE },
+          });
+        }
 
         await this.emitPaymentOutbox(tx, {
           tenantId: params.tenantId,
@@ -1311,10 +1313,12 @@ export class PaymentsService {
           },
         });
 
-        await tx.restaurantTable?.update?.({
-          where: { id: pre.bill.session.tableId },
-          data: { status: PrismaTableStatus.OCCUPIED },
-        });
+        if (pre.bill.session.tableId) {
+          await tx.restaurantTable?.update?.({
+            where: { id: pre.bill.session.tableId },
+            data: { status: PrismaTableStatus.OCCUPIED },
+          });
+        }
       }
 
       await tx.auditLog.create({

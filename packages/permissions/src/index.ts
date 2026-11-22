@@ -37,6 +37,9 @@ export const Permissions = {
   REPORTS_READ: 'reports:read',
   REPORTS_EXPORT: 'reports:export',
   ADMIN_PLATFORM: 'admin:platform',
+  APPROVAL_MANAGE: 'approval:manage',
+  WASTE_MANAGE: 'waste:manage',
+  TABLE_OPERATIONS: 'table:operations',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -263,6 +266,24 @@ export const PERMISSION_CATALOG: Array<{
     module: 'admin',
     description: 'Manage tenants, plans, and platform telemetry',
   },
+  {
+    code: Permissions.APPROVAL_MANAGE,
+    name: 'Manager Approvals',
+    module: 'pos',
+    description: 'Authorize voids, overrides, and sensitive table actions',
+  },
+  {
+    code: Permissions.WASTE_MANAGE,
+    name: 'Manage Food Waste',
+    module: 'kitchen',
+    description: 'Log and review kitchen ingredient and dish waste',
+  },
+  {
+    code: Permissions.TABLE_OPERATIONS,
+    name: 'Table Transfer & Merge',
+    module: 'pos',
+    description: 'Perform table transfers, merges, and seat reassignment',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -301,6 +322,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.FEEDBACK_READ,
     Permissions.REPORTS_READ,
     Permissions.REPORTS_EXPORT,
+    Permissions.APPROVAL_MANAGE,
+    Permissions.WASTE_MANAGE,
+    Permissions.TABLE_OPERATIONS,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -318,6 +342,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.CUSTOMER_READ,
     Permissions.CUSTOMER_MANAGE,
     Permissions.LOYALTY_READ,
+    Permissions.TABLE_OPERATIONS,
   ],
   [StaffRole.WAITER]: [
     Permissions.USER_READ,
@@ -328,6 +353,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.ORDER_READ,
     Permissions.KITCHEN_UPDATE,
     Permissions.CUSTOMER_READ,
+    Permissions.TABLE_OPERATIONS,
   ],
   [StaffRole.KITCHEN]: [
     Permissions.USER_READ,
@@ -338,6 +364,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.INVENTORY_READ,
     Permissions.INVENTORY_MANAGE,
     Permissions.RECIPE_READ,
+    Permissions.WASTE_MANAGE,
   ],
   [SYSTEM_ROLE_SUPER_ADMIN]: Object.values(Permissions),
 };

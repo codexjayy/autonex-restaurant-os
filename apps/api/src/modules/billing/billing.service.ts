@@ -136,8 +136,8 @@ export function serializeBillSummary(bill: BillWithRelations): BillSummaryDto {
     gstinSnapshot: bill.gstinSnapshot,
     outletNameSnapshot: bill.outletNameSnapshot,
     outletAddressSnapshot: bill.outletAddressSnapshot,
-    tableNumber: bill.session.table.tableNumber,
-    tableLabel: bill.session.table.label,
+    tableNumber: bill.session.table?.tableNumber ?? 'Counter',
+    tableLabel: bill.session.table?.label ?? null,
     voidReason: bill.voidReason,
     customerId: bill.customerId ?? null,
     couponId: bill.couponId ?? null,
@@ -440,8 +440,8 @@ export class BillingService {
           paidAt: nextStatus === PrismaBillStatus.PAID ? now : null,
           billSnapshotJson: {
             billNumber: existingBill.billNumber,
-            tableNumber: session.table.tableNumber,
-            tableLabel: session.table.label,
+            tableNumber: session.table?.tableNumber ?? 'Counter',
+            tableLabel: session.table?.label ?? null,
             roundCount: session.orders.length,
             rounds: session.orders.map((o) => ({
               orderId: o.id,
@@ -481,7 +481,7 @@ export class BillingService {
         topic: 'bill.updated',
         billId: existingBill.id,
         sessionId: session.id,
-        tableId: session.table.id,
+        tableId: session.table?.id ?? session.id,
         billStatus: nextStatus,
       });
 
@@ -688,8 +688,8 @@ export class BillingService {
         paidAt: billStatus === PrismaBillStatus.PAID ? now : null,
         billSnapshotJson: {
           billNumber,
-          tableNumber: session.table.tableNumber,
-          tableLabel: session.table.label,
+          tableNumber: session.table?.tableNumber ?? 'Counter',
+          tableLabel: session.table?.label ?? null,
           roundCount: session.orders.length,
           rounds: session.orders.map((o) => ({
             orderId: o.id,
@@ -742,7 +742,7 @@ export class BillingService {
       topic: 'bill.generated',
       billId: createdBill.id,
       sessionId: session.id,
-      tableId: session.table.id,
+      tableId: session.table?.id ?? session.id,
       billStatus: createdBill.status,
     });
 
@@ -1062,10 +1062,12 @@ export class BillingService {
             },
           });
 
-          await tx.restaurantTable?.update?.({
-            where: { id: bill.session.table.id },
-            data: { status: PrismaTableStatus.AVAILABLE },
-          });
+          if (bill.session.table?.id) {
+            await tx.restaurantTable?.update?.({
+              where: { id: bill.session.table.id },
+              data: { status: PrismaTableStatus.AVAILABLE },
+            });
+          }
         }
       }
 
@@ -1118,7 +1120,7 @@ export class BillingService {
         topic: 'bill.updated',
         billId: bill.id,
         sessionId: bill.sessionId,
-        tableId: bill.session.table.id,
+        tableId: bill.session.table?.id ?? bill.sessionId,
         billStatus: progress.status,
       });
 
@@ -1202,7 +1204,7 @@ export class BillingService {
         topic: 'bill.updated',
         billId: bill.id,
         sessionId: bill.sessionId,
-        tableId: bill.session.table.id,
+        tableId: bill.session.table?.id ?? bill.sessionId,
         billStatus: BillStatus.VOID,
       });
 

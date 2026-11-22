@@ -31,6 +31,7 @@ import {
   safeEqualStrings,
 } from '../../common/security/crypto.util';
 import { AuthService } from './auth.service';
+import { ManagerApprovalService } from './manager-approval.service';
 import { CreateStaffDto, UpdateStaffDto } from './dto/create-staff.dto';
 import { LoginDto } from './dto/login.dto';
 import {
@@ -57,6 +58,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    private readonly managerApprovalService?: ManagerApprovalService,
   ) {}
 
   private extractMeta(req?: Request) {
@@ -390,5 +392,25 @@ export class AuthController {
     const result = await this.authService.acceptInvitation(dto, this.extractMeta(req));
     const csrfToken = this.setSessionCookies(res, result.refreshToken);
     return { ...result, csrfToken };
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @Post('manager-approve')
+  managerApprove(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: { actionType: any; managerPin: string; reason: string; metadata?: any },
+  ) {
+    if (!this.managerApprovalService) {
+      throw new Error('ManagerApprovalService not available');
+    }
+    return this.managerApprovalService.authorizeAction({
+      tenantId: principal.tenantId!,
+      outletId: principal.outletId ?? dto.metadata?.outletId,
+      actionType: dto.actionType,
+      managerPin: dto.managerPin,
+      reason: dto.reason,
+      requestedByMembershipId: principal.membershipId,
+      metadata: dto.metadata,
+    });
   }
 }

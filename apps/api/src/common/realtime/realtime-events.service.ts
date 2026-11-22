@@ -53,4 +53,23 @@ export class RealtimeEventsService {
     this.stream$.next(event);
     return event;
   }
+
+  emitToOutlet(
+    outletId: string,
+    type: string,
+    payload: Record<string, unknown> = {},
+    tenantId = '',
+  ): PlatformRealtimeEvent {
+    const event: PlatformRealtimeEvent = {
+      id: randomUUID(),
+      type: type as PlatformRealtimeEventType,
+      tenantId,
+      outletId,
+      tenantWide: false,
+      timestamp: new Date().toISOString(),
+      payload,
+    };
+    this.stream$.next(event);
+    return event;
+  }
 }

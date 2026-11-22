@@ -14,11 +14,15 @@ import {
   VoidBillDto,
 } from './dto/billing.dto';
 import { BillingService } from './billing.service';
+import { SplitBillService } from './split-bill.service';
 
 @AllowDuringLockOrSettlement()
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly billingService: BillingService) {}
+  constructor(
+    private readonly billingService: BillingService,
+    private readonly splitBillService: SplitBillService,
+  ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
   @Get('bills')
@@ -103,5 +107,38 @@ export class BillingController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.send(buffer);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @Post('bills/:id/split/equal')
+  equalSplitBill(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) billId: string,
+    @Body() dto: { splitCount: number },
+  ) {
+    return this.splitBillService.equalSplitBill({
+      tenantId: principal.tenantId!,
+      outletId: principal.outletId!,
+      billId,
+      splitCount: dto.splitCount,
+      staffMembershipId: principal.membershipId!,
+    });
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @Post('bills/:id/split/item')
+  itemSplitBill(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) billId: string,
+    @Body() dto: { splitCount: number; assignments: any[] },
+  ) {
+    return this.splitBillService.itemSplitBill({
+      tenantId: principal.tenantId!,
+      outletId: principal.outletId!,
+      billId,
+      splitCount: dto.splitCount,
+      assignments: dto.assignments,
+      staffMembershipId: principal.membershipId!,
+    });
   }
 }

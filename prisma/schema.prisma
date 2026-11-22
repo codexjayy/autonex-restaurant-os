@@ -73,6 +73,36 @@ enum GuestJoinStatus {
   REVOKED
 }
 
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+  COUNTER
+}
+
+enum DeliveryStatus {
+  PENDING
+  PREPARING
+  READY_FOR_PICKUP
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum SplitType {
+  NONE
+  EQUAL_SPLIT
+  ITEM_SPLIT
+}
+
+enum ManagerApprovalAction {
+  DISCOUNT_OVERRIDE
+  VOID_AFTER_KOT
+  BILL_REOPEN
+  WASTE_LOG
+  TABLE_TRANSFER
+}
+
 enum OrderSource {
   CUSTOMER_QR
   STAFF_POS
@@ -125,6 +155,9 @@ enum BillLineType {
   CGST
   SGST
   ROUND_OFF
+  SERVICE_CHARGE
+  DELIVERY_CHARGE
+  TIP
 }
 
 enum PaymentMethod {
@@ -132,6 +165,8 @@ enum PaymentMethod {
   UPI_MANUAL
   CASH
   CARD
+  WALLET
+  ON_ACCOUNT
 }
 
 enum PaymentProvider {
@@ -301,6 +336,9 @@ model Tenant {
   outboxEvents         OutboxEvent[]
   bills                Bill[]
   billLines            BillLine[]
+  dailyTokenSequences  DailyTokenSequence[]
+  managerApprovals     ManagerApproval[]
+  foodWasteLogs        FoodWasteLog[]
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
@@ -383,6 +421,9 @@ model Outlet {
   coupons              Coupon[]
   customerFeedbacks    CustomerFeedback[]
 
+  dailyTokenSequences  DailyTokenSequence[]
+  managerApprovals     ManagerApproval[]
+  foodWasteLogs        FoodWasteLog[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -475,6 +516,9 @@ model Membership {
   assignedServiceRequests ServiceRequest[] @relation("ServiceRequestAssignedTo")
   resolvedServiceRequests ServiceRequest[] @relation("ServiceRequestResolvedBy")
   assignedTables       RestaurantTable[] @relation("TableAssignedWaiter")
+  managerApprovalsGiven      ManagerApproval[] @relation("ManagerApprovedBy")
+  managerApprovalsRequested  ManagerApproval[] @relation("ManagerRequestedBy")
+  foodWasteLogs              FoodWasteLog[]    @relation("WasteLoggedBy")
 
   @@unique([tenantId, outletId, userId])
   @@index([tenantId, outletId, role, isActive])
@@ -561,6 +605,10 @@ model OutletSettings {
   isPureVeg             Boolean  @default(false) @map("is_pure_veg")
   themeColor            String?  @map("theme_color") @db.VarChar(20)
   socialLinksJson       Json?    @map("social_links_json")
+  serviceChargeRateBps        Int      @default(0) @map("service_charge_rate_bps")
+  serviceChargeEnabled        Boolean  @default(false) @map("service_charge_enabled")
+  maxCashierDiscountPercent   Int      @default(5) @map("max_cashier_discount_percent")
+  maxManagerDiscountPercent   Int      @default(20) @map("max_manager_discount_percent")
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -783,6 +831,7 @@ model RestaurantTable {
   assignedWaiter Membership?     @relation("TableAssignedWaiter", fields: [assignedWaiterId], references: [id], onDelete: SetNull)
   qrTokens       TableQrToken[]
   diningSessions DiningSession[]
+  transferredSessions DiningSession[] @relation("TransferredSessions")
   serviceRequests ServiceRequest[]
 
   @@unique([tenantId, outletId, tableNumber])
@@ -821,7 +870,8 @@ model DiningSession {
   id                    String              @id @default(uuid()) @db.Uuid
   tenantId              String              @map("tenant_id") @db.Uuid
   outletId              String              @map("outlet_id") @db.Uuid
-  tableId               String              @map("table_id") @db.Uuid
+  tableId               String?             @map("table_id") @db.Uuid
+  orderType             OrderType           @default(DINE_IN) @map("order_type")
   status                DiningSessionStatus @default(ACTIVE)
   joinCode              String?             @map("join_code") @db.VarChar(6)
   joinCodeExpiresAt     DateTime?           @map("join_code_expires_at") @db.Timestamptz()
@@ -832,10 +882,15 @@ model DiningSession {
   billRequestedAt       DateTime?           @map("bill_requested_at") @db.Timestamptz()
   settledAt             DateTime?           @map("settled_at") @db.Timestamptz()
   closedAt              DateTime?           @map("closed_at") @db.Timestamptz()
+  transferredToTableId  String?             @map("transferred_to_table_id") @db.Uuid
+  mergedIntoSessionId   String?             @map("merged_into_session_id") @db.Uuid
 
   tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   outlet              Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
-  table               RestaurantTable @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  table               RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  transferredToTable  RestaurantTable? @relation("TransferredSessions", fields: [transferredToTableId], references: [id], onDelete: SetNull)
+  mergedIntoSession   DiningSession?   @relation("MergedSessions", fields: [mergedIntoSessionId], references: [id], onDelete: SetNull)
+  mergedSessions      DiningSession[]  @relation("MergedSessions")
   openedByMembership  Membership?     @relation("SessionOpenedBy", fields: [openedByMembershipId], references: [id], onDelete: SetNull)
   settledByMembership Membership?     @relation("SessionSettledBy", fields: [settledByMembershipId], references: [id], onDelete: SetNull)
   closedByMembership  Membership?     @relation("SessionClosedBy", fields: [closedByMembershipId], references: [id], onDelete: SetNull)
@@ -883,6 +938,17 @@ model Order {
   roundNumber          Int           @default(1) @map("round_number")
   kotNumber            Int           @map("kot_number")
   isAddOn              Boolean       @default(false) @map("is_add_on")
+  orderType            OrderType     @default(DINE_IN) @map("order_type")
+  tokenNumber          Int?          @map("token_number")
+  deliveryStatus       DeliveryStatus? @map("delivery_status")
+  customerName         String?       @map("customer_name") @db.VarChar(120)
+  customerPhone        String?       @map("customer_phone") @db.VarChar(20)
+  deliveryAddress      String?       @map("delivery_address") @db.VarChar(400)
+  riderName            String?       @map("rider_name") @db.VarChar(120)
+  riderPhone           String?       @map("rider_phone") @db.VarChar(20)
+  deliveryChargePaise  Int           @default(0) @map("delivery_charge_paise")
+  isHeld               Boolean       @default(false) @map("is_held")
+  holdReason           String?       @map("hold_reason") @db.VarChar(200)
   source               OrderSource
   kitchenStatus        KitchenStatus @default(NEW) @map("kitchen_status")
   idempotencyKey       String        @map("idempotency_key") @db.VarChar(120)
@@ -990,6 +1056,7 @@ model Bill {
   outletId              String     @map("outlet_id") @db.Uuid
   sessionId             String     @map("session_id") @db.Uuid
   billNumber            String     @map("bill_number") @db.VarChar(40)
+  orderType             OrderType  @default(DINE_IN) @map("order_type")
   status                BillStatus @default(OPEN)
   subtotalPaise         Int        @map("subtotal_paise")
   discountPaise         Int        @default(0) @map("discount_paise")
@@ -998,6 +1065,12 @@ model Bill {
   gstRateBps            Int        @default(500) @map("gst_rate_bps")
   cgstPaise             Int        @map("cgst_paise")
   sgstPaise             Int        @map("sgst_paise")
+  serviceChargeRateBps  Int        @default(0) @map("service_charge_rate_bps")
+  serviceChargePaise    Int        @default(0) @map("service_charge_paise")
+  serviceChargeOptOut   Boolean    @default(false) @map("service_charge_opt_out")
+  tipPaise              Int        @default(0) @map("tip_paise")
+  tipPaymentMethod      PaymentMethod? @map("tip_payment_method")
+  deliveryChargePaise   Int        @default(0) @map("delivery_charge_paise")
   roundOffPaise         Int        @default(0) @map("round_off_paise")
   totalPaise            Int        @map("total_paise")
   paidPaise             Int        @default(0) @map("paid_paise")
@@ -1012,6 +1085,11 @@ model Bill {
   loyaltyPointsRedeemed Int        @default(0) @map("loyalty_points_redeemed")
   loyaltyDiscountPaise  Int        @default(0) @map("loyalty_discount_paise")
   couponDiscountPaise   Int        @default(0) @map("coupon_discount_paise")
+  parentBillId          String?    @map("parent_bill_id") @db.Uuid
+  splitType             SplitType  @default(NONE) @map("split_type")
+  splitShareIndex       Int?       @map("split_share_index")
+  splitTotalShares      Int?       @map("split_total_shares")
+  isHeld                Boolean    @default(false) @map("is_held")
   voidReason            String?    @map("void_reason") @db.VarChar(200)
   voidedByMembershipId  String?    @map("voided_by_membership_id") @db.Uuid
   voidedAt              DateTime?  @map("voided_at") @db.Timestamptz()
@@ -1029,6 +1107,8 @@ model Bill {
   allocations        PaymentAllocation[]
   refunds            Refund[]
   customer           Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  parentBill         Bill?               @relation("SplitBills", fields: [parentBillId], references: [id], onDelete: SetNull)
+  childBills         Bill[]              @relation("SplitBills")
   coupon             Coupon?             @relation(fields: [couponId], references: [id], onDelete: SetNull)
   loyaltyLedgerEntries CustomerLoyaltyLedger[]
   couponRedemptions  CouponRedemption[]
@@ -1049,6 +1129,8 @@ model BillLine {
   orderItemId     String?      @map("order_item_id") @db.Uuid
   lineType        BillLineType @map("line_type")
   description     String       @db.VarChar(160)
+  seatNumber      Int?         @map("seat_number")
+  guestIndex      Int?         @map("guest_index")
   quantity        Int          @default(1)
   unitAmountPaise Int          @map("unit_amount_paise")
   lineAmountPaise Int          @map("line_amount_paise")
@@ -1863,3 +1945,63 @@ model CustomerFeedback {
 }
 
 
+
+model DailyTokenSequence {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  outletId        String   @map("outlet_id") @db.Uuid
+  sequenceDate    String   @map("sequence_date") @db.VarChar(10)
+  lastTokenNumber Int      @default(0) @map("last_token_number")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, outletId, sequenceDate])
+  @@index([tenantId, outletId, sequenceDate])
+  @@map("daily_token_sequences")
+}
+
+model ManagerApproval {
+  id                        String                @id @default(uuid()) @db.Uuid
+  tenantId                  String                @map("tenant_id") @db.Uuid
+  outletId                  String                @map("outlet_id") @db.Uuid
+  actionType                ManagerApprovalAction @map("action_type")
+  authorizedByMembershipId  String                @map("authorized_by_membership_id") @db.Uuid
+  requestedByMembershipId   String?               @map("requested_by_membership_id") @db.Uuid
+  reason                    String                @db.VarChar(250)
+  metadataJson              Json?                 @map("metadata_json")
+  createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet        Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  authorizedBy  Membership     @relation("ManagerApprovedBy", fields: [authorizedByMembershipId], references: [id], onDelete: Restrict)
+  requestedBy   Membership?    @relation("ManagerRequestedBy", fields: [requestedByMembershipId], references: [id], onDelete: SetNull)
+  foodWasteLogs FoodWasteLog[]
+
+  @@index([tenantId, outletId, actionType, createdAt])
+  @@map("manager_approvals")
+}
+
+model FoodWasteLog {
+  id                   String           @id @default(uuid()) @db.Uuid
+  tenantId             String           @map("tenant_id") @db.Uuid
+  outletId             String           @map("outlet_id") @db.Uuid
+  menuItemId           String?          @map("menu_item_id") @db.Uuid
+  orderItemId          String?          @map("order_item_id") @db.Uuid
+  quantity             Int
+  reason               String           @db.VarChar(250)
+  wasteCostPaise       Int              @map("waste_cost_paise")
+  loggedByMembershipId String           @map("logged_by_membership_id") @db.Uuid
+  managerApprovalId    String?          @map("manager_approval_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet          Outlet           @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  loggedBy        Membership       @relation("WasteLoggedBy", fields: [loggedByMembershipId], references: [id], onDelete: Restrict)
+  managerApproval ManagerApproval? @relation(fields: [managerApprovalId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, outletId, createdAt])
+  @@map("food_waste_logs")
+}

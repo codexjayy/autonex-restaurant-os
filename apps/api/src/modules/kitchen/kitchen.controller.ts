@@ -6,13 +6,17 @@ import {
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { FoodWasteService } from './food-waste.service';
 import { KdsOrdersQueryDto, UpdateKdsStatusDto } from './dto/kds.dto';
 import { KitchenService } from './kitchen.service';
 
 @AllowDuringLockOrSettlement()
 @Controller('kds')
 export class KitchenController {
-  constructor(private readonly kitchenService: KitchenService) {}
+  constructor(
+    private readonly kitchenService: KitchenService,
+    private readonly foodWasteService: FoodWasteService,
+  ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.KITCHEN, StaffRole.WAITER)
   @Get('orders')
@@ -46,5 +50,21 @@ export class KitchenController {
     @Body() dto: UpdateKdsStatusDto,
   ) {
     return this.kitchenService.transitionOrderStatus(principal, orderId, dto);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
+  @Post('waste')
+  logWaste(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+    return this.foodWasteService.logWaste({
+      tenantId: principal.tenantId!,
+      staffMembershipId: principal.membershipId!,
+      dto: { ...dto, outletId: principal.outletId ?? dto.outletId },
+    });
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
+  @Get('waste')
+  listWaste(@CurrentUser() principal: AuthenticatedPrincipal) {
+    return this.foodWasteService.listWasteLogs(principal.tenantId!, principal.outletId!);
   }
 }

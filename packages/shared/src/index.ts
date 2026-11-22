@@ -12,3 +12,4 @@ export * from './service-requests';
 export * from './customer-loyalty';
 export * from './i18n';
 export * from './reports';
+export * from './table-operations';

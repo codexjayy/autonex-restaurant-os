@@ -77,7 +77,7 @@ export class OrderingService {
       tenantId: string;
       outletId: string;
       sessionId: string;
-      tableId: string;
+      tableId: string | null;
       status: PrismaDiningSessionStatus;
       topic?: 'session.updated' | 'session.closed';
       action?: string;

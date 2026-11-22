@@ -5,11 +5,12 @@ import { BillingController } from './billing.controller';
 import { BillingService } from './billing.service';
 import { PublicBillingController } from './public-billing.controller';
 import { ReceiptPdfService } from './receipt-pdf.service';
+import { SplitBillService } from './split-bill.service';
 
 @Module({
   imports: [TablesModule, CustomersModule],
   controllers: [BillingController, PublicBillingController],
-  providers: [BillingService, ReceiptPdfService],
-  exports: [BillingService, ReceiptPdfService],
+  providers: [BillingService, ReceiptPdfService, SplitBillService],
+  exports: [BillingService, ReceiptPdfService, SplitBillService],
 })
 export class BillingModule {}

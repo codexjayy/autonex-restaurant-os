@@ -70,6 +70,10 @@ export const TENANT_SCOPED_MODELS = new Set([
   'Coupon',
   'CouponRedemption',
   'CustomerFeedback',
+  // Phase 1 Core POS Engine
+  'DailyTokenSequence',
+  'ManagerApproval',
+  'FoodWasteLog',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

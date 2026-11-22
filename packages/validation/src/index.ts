@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { StaffRole, TaxMode } from '@autonex/types';
+import {
+  DeliveryStatus,
+  ManagerApprovalAction,
+  OrderType,
+  SplitType,
+  StaffRole,
+  TaxMode,
+} from '@autonex/types';
 
 export const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 export const PIN_REGEX = /^\d{4,6}$/;
@@ -100,3 +107,128 @@ export type CreateOutletInput = z.infer<typeof createOutletSchema>;
 export type UpdateOutletInput = z.infer<typeof updateOutletSchema>;
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
+
+// Phase 1 POS Validation Schemas
+
+export const createCounterOrderSchema = z.object({
+  outletId: z.string().uuid(),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().uuid(),
+        quantity: z.number().int().positive().max(100),
+        prepNotes: z.string().trim().max(200).optional(),
+        selectedModifierOptionIds: z.array(z.string().uuid()).optional(),
+      }),
+    )
+    .min(1, 'Order must contain at least one item'),
+  notes: z.string().trim().max(250).optional(),
+  customerName: z.string().trim().max(120).optional(),
+  customerPhone: z.string().trim().regex(PHONE_REGEX, 'Enter a valid phone number').optional(),
+  instantPayment: z
+    .object({
+      method: z.enum(['CASH', 'CARD', 'UPI_GATEWAY', 'UPI_MANUAL', 'WALLET', 'ON_ACCOUNT']),
+      amountPaise: z.number().int().positive(),
+    })
+    .optional(),
+});
+
+export const createDirectDeliveryOrderSchema = z.object({
+  outletId: z.string().uuid(),
+  customerName: z.string().trim().min(2, 'Customer name is required').max(120),
+  customerPhone: z.string().trim().regex(PHONE_REGEX, 'Enter a valid 10-15 digit phone number'),
+  deliveryAddress: z.string().trim().min(5, 'Delivery address is required').max(400),
+  deliveryChargePaise: z.number().int().min(0).max(500000).default(0),
+  riderName: z.string().trim().max(120).optional(),
+  riderPhone: z.string().trim().regex(PHONE_REGEX, 'Enter a valid rider phone number').optional(),
+  items: z
+    .array(
+      z.object({
+        menuItemId: z.string().uuid(),
+        quantity: z.number().int().positive().max(100),
+        prepNotes: z.string().trim().max(200).optional(),
+        selectedModifierOptionIds: z.array(z.string().uuid()).optional(),
+      }),
+    )
+    .min(1, 'Order must contain at least one item'),
+  notes: z.string().trim().max(250).optional(),
+});
+
+export const updateDeliveryStatusSchema = z.object({
+  deliveryStatus: z.nativeEnum(DeliveryStatus),
+  riderName: z.string().trim().max(120).optional(),
+  riderPhone: z.string().trim().regex(PHONE_REGEX, 'Enter a valid phone number').optional(),
+  deliveryNotes: z.string().trim().max(250).optional(),
+});
+
+export const tableTransferSchema = z.object({
+  fromTableId: z.string().uuid(),
+  toTableId: z.string().uuid(),
+  reason: z.string().trim().max(250).optional(),
+  managerPin: z.string().trim().regex(PIN_REGEX, 'PIN must be 4 to 6 digits').optional(),
+});
+
+export const tableMergeSchema = z.object({
+  sourceTableIds: z.array(z.string().uuid()).min(1, 'Select at least one source table'),
+  targetTableId: z.string().uuid(),
+  reason: z.string().trim().max(250).optional(),
+  managerPin: z.string().trim().regex(PIN_REGEX, 'PIN must be 4 to 6 digits').optional(),
+});
+
+export const equalSplitBillSchema = z.object({
+  billId: z.string().uuid(),
+  splitCount: z.number().int().min(2, 'Split count must be at least 2').max(20, 'Max 20 splits'),
+});
+
+export const itemSplitBillSchema = z.object({
+  billId: z.string().uuid(),
+  splitCount: z.number().int().min(2).max(20),
+  assignments: z
+    .array(
+      z.object({
+        billIndex: z.number().int().min(0),
+        orderItemId: z.string().uuid(),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .min(1, 'Must assign at least one item'),
+});
+
+export const managerApprovalSchema = z.object({
+  outletId: z.string().uuid(),
+  actionType: z.nativeEnum(ManagerApprovalAction),
+  managerPin: z.string().trim().regex(PIN_REGEX, 'Enter a valid 4-6 digit PIN'),
+  reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(250),
+  metadata: z.record(z.unknown()).optional(),
+});
+
+export const foodWasteLogSchema = z.object({
+  outletId: z.string().uuid(),
+  menuItemId: z.string().uuid().optional(),
+  orderItemId: z.string().uuid().optional(),
+  quantity: z.number().int().positive(),
+  reason: z.string().trim().min(3).max(250),
+  wasteCostPaise: z.number().int().min(0),
+  managerPin: z.string().trim().regex(PIN_REGEX, 'Enter manager PIN').optional(),
+});
+
+export const holdTicketSchema = z.object({
+  outletId: z.string().uuid(),
+  orderType: z.nativeEnum(OrderType).default(OrderType.DINE_IN),
+  tableId: z.string().uuid().optional(),
+  customerName: z.string().trim().max(120).optional(),
+  customerPhone: z.string().trim().regex(PHONE_REGEX, 'Enter valid phone').optional(),
+  holdReason: z.string().trim().min(2, 'Hold reason is required').max(200),
+  ticketSnapshot: z.record(z.unknown()),
+});
+
+export type CreateCounterOrderInput = z.infer<typeof createCounterOrderSchema>;
+export type CreateDirectDeliveryOrderInput = z.infer<typeof createDirectDeliveryOrderSchema>;
+export type UpdateDeliveryStatusInput = z.infer<typeof updateDeliveryStatusSchema>;
+export type TableTransferInput = z.infer<typeof tableTransferSchema>;
+export type TableMergeInput = z.infer<typeof tableMergeSchema>;
+export type EqualSplitBillInput = z.infer<typeof equalSplitBillSchema>;
+export type ItemSplitBillInput = z.infer<typeof itemSplitBillSchema>;
+export type ManagerApprovalInput = z.infer<typeof managerApprovalSchema>;
+export type FoodWasteLogInput = z.infer<typeof foodWasteLogSchema>;
+export type HoldTicketInput = z.infer<typeof holdTicketSchema>;

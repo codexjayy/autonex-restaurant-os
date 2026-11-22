@@ -29,6 +29,36 @@ export enum TaxMode {
   NONE = 'NONE',
 }
 
+export enum OrderType {
+  DINE_IN = 'DINE_IN',
+  TAKEAWAY = 'TAKEAWAY',
+  DELIVERY = 'DELIVERY',
+  COUNTER = 'COUNTER',
+}
+
+export enum DeliveryStatus {
+  PENDING = 'PENDING',
+  PREPARING = 'PREPARING',
+  READY_FOR_PICKUP = 'READY_FOR_PICKUP',
+  DISPATCHED = 'DISPATCHED',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum SplitType {
+  NONE = 'NONE',
+  EQUAL_SPLIT = 'EQUAL_SPLIT',
+  ITEM_SPLIT = 'ITEM_SPLIT',
+}
+
+export enum ManagerApprovalAction {
+  DISCOUNT_OVERRIDE = 'DISCOUNT_OVERRIDE',
+  VOID_AFTER_KOT = 'VOID_AFTER_KOT',
+  BILL_REOPEN = 'BILL_REOPEN',
+  WASTE_LOG = 'WASTE_LOG',
+  TABLE_TRANSFER = 'TABLE_TRANSFER',
+}
+
 export const SYSTEM_ROLE_SUPER_ADMIN = 'SUPER_ADMIN' as const;
 export type ActorRole = StaffRole | typeof SYSTEM_ROLE_SUPER_ADMIN;
 
@@ -902,4 +932,168 @@ export interface DiscountsRefundsReportDto {
     reason: string | null;
     timestamp: string;
   }>;
+}
+
+export interface DailyTokenDto {
+  id: string;
+  tenantId: string;
+  outletId: string;
+  sequenceDate: string;
+  tokenNumber: number;
+  formattedToken: string; // e.g. "#001"
+}
+
+export interface CreateCounterOrderDto {
+  outletId: string;
+  items: Array<{
+    menuItemId: string;
+    quantity: number;
+    prepNotes?: string;
+    selectedModifierOptionIds?: string[];
+  }>;
+  notes?: string;
+  customerName?: string;
+  customerPhone?: string;
+  instantPayment?: {
+    method: 'CASH' | 'CARD' | 'UPI_GATEWAY' | 'UPI_MANUAL' | 'WALLET' | 'ON_ACCOUNT';
+    amountPaise: number;
+  };
+}
+
+export interface CreateDirectDeliveryOrderDto {
+  outletId: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryChargePaise?: number;
+  riderName?: string;
+  riderPhone?: string;
+  items: Array<{
+    menuItemId: string;
+    quantity: number;
+    prepNotes?: string;
+    selectedModifierOptionIds?: string[];
+  }>;
+  notes?: string;
+}
+
+export interface UpdateDeliveryStatusDto {
+  deliveryStatus: DeliveryStatus;
+  riderName?: string;
+  riderPhone?: string;
+  deliveryNotes?: string;
+}
+
+export interface TableTransferRequestDto {
+  fromTableId: string;
+  toTableId: string;
+  reason?: string;
+  managerPin?: string;
+}
+
+export interface TableTransferResultDto {
+  sessionId: string;
+  fromTableId: string;
+  fromTableNumber: string;
+  toTableId: string;
+  toTableNumber: string;
+  transferredAt: string;
+}
+
+export interface TableMergeRequestDto {
+  sourceTableIds: string[];
+  targetTableId: string;
+  reason?: string;
+  managerPin?: string;
+}
+
+export interface TableMergeResultDto {
+  primarySessionId: string;
+  primaryTableId: string;
+  primaryTableNumber: string;
+  mergedTableIds: string[];
+  mergedTableNumbers: string[];
+  totalOrdersCount: number;
+  mergedAt: string;
+}
+
+export interface EqualSplitBillRequestDto {
+  billId: string;
+  splitCount: number; // e.g., 2, 3, 4
+}
+
+export interface ItemSplitAssignmentDto {
+  billIndex: number; // 0-based index
+  orderItemId: string;
+  quantity: number;
+}
+
+export interface ItemSplitBillRequestDto {
+  billId: string;
+  splitCount: number;
+  assignments: ItemSplitAssignmentDto[];
+}
+
+export interface SplitBillResultDto {
+  parentBillId: string;
+  splitType: SplitType;
+  childBills: Array<{
+    id: string;
+    billNumber: string;
+    splitShareIndex: number;
+    splitTotalShares: number;
+    subtotalPaise: number;
+    discountPaise: number;
+    serviceChargePaise: number;
+    cgstPaise: number;
+    sgstPaise: number;
+    roundOffPaise: number;
+    totalPaise: number;
+    duePaise: number;
+    status: string;
+  }>;
+}
+
+export interface ManagerApprovalRequestDto {
+  outletId: string;
+  actionType: ManagerApprovalAction;
+  managerPin: string;
+  reason: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ManagerApprovalResultDto {
+  approvalId: string;
+  actionType: ManagerApprovalAction;
+  authorizedByStaffName: string;
+  authorizedByRole: string;
+  authorizedAt: string;
+}
+
+export interface FoodWasteLogDto {
+  id: string;
+  outletId: string;
+  menuItemId?: string;
+  menuItemName?: string;
+  orderItemId?: string;
+  quantity: number;
+  reason: string;
+  wasteCostPaise: number;
+  loggedByStaffName: string;
+  createdAt: string;
+}
+
+export interface HoldTicketDto {
+  id: string;
+  outletId: string;
+  orderType: OrderType;
+  tableId?: string;
+  tableNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  holdReason: string;
+  subtotalPaise: number;
+  itemsCount: number;
+  heldAt: string;
+  metadataJson?: Record<string, unknown>;
 }

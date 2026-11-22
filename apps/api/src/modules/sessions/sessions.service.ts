@@ -63,7 +63,7 @@ export class SessionsService {
       tenantId: string;
       outletId: string;
       sessionId: string;
-      tableId: string;
+      tableId: string | null;
       status: PrismaDiningSessionStatus;
       topic?: 'session.updated' | 'session.closed';
       action: string;
@@ -855,10 +855,12 @@ export class SessionsService {
         },
       });
 
-      await tx.restaurantTable.update({
-        where: { id: session.tableId },
-        data: { status: PrismaTableStatus.AVAILABLE },
-      });
+      if (session.tableId) {
+        await tx.restaurantTable.update({
+          where: { id: session.tableId },
+          data: { status: PrismaTableStatus.AVAILABLE },
+        });
+      }
 
       await tx.auditLog.create({
         data: {
