@@ -339,6 +339,7 @@ model Tenant {
   dailyTokenSequences  DailyTokenSequence[]
   managerApprovals     ManagerApproval[]
   foodWasteLogs        FoodWasteLog[]
+  printerDevices       PrinterDevice[]
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
@@ -424,6 +425,7 @@ model Outlet {
   dailyTokenSequences  DailyTokenSequence[]
   managerApprovals     ManagerApproval[]
   foodWasteLogs        FoodWasteLog[]
+  printerDevices       PrinterDevice[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -2005,3 +2007,54 @@ model FoodWasteLog {
   @@index([tenantId, outletId, createdAt])
   @@map("food_waste_logs")
 }
+
+// ============================================================================
+// PHASE 3: OFFLINE-FIRST & HARDWARE PRINTER LAYER
+// ============================================================================
+
+enum PrinterConnectionType {
+  BROWSER
+  NETWORK
+  USB
+  BLUETOOTH
+}
+
+enum PaperWidth {
+  WIDTH_58MM
+  WIDTH_80MM
+}
+
+enum PrinterStation {
+  ALL
+  MAIN_KITCHEN
+  BAR
+  BAKERY
+  DESSERTS
+  BILLING
+}
+
+model PrinterDevice {
+  id               String                @id @default(uuid()) @db.Uuid
+  tenantId         String                @map("tenant_id") @db.Uuid
+  outletId         String                @map("outlet_id") @db.Uuid
+  name             String                @db.VarChar(80)
+  connectionType   PrinterConnectionType @default(BROWSER) @map("connection_type")
+  ipAddress        String?               @map("ip_address") @db.VarChar(60)
+  port             Int                   @default(9100)
+  paperWidth       PaperWidth            @default(WIDTH_80MM) @map("paper_width")
+  station          PrinterStation        @default(BILLING)
+  isDefaultReceipt Boolean               @default(false) @map("is_default_receipt")
+  isDefaultKot     Boolean               @default(false) @map("is_default_kot")
+  isActive         Boolean               @default(true) @map("is_active")
+  metadataJson     Json?                 @map("metadata_json")
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, outletId])
+  @@index([tenantId, station])
+  @@map("printer_devices")
+}
+

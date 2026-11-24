@@ -74,6 +74,8 @@ export const TENANT_SCOPED_MODELS = new Set([
   'DailyTokenSequence',
   'ManagerApproval',
   'FoodWasteLog',
+  // Phase 3 Hardware & Printers
+  'PrinterDevice',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

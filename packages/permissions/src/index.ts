@@ -40,6 +40,9 @@ export const Permissions = {
   APPROVAL_MANAGE: 'approval:manage',
   WASTE_MANAGE: 'waste:manage',
   TABLE_OPERATIONS: 'table:operations',
+  PRINTER_READ: 'printers:read',
+  PRINTER_MANAGE: 'printers:manage',
+  DRAWER_KICK: 'drawer:kick',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -284,6 +287,24 @@ export const PERMISSION_CATALOG: Array<{
     module: 'pos',
     description: 'Perform table transfers, merges, and seat reassignment',
   },
+  {
+    code: Permissions.PRINTER_READ,
+    name: 'View Printers & Devices',
+    module: 'printers',
+    description: 'View connected thermal printers, network printers, and hardware configuration',
+  },
+  {
+    code: Permissions.PRINTER_MANAGE,
+    name: 'Manage Printers & Devices',
+    module: 'printers',
+    description: 'Register, edit, delete, and test-print thermal printers and hardware routes',
+  },
+  {
+    code: Permissions.DRAWER_KICK,
+    name: 'Open Cash Drawer Solenoid',
+    module: 'drawer',
+    description: 'Trigger electronic cash drawer kick pulse with audit logging',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -325,6 +346,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.APPROVAL_MANAGE,
     Permissions.WASTE_MANAGE,
     Permissions.TABLE_OPERATIONS,
+    Permissions.PRINTER_READ,
+    Permissions.PRINTER_MANAGE,
+    Permissions.DRAWER_KICK,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -343,6 +367,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.CUSTOMER_MANAGE,
     Permissions.LOYALTY_READ,
     Permissions.TABLE_OPERATIONS,
+    Permissions.PRINTER_READ,
+    Permissions.DRAWER_KICK,
   ],
   [StaffRole.WAITER]: [
     Permissions.USER_READ,

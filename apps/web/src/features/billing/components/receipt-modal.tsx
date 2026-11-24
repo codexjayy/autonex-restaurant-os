@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Button, Money } from '@autonex/ui';
 import { Printer, Share2, CheckCircle } from 'lucide-react';
+import { generateThermalReceiptEscPos } from '@autonex/shared';
 import { BillDetail } from '../types/billing.types';
 
 export interface ReceiptModalProps {
@@ -23,6 +24,32 @@ export function ReceiptModal({
   if (!bill) return null;
 
   const handlePrint = () => {
+    try {
+      generateThermalReceiptEscPos({
+        restaurantName,
+        addressLines: [restaurantAddress],
+        gstin,
+        invoiceNumber: bill.billNumber,
+        dateTime: bill.createdAt,
+        tableNumber: bill.tableNumber,
+        orderType: 'DINE_IN',
+        lines: bill.lines.map((l) => ({
+          name: l.name,
+          quantity: l.quantity,
+          ratePaise: l.unitPricePaise,
+          amountPaise: l.totalPricePaise,
+        })),
+        subtotalPaise: bill.subtotalPaise,
+        discountPaise: bill.discountPaise,
+        cgstPaise: bill.cgstPaise,
+        sgstPaise: bill.sgstPaise,
+        totalPaise: bill.totalPaise,
+        paymentMode: 'UPI',
+        footerMessage: 'Thank you for dining with us!',
+      });
+    } catch (e) {
+      console.warn('ESC/POS receipt generation:', e);
+    }
     window.print();
   };
 

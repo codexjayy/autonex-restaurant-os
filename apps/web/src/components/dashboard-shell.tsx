@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Printer,
   QrCode,
   ReceiptIndianRupee,
   ScrollText,
@@ -30,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { SubscriptionBanner } from '@/components/subscription-banner';
+import { SyncStatusBadge } from '@/features/offline';
 import {
   broadcastWorkspaceSync,
   clearStoredSession,
@@ -198,6 +200,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Settings',
         href: '/dashboard/settings',
         icon: Settings,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Printers & Hardware',
+        href: '/dashboard/settings/printers',
+        icon: Printer,
         roles: ALL_MANAGERS,
       },
       {
@@ -739,6 +747,7 @@ export function DashboardShell({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              <SyncStatusBadge outletId={activeOutletId} />
               {outlets.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="hidden text-xs font-medium text-muted-foreground sm:inline">

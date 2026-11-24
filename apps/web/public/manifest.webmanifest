@@ -1,0 +1,62 @@
+{
+  "name": "ORDINO — Powered by AutoNex Technologies",
+  "short_name": "ORDINO POS",
+  "description": "Every Order. Every Operation. One Platform. Enterprise Offline-First Restaurant Operating System.",
+  "start_url": "/dashboard/pos",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090b",
+  "theme_color": "#ea580c",
+  "categories": ["business", "food", "productivity"],
+  "icons": [
+    {
+      "src": "/branding/ordino-favicon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/branding/ordino-app-icon-light.png",
+      "sizes": "235x235",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/branding/ordino-app-icon-dark.png",
+      "sizes": "235x235",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "POS Terminal",
+      "short_name": "POS",
+      "description": "Open high-speed counter POS terminal",
+      "url": "/dashboard/pos",
+      "icons": [{ "src": "/branding/ordino-favicon.png", "sizes": "256x256" }]
+    },
+    {
+      "name": "Waiter Mobile Terminal",
+      "short_name": "Waiter",
+      "description": "Open mobile table taking terminal",
+      "url": "/dashboard/waiter",
+      "icons": [{ "src": "/branding/ordino-favicon.png", "sizes": "256x256" }]
+    },
+    {
+      "name": "Kitchen Display System",
+      "short_name": "KDS",
+      "description": "Open kitchen display station",
+      "url": "/dashboard/kds",
+      "icons": [{ "src": "/branding/ordino-favicon.png", "sizes": "256x256" }]
+    },
+    {
+      "name": "Billing & Settlement",
+      "short_name": "Billing",
+      "description": "Open billing and tender payment register",
+      "url": "/dashboard/billing",
+      "icons": [{ "src": "/branding/ordino-favicon.png", "sizes": "256x256" }]
+    }
+  ]
+}

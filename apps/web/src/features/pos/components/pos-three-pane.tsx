@@ -12,6 +12,7 @@ import { PosMenuItem } from './item-tile';
 import { posOrderReducer, initialPosOrderState } from '../state/pos-order-reducer';
 import { OrderTypeSelector } from '../../../components/pos/order-type-selector';
 import { HoldRecallDrawer } from '../../../components/pos/hold-recall-drawer';
+import { SyncStatusBadge } from '../../offline';
 
 export interface PosThreePaneProps {
   categories: PosCategory[];
@@ -125,6 +126,7 @@ export function PosThreePane({
           onChange={(type) => dispatch({ type: 'SET_ORDER_TYPE', payload: type })}
         />
         <div className="flex items-center gap-2">
+          <SyncStatusBadge />
           <button
             type="button"
             onClick={() => setIsHoldDrawerOpen(true)}

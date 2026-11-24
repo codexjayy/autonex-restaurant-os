@@ -123,7 +123,11 @@ DECLARE
     'loyalty_program_configs',
     'coupons',
     'coupon_redemptions',
-    'customer_feedbacks'
+    'customer_feedbacks',
+    'daily_token_sequences',
+    'manager_approvals',
+    'food_waste_logs',
+    'printer_devices'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

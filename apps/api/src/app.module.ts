@@ -23,6 +23,8 @@ import { RecipesModule } from './modules/recipes/recipes.module';
 import { ServiceRequestsModule } from './modules/service-requests/service-requests.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { PrintersModule } from './modules/printers/printers.module';
+import { OfflineSyncModule } from './modules/sync/offline-sync.module';
 import { KitchenModule } from './modules/kitchen/kitchen.module';
 import { MenusModule } from './modules/menus/menus.module';
 import { OrderingModule } from './modules/ordering/ordering.module';
@@ -69,6 +71,8 @@ import { TenancyModule } from './modules/tenancy/tenancy.module';
     ServiceRequestsModule,
     CustomersModule,
     ReportsModule,
+    PrintersModule,
+    OfflineSyncModule,
   ],
   providers: [
     StructuredLoggerService,

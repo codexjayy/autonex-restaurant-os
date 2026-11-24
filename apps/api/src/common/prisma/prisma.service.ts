@@ -153,6 +153,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get foodWasteLog() {
     return this.appClient.foodWasteLog;
   }
+  get printerDevice() {
+    return this.appClient.printerDevice;
+  }
 
   get $transaction() {
     return this.appClient.$transaction.bind(this.appClient);

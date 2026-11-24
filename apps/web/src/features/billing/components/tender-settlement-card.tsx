@@ -28,6 +28,18 @@ export function TenderSettlementCard({
 
   const handleSettle = () => {
     if (method === PaymentMethod.CASH && tenderedPaise < totalPaise) return;
+    if (method === PaymentMethod.CASH) {
+      fetch('/api/v1/printers/kick-drawer', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(typeof window !== 'undefined' && localStorage.getItem('token')
+            ? { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            : {}),
+        },
+        body: JSON.stringify({ reason: 'Cash bill settlement kick pulse' }),
+      }).catch(() => {});
+    }
     onSettlePayment({
       method,
       tenderedPaise: method === PaymentMethod.CASH ? tenderedPaise : totalPaise,
