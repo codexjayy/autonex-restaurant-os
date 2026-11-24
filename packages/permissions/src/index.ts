@@ -52,6 +52,12 @@ export const Permissions = {
   COMMUNICATION_READ: 'communication:read',
   COMMUNICATION_SEND: 'communication:send',
   COMMUNICATION_MANAGE: 'communication:manage',
+
+  // Phase 4C: Table Reservations & Waitlist
+  RESERVATION_READ: 'reservation:read',
+  RESERVATION_MANAGE: 'reservation:manage',
+  WAITLIST_READ: 'waitlist:read',
+  WAITLIST_MANAGE: 'waitlist:manage',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -345,6 +351,30 @@ export const PERMISSION_CATALOG: Array<{
     description:
       'Configure WhatsApp BSPs (WATI, Twilio, MSG91, Meta), templates, and auto-dispatch rules',
   },
+  {
+    code: Permissions.RESERVATION_READ,
+    name: 'View Reservations',
+    module: 'reservations',
+    description: 'View table reservations and upcoming bookings',
+  },
+  {
+    code: Permissions.RESERVATION_MANAGE,
+    name: 'Manage Reservations',
+    module: 'reservations',
+    description: 'Create, confirm, seat, and cancel table reservations',
+  },
+  {
+    code: Permissions.WAITLIST_READ,
+    name: 'View Waitlist',
+    module: 'reservations',
+    description: 'View current waitlist queue and estimated wait times',
+  },
+  {
+    code: Permissions.WAITLIST_MANAGE,
+    name: 'Manage Waitlist',
+    module: 'reservations',
+    description: 'Add guests to waitlist, notify, seat, or remove from queue',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -394,6 +424,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.COMMUNICATION_READ,
     Permissions.COMMUNICATION_SEND,
     Permissions.COMMUNICATION_MANAGE,
+    Permissions.RESERVATION_READ,
+    Permissions.RESERVATION_MANAGE,
+    Permissions.WAITLIST_READ,
+    Permissions.WAITLIST_MANAGE,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -415,6 +449,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.PRINTER_READ,
     Permissions.DRAWER_KICK,
     Permissions.COMMUNICATION_SEND,
+    Permissions.RESERVATION_READ,
+    Permissions.RESERVATION_MANAGE,
+    Permissions.WAITLIST_READ,
+    Permissions.WAITLIST_MANAGE,
   ],
   [StaffRole.WAITER]: [
     Permissions.USER_READ,
@@ -426,6 +464,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.KITCHEN_UPDATE,
     Permissions.CUSTOMER_READ,
     Permissions.TABLE_OPERATIONS,
+    Permissions.RESERVATION_READ,
+    Permissions.WAITLIST_READ,
+    Permissions.WAITLIST_MANAGE,
   ],
   [StaffRole.KITCHEN]: [
     Permissions.USER_READ,

@@ -17,3 +17,4 @@ export * from './escpos';
 export * from './offline-sync';
 export * from './channels';
 export * from './communication';
+export * from './reservations';

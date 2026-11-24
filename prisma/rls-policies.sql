@@ -131,7 +131,9 @@ DECLARE
     'channel_integrations',
     'communication_configs',
     'communication_logs',
-    'customer_consents'
+    'customer_consents',
+    'reservations',
+    'waitlist_entries'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

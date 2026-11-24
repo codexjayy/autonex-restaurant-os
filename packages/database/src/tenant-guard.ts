@@ -82,6 +82,9 @@ export const TENANT_SCOPED_MODELS = new Set([
   'CommunicationConfig',
   'CommunicationLog',
   'CustomerConsent',
+  // Phase 4C Table Reservations & Waitlist
+  'Reservation',
+  'WaitlistEntry',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

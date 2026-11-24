@@ -10,6 +10,7 @@ import {
   BarChart3,
   Boxes,
   Building2,
+  CalendarDays,
   ChefHat,
   ChevronDown,
   ConciergeBell,
@@ -88,6 +89,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Dining Floor',
         href: '/dashboard/floor',
         icon: Building2,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
+      },
+      {
+        label: 'Reservations & Waitlist',
+        href: '/dashboard/reservations',
+        icon: CalendarDays,
         roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
       },
       {

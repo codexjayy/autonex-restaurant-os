@@ -365,6 +365,8 @@ model Tenant {
   communicationConfigs CommunicationConfig[]
   communicationLogs    CommunicationLog[]
   customerConsents     CustomerConsent[]
+  reservations         Reservation[]
+  waitlistEntries      WaitlistEntry[]
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
@@ -454,6 +456,8 @@ model Outlet {
   channelIntegrations  ChannelIntegration[]
   communicationConfigs CommunicationConfig[]
   communicationLogs    CommunicationLog[]
+  reservations         Reservation[]
+  waitlistEntries      WaitlistEntry[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -863,6 +867,8 @@ model RestaurantTable {
   diningSessions DiningSession[]
   transferredSessions DiningSession[] @relation("TransferredSessions")
   serviceRequests ServiceRequest[]
+  reservations    Reservation[]
+  seatedWaitlists WaitlistEntry[] @relation("TableSeatedWaitlists")
 
   @@unique([tenantId, outletId, tableNumber])
   @@index([tenantId, outletId, status, isActive])
@@ -1854,6 +1860,8 @@ model Customer {
   couponRedemptions    CouponRedemption[]
   feedbacks            CustomerFeedback[]
   targetedCoupons      Coupon[]                @relation("CustomerSpecificCoupons")
+  reservations         Reservation[]
+  waitlistEntries      WaitlistEntry[]
 
   @@unique([tenantId, phone])
   @@index([tenantId, phone])
@@ -2228,5 +2236,106 @@ model CustomerConsent {
   @@map("customer_consents")
 }
 
+// ──────────────────────────────────────────────────────────────
+// Phase 4C: Table Reservations, Guest CRM & Waitlist Management
+// ──────────────────────────────────────────────────────────────
 
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum ReservationSource {
+  WALK_IN
+  PHONE
+  WEBSITE
+  POS
+  WHATSAPP
+}
+
+enum WaitlistStatus {
+  WAITING
+  NOTIFIED
+  SEATED
+  LEFT
+  CANCELLED
+}
+
+model Reservation {
+  id                  String            @id @default(uuid()) @db.Uuid
+  tenantId            String            @map("tenant_id") @db.Uuid
+  outletId            String            @map("outlet_id") @db.Uuid
+  customerId          String?           @map("customer_id") @db.Uuid
+  tableId             String?           @map("table_id") @db.Uuid
+  confirmationCode    String            @map("confirmation_code") @db.VarChar(20)
+  guestName           String            @map("guest_name") @db.VarChar(100)
+  guestPhone          String            @map("guest_phone") @db.VarChar(30)
+  guestPhoneMasked    String            @map("guest_phone_masked") @db.VarChar(30)
+  guestEmail          String?           @map("guest_email") @db.VarChar(255)
+  partySize           Int               @map("party_size")
+  reservationDate     DateTime          @map("reservation_date") @db.Date
+  startTime           DateTime          @map("start_time") @db.Timestamptz()
+  endTime             DateTime          @map("end_time") @db.Timestamptz()
+  status              ReservationStatus @default(PENDING)
+  source              ReservationSource @default(POS)
+  specialRequests     String?           @map("special_requests") @db.VarChar(500)
+  internalNotes       String?           @map("internal_notes") @db.VarChar(500)
+  seatedAt            DateTime?         @map("seated_at") @db.Timestamptz()
+  completedAt         DateTime?         @map("completed_at") @db.Timestamptz()
+  cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz()
+  cancelledReason     String?           @map("cancelled_reason") @db.VarChar(300)
+  noShowMarkedAt      DateTime?         @map("no_show_marked_at") @db.Timestamptz()
+  diningSesssionId    String?           @map("dining_session_id") @db.Uuid
+  createdByMembershipId String?         @map("created_by_membership_id") @db.Uuid
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant              Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet              Outlet            @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  customer            Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  table               RestaurantTable?  @relation(fields: [tableId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, confirmationCode])
+  @@index([tenantId, outletId, reservationDate, status])
+  @@index([tenantId, outletId, tableId, startTime, endTime])
+  @@index([tenantId, guestPhone])
+  @@map("reservations")
+}
+
+model WaitlistEntry {
+  id                  String          @id @default(uuid()) @db.Uuid
+  tenantId            String          @map("tenant_id") @db.Uuid
+  outletId            String          @map("outlet_id") @db.Uuid
+  customerId          String?         @map("customer_id") @db.Uuid
+  guestName           String          @map("guest_name") @db.VarChar(100)
+  guestPhone          String          @map("guest_phone") @db.VarChar(30)
+  guestPhoneMasked    String          @map("guest_phone_masked") @db.VarChar(30)
+  partySize           Int             @map("party_size")
+  status              WaitlistStatus  @default(WAITING)
+  queuePosition       Int             @map("queue_position")
+  estimatedWaitMinutes Int?           @map("estimated_wait_minutes")
+  preferredSection    String?         @map("preferred_section") @db.VarChar(60)
+  specialRequests     String?         @map("special_requests") @db.VarChar(500)
+  notifiedAt          DateTime?       @map("notified_at") @db.Timestamptz()
+  seatedAt            DateTime?       @map("seated_at") @db.Timestamptz()
+  seatedTableId       String?         @map("seated_table_id") @db.Uuid
+  leftAt              DateTime?       @map("left_at") @db.Timestamptz()
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz()
+  addedByMembershipId String?         @map("added_by_membership_id") @db.Uuid
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet              Outlet          @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  customer            Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  seatedTable         RestaurantTable? @relation("TableSeatedWaitlists", fields: [seatedTableId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, outletId, status, queuePosition])
+  @@index([tenantId, guestPhone])
+  @@map("waitlist_entries")
+}
 

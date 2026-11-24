@@ -168,6 +168,15 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get customerConsent() {
     return this.appClient.customerConsent;
   }
+  get customer() {
+    return this.appClient.customer;
+  }
+  get reservation() {
+    return this.appClient.reservation;
+  }
+  get waitlistEntry() {
+    return this.appClient.waitlistEntry;
+  }
   get subscription() {
     return this.appClient.subscription;
   }
