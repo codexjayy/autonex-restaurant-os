@@ -177,6 +177,21 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get waitlistEntry() {
     return this.appClient.waitlistEntry;
   }
+  get centralKitchenIndent() {
+    return this.appClient.centralKitchenIndent;
+  }
+  get centralKitchenIndentItem() {
+    return this.appClient.centralKitchenIndentItem;
+  }
+  get productionBatch() {
+    return this.appClient.productionBatch;
+  }
+  get outletMenuOverride() {
+    return this.appClient.outletMenuOverride;
+  }
+  get franchiseSettlement() {
+    return this.appClient.franchiseSettlement;
+  }
   get subscription() {
     return this.appClient.subscription;
   }

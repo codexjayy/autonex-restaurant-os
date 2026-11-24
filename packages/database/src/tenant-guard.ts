@@ -85,6 +85,12 @@ export const TENANT_SCOPED_MODELS = new Set([
   // Phase 4C Table Reservations & Waitlist
   'Reservation',
   'WaitlistEntry',
+  // Phase 6 Multi-Store, Central Kitchen & Franchise
+  'CentralKitchenIndent',
+  'CentralKitchenIndentItem',
+  'ProductionBatch',
+  'OutletMenuOverride',
+  'FranchiseSettlement',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

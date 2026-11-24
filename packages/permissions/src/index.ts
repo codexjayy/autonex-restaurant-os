@@ -58,6 +58,13 @@ export const Permissions = {
   RESERVATION_MANAGE: 'reservation:manage',
   WAITLIST_READ: 'waitlist:read',
   WAITLIST_MANAGE: 'waitlist:manage',
+
+  // Phase 6: Multi-Store, Central Kitchen & Franchise Management
+  CENTRAL_KITCHEN_READ: 'central_kitchen:read',
+  CENTRAL_KITCHEN_MANAGE: 'central_kitchen:manage',
+  FRANCHISE_READ: 'franchise:read',
+  FRANCHISE_MANAGE: 'franchise:manage',
+  MULTISTORE_CATALOG_MANAGE: 'multistore:catalog:manage',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -375,6 +382,37 @@ export const PERMISSION_CATALOG: Array<{
     module: 'reservations',
     description: 'Add guests to waitlist, notify, seat, or remove from queue',
   },
+  {
+    code: Permissions.CENTRAL_KITCHEN_READ,
+    name: 'View Central Kitchen',
+    module: 'central_kitchen',
+    description: 'View replenishment indents, commissary batch production, and stock transfers',
+  },
+  {
+    code: Permissions.CENTRAL_KITCHEN_MANAGE,
+    name: 'Manage Central Kitchen',
+    module: 'central_kitchen',
+    description: 'Create and dispatch indents, record production batches and quality checks',
+  },
+  {
+    code: Permissions.FRANCHISE_READ,
+    name: 'View Franchise Information',
+    module: 'franchise',
+    description: 'View franchise outlet models, royalty agreements, and billing settlements',
+  },
+  {
+    code: Permissions.FRANCHISE_MANAGE,
+    name: 'Manage Franchise Agreements',
+    module: 'franchise',
+    description:
+      'Configure franchise royalty rates, generate settlement invoices, and record payments',
+  },
+  {
+    code: Permissions.MULTISTORE_CATALOG_MANAGE,
+    name: 'Manage Multi-Store Catalog',
+    module: 'multistore',
+    description: 'Publish central menu items and configure outlet-specific price overrides',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -428,6 +466,10 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.RESERVATION_MANAGE,
     Permissions.WAITLIST_READ,
     Permissions.WAITLIST_MANAGE,
+    Permissions.CENTRAL_KITCHEN_READ,
+    Permissions.CENTRAL_KITCHEN_MANAGE,
+    Permissions.FRANCHISE_READ,
+    Permissions.MULTISTORE_CATALOG_MANAGE,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -478,6 +520,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.INVENTORY_MANAGE,
     Permissions.RECIPE_READ,
     Permissions.WASTE_MANAGE,
+    Permissions.CENTRAL_KITCHEN_READ,
+    Permissions.CENTRAL_KITCHEN_MANAGE,
   ],
   [SYSTEM_ROLE_SUPER_ADMIN]: Object.values(Permissions),
 };

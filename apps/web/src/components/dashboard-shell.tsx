@@ -21,6 +21,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Network,
   Printer,
   QrCode,
   ReceiptIndianRupee,
@@ -193,6 +194,12 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'settings',
     label: 'Settings',
     items: [
+      {
+        label: 'Multi-Store & Central Kitchen',
+        href: '/dashboard/multistore',
+        icon: Network,
+        roles: ALL_MANAGERS,
+      },
       {
         label: 'Outlets',
         href: '/dashboard/outlets',

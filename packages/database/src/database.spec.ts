@@ -22,6 +22,9 @@ test('TENANT_SCOPED_MODELS covers Milestone 1 and Phase 1-7 tenant-owned tables'
     'FoodWasteLog',
     'PrinterDevice',
     'ChannelIntegration',
+    'CentralKitchenIndent',
+    'ProductionBatch',
+    'FranchiseSettlement',
   ]) {
     assert.equal(TENANT_SCOPED_MODELS.has(model), true, `Missing ${model}`);
   }

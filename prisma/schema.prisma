@@ -368,6 +368,12 @@ model Tenant {
   reservations         Reservation[]
   waitlistEntries      WaitlistEntry[]
   paymentAttempts      PaymentAttempt[]
+  // Phase 6 Multi-Store, Central Kitchen & Franchise
+  centralKitchenIndents     CentralKitchenIndent[]
+  centralKitchenIndentItems CentralKitchenIndentItem[]
+  productionBatches         ProductionBatch[]
+  outletMenuOverrides       OutletMenuOverride[]
+  franchiseSettlements      FranchiseSettlement[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
   cashDrawerSessions   CashDrawerSession[]
@@ -416,6 +422,13 @@ model Outlet {
   tablePinEnabled       Boolean  @default(false) @map("table_pin_enabled")
   invoiceSeq            Int      @default(0) @map("invoice_seq")
   kotSeq                Int      @default(0) @map("kot_seq")
+  outletType            OutletType @default(STANDARD) @map("outlet_type")
+  franchiseModel        FranchiseModel @default(COCO) @map("franchise_model")
+  royaltyFeeBps         Int      @default(0) @map("royalty_fee_bps")
+  marketingFeeBps       Int      @default(0) @map("marketing_fee_bps")
+  franchiseeName        String?  @map("franchisee_name") @db.VarChar(120)
+  franchiseePhone       String?  @map("franchisee_phone") @db.VarChar(30)
+  franchiseeEmail       String?  @map("franchisee_email") @db.VarChar(255)
   isActive              Boolean  @default(true) @map("is_active")
   deletedAt             DateTime? @map("deleted_at") @db.Timestamptz()
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz()
@@ -458,6 +471,12 @@ model Outlet {
   communicationLogs    CommunicationLog[]
   reservations         Reservation[]
   waitlistEntries      WaitlistEntry[]
+  // Phase 6 Multi-Store, Central Kitchen & Franchise
+  requestedIndents     CentralKitchenIndent[]    @relation("RequestedIndents")
+  fulfillingIndents    CentralKitchenIndent[]    @relation("FulfillingIndents")
+  productionBatches    ProductionBatch[]
+  menuOverrides        OutletMenuOverride[]
+  franchiseSettlements FranchiseSettlement[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -803,6 +822,7 @@ model MenuItem {
   modifierGroups ModifierGroup[]
   orderItems     OrderItem[]
   recipe         Recipe?
+  outletOverrides OutletMenuOverride[]
 
   @@index([tenantId, outletId, categoryId, isActive, inStock, sortOrder])
   @@map("menu_items")
@@ -1599,6 +1619,8 @@ model InventoryItem {
   movements     StockMovement[]
   transferItems StockTransferItem[]
   recipeItems   RecipeItem[]
+  indentItems   CentralKitchenIndentItem[]
+  producedInBatches ProductionBatch[]
 
   @@unique([tenantId, sku])
   @@index([tenantId, name])
@@ -1725,6 +1747,7 @@ model Recipe {
   items             RecipeItem[]    @relation("RecipeParentItems")
   parentRecipeItems RecipeItem[]    @relation("SubRecipeItems")
   history           RecipeHistory[]
+  productionBatches ProductionBatch[]
 
   @@index([tenantId, outletId])
   @@map("recipes")
@@ -2338,4 +2361,178 @@ model WaitlistEntry {
   @@index([tenantId, guestPhone])
   @@map("waitlist_entries")
 }
+
+// ============================================================================
+// PHASE 6: MULTI-STORE, CENTRAL KITCHEN & FRANCHISE MANAGEMENT
+// ============================================================================
+
+enum OutletType {
+  STANDARD
+  CENTRAL_KITCHEN
+  DRIVE_THRU
+  FOOD_TRUCK
+  KIOSK
+}
+
+enum FranchiseModel {
+  COCO
+  FOFO
+  FOCO
+}
+
+enum IndentStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  IN_PRODUCTION
+  DISPATCHED
+  RECEIVED
+  REJECTED
+  CANCELLED
+}
+
+enum ProductionBatchStatus {
+  PLANNED
+  IN_PROGRESS
+  QUALITY_CHECK
+  COMPLETED
+  CANCELLED
+}
+
+enum FranchiseSettlementStatus {
+  PENDING
+  INVOICED
+  PAID
+  DISPUTED
+}
+
+model CentralKitchenIndent {
+  id                     String         @id @default(uuid()) @db.Uuid
+  tenantId               String         @map("tenant_id") @db.Uuid
+  indentNumber           String         @map("indent_number") @db.VarChar(50)
+  requestingOutletId     String         @map("requesting_outlet_id") @db.Uuid
+  centralKitchenOutletId String         @map("central_kitchen_outlet_id") @db.Uuid
+  status                 IndentStatus   @default(DRAFT)
+  requestedDeliveryDate  DateTime       @map("requested_delivery_date") @db.Date
+  dispatchedAt           DateTime?      @map("dispatched_at") @db.Timestamptz()
+  receivedAt             DateTime?      @map("received_at") @db.Timestamptz()
+  notes                  String?        @db.VarChar(500)
+  dispatchNotes          String?        @map("dispatch_notes") @db.VarChar(500)
+  totalEstimatedCostPaise BigInt        @default(0) @map("total_estimated_cost_paise")
+  createdById            String?        @map("created_by_id") @db.Uuid
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant                 Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requestingOutlet       Outlet         @relation("RequestedIndents", fields: [requestingOutletId], references: [id], onDelete: Cascade)
+  centralKitchenOutlet   Outlet         @relation("FulfillingIndents", fields: [centralKitchenOutletId], references: [id], onDelete: Cascade)
+  items                  CentralKitchenIndentItem[]
+
+  @@unique([tenantId, indentNumber])
+  @@index([tenantId, requestingOutletId, status])
+  @@index([tenantId, centralKitchenOutletId, status])
+  @@index([tenantId, requestedDeliveryDate])
+  @@map("central_kitchen_indents")
+}
+
+model CentralKitchenIndentItem {
+  id                String               @id @default(uuid()) @db.Uuid
+  tenantId          String               @map("tenant_id") @db.Uuid
+  indentId          String               @map("indent_id") @db.Uuid
+  inventoryItemId   String               @map("inventory_item_id") @db.Uuid
+  requestedQuantity Decimal              @map("requested_quantity") @db.Decimal(14, 3)
+  approvedQuantity  Decimal?             @map("approved_quantity") @db.Decimal(14, 3)
+  dispatchedQuantity Decimal?            @map("dispatched_quantity") @db.Decimal(14, 3)
+  receivedQuantity  Decimal?             @map("received_quantity") @db.Decimal(14, 3)
+  unitCostPaise     Int                  @default(0) @map("unit_cost_paise")
+  discrepancyReason String?              @map("discrepancy_reason") @db.VarChar(255)
+
+  tenant            Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  indent            CentralKitchenIndent @relation(fields: [indentId], references: [id], onDelete: Cascade)
+  inventoryItem     InventoryItem        @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, indentId])
+  @@index([tenantId, inventoryItemId])
+  @@map("central_kitchen_indent_items")
+}
+
+model ProductionBatch {
+  id                     String                @id @default(uuid()) @db.Uuid
+  tenantId               String                @map("tenant_id") @db.Uuid
+  outletId               String                @map("outlet_id") @db.Uuid
+  batchNumber            String                @map("batch_number") @db.VarChar(50)
+  recipeId               String?               @map("recipe_id") @db.Uuid
+  producedInventoryItemId String               @map("produced_inventory_item_id") @db.Uuid
+  targetQuantity         Decimal               @map("target_quantity") @db.Decimal(14, 3)
+  actualYield            Decimal?              @map("actual_yield") @db.Decimal(14, 3)
+  status                 ProductionBatchStatus @default(PLANNED)
+  startedAt              DateTime?             @map("started_at") @db.Timestamptz()
+  completedAt            DateTime?             @map("completed_at") @db.Timestamptz()
+  totalCostPaise         Int                   @default(0) @map("total_cost_paise")
+  qcNotes                String?               @map("qc_notes") @db.VarChar(500)
+  createdAt              DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt              DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant                 Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet                 Outlet                @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  recipe                 Recipe?               @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  producedInventoryItem  InventoryItem         @relation(fields: [producedInventoryItemId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, batchNumber])
+  @@index([tenantId, outletId, status])
+  @@index([tenantId, recipeId])
+  @@map("production_batches")
+}
+
+model OutletMenuOverride {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  outletId    String   @map("outlet_id") @db.Uuid
+  menuItemId  String   @map("menu_item_id") @db.Uuid
+  pricePaise  Int?     @map("price_paise")
+  isAvailable Boolean  @default(true) @map("is_available")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet      Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, outletId, menuItemId])
+  @@index([tenantId, outletId, isAvailable])
+  @@map("outlet_menu_overrides")
+}
+
+model FranchiseSettlement {
+  id               String                    @id @default(uuid()) @db.Uuid
+  tenantId         String                    @map("tenant_id") @db.Uuid
+  outletId         String                    @map("outlet_id") @db.Uuid
+  settlementNumber String                    @map("settlement_number") @db.VarChar(50)
+  periodStart      DateTime                  @map("period_start") @db.Date
+  periodEnd        DateTime                  @map("period_end") @db.Date
+  grossSalesPaise  BigInt                    @default(0) @map("gross_sales_paise")
+  netSalesPaise    BigInt                    @default(0) @map("net_sales_paise")
+  royaltyBps       Int                       @default(0) @map("royalty_bps")
+  royaltyFeePaise  Int                       @default(0) @map("royalty_fee_paise")
+  marketingBps     Int                       @default(0) @map("marketing_bps")
+  marketingFeePaise Int                      @default(0) @map("marketing_fee_paise")
+  techFeePaise     Int                       @default(0) @map("tech_fee_paise")
+  totalPayablePaise Int                      @default(0) @map("total_payable_paise")
+  paidPaise        Int                       @default(0) @map("paid_paise")
+  balancePaise     Int                       @default(0) @map("balance_paise")
+  status           FranchiseSettlementStatus @default(PENDING)
+  paidAt           DateTime?                 @map("paid_at") @db.Timestamptz()
+  notes            String?                   @db.VarChar(500)
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet           Outlet                    @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, settlementNumber])
+  @@index([tenantId, outletId, status])
+  @@index([tenantId, periodStart, periodEnd])
+  @@map("franchise_settlements")
+}
+
 
