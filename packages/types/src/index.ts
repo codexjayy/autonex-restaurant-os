@@ -57,6 +57,40 @@ export enum ChannelOrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export enum CommunicationChannel {
+  WHATSAPP = 'WHATSAPP',
+  SMS = 'SMS',
+  EMAIL = 'EMAIL',
+}
+
+export enum CommunicationType {
+  DIGITAL_RECEIPT = 'DIGITAL_RECEIPT',
+  ORDER_READY = 'ORDER_READY',
+  FEEDBACK_REQUEST = 'FEEDBACK_REQUEST',
+  LOYALTY_UPDATE = 'LOYALTY_UPDATE',
+  RESERVATION_CONFIRMATION = 'RESERVATION_CONFIRMATION',
+  STAFF_ALERT = 'STAFF_ALERT',
+}
+
+export enum CommunicationStatus {
+  QUEUED = 'QUEUED',
+  SENDING = 'SENDING',
+  SENT = 'SENT',
+  DELIVERED = 'DELIVERED',
+  READ = 'READ',
+  FAILED = 'FAILED',
+  OPTED_OUT = 'OPTED_OUT',
+}
+
+export enum CommunicationProviderType {
+  MOCK_SANDBOX = 'MOCK_SANDBOX',
+  WATI = 'WATI',
+  TWILIO = 'TWILIO',
+  MSG91 = 'MSG91',
+  META_CLOUD_API = 'META_CLOUD_API',
+  RESEND = 'RESEND',
+}
+
 export enum DeliveryStatus {
   PENDING = 'PENDING',
   PREPARING = 'PREPARING',

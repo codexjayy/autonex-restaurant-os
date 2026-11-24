@@ -78,6 +78,10 @@ export const TENANT_SCOPED_MODELS = new Set([
   'PrinterDevice',
   // Phase 4 Channels & Aggregators
   'ChannelIntegration',
+  // Phase 4B Customer Communication & WhatsApp
+  'CommunicationConfig',
+  'CommunicationLog',
+  'CustomerConsent',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

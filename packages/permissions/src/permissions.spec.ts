@@ -41,3 +41,12 @@ test('Phase 1 POS permissions (APPROVAL_MANAGE, TABLE_OPERATIONS, WASTE_MANAGE) 
   assert.equal(hasPermission(StaffRole.MANAGER, Permissions.WASTE_MANAGE), true);
   assert.equal(hasPermission(StaffRole.WAITER, Permissions.WASTE_MANAGE), false);
 });
+
+test('Phase 4B Communication permissions are properly mapped to roles', () => {
+  assert.equal(hasPermission(StaffRole.OWNER, Permissions.COMMUNICATION_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.COMMUNICATION_MANAGE), true);
+  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.COMMUNICATION_MANAGE), false);
+
+  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.COMMUNICATION_SEND), true);
+  assert.equal(hasPermission(StaffRole.WAITER, Permissions.COMMUNICATION_SEND), false);
+});

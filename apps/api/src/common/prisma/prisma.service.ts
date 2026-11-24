@@ -159,6 +159,21 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get channelIntegration() {
     return this.appClient.channelIntegration;
   }
+  get communicationConfig() {
+    return this.appClient.communicationConfig;
+  }
+  get communicationLog() {
+    return this.appClient.communicationLog;
+  }
+  get customerConsent() {
+    return this.appClient.customerConsent;
+  }
+  get subscription() {
+    return this.appClient.subscription;
+  }
+  get plan() {
+    return this.appClient.plan;
+  }
 
   get $transaction() {
     return this.appClient.$transaction.bind(this.appClient);

@@ -362,6 +362,9 @@ model Tenant {
   foodWasteLogs        FoodWasteLog[]
   printerDevices       PrinterDevice[]
   channelIntegrations  ChannelIntegration[]
+  communicationConfigs CommunicationConfig[]
+  communicationLogs    CommunicationLog[]
+  customerConsents     CustomerConsent[]
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
@@ -449,6 +452,8 @@ model Outlet {
   foodWasteLogs        FoodWasteLog[]
   printerDevices       PrinterDevice[]
   channelIntegrations  ChannelIntegration[]
+  communicationConfigs CommunicationConfig[]
+  communicationLogs    CommunicationLog[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -2113,5 +2118,115 @@ model ChannelIntegration {
   @@index([tenantId, outletId, isEnabled])
   @@map("channel_integrations")
 }
+
+enum CommunicationChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+}
+
+enum CommunicationType {
+  DIGITAL_RECEIPT
+  ORDER_READY
+  FEEDBACK_REQUEST
+  LOYALTY_UPDATE
+  RESERVATION_CONFIRMATION
+  STAFF_ALERT
+}
+
+enum CommunicationStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  OPTED_OUT
+}
+
+enum CommunicationProviderType {
+  MOCK_SANDBOX
+  WATI
+  TWILIO
+  MSG91
+  META_CLOUD_API
+  RESEND
+}
+
+model CommunicationConfig {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  tenantId            String                    @map("tenant_id") @db.Uuid
+  outletId            String?                   @map("outlet_id") @db.Uuid
+  provider            CommunicationProviderType @default(MOCK_SANDBOX)
+  isEnabled           Boolean                   @default(true) @map("is_enabled")
+  isSandbox           Boolean                   @default(true) @map("is_sandbox")
+  whatsappProvider    String?                   @map("whatsapp_provider") @db.VarChar(60)
+  smsProvider         String?                   @map("sms_provider") @db.VarChar(60)
+  emailProvider       String?                   @map("email_provider") @db.VarChar(60)
+  apiKey              String?                   @map("api_key") @db.VarChar(255)
+  apiEndpoint         String?                   @map("api_endpoint") @db.VarChar(255)
+  senderNumber        String?                   @map("sender_number") @db.VarChar(60)
+  templatesConfig     Json?                     @map("templates_config")
+  autoSendDigitalBill Boolean                   @default(true) @map("auto_send_digital_bill")
+  autoSendOrderReady  Boolean                   @default(true) @map("auto_send_order_ready")
+  autoSendFeedback    Boolean                   @default(false) @map("auto_send_feedback")
+  createdAt           DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet? @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, outletId])
+  @@index([tenantId, isEnabled])
+  @@map("communication_configs")
+}
+
+model CommunicationLog {
+  id                   String               @id @default(uuid()) @db.Uuid
+  tenantId             String               @map("tenant_id") @db.Uuid
+  outletId             String?              @map("outlet_id") @db.Uuid
+  channel              CommunicationChannel
+  type                 CommunicationType
+  recipientPhone       String?              @map("recipient_phone") @db.VarChar(30)
+  recipientPhoneMasked String               @map("recipient_phone_masked") @db.VarChar(30)
+  recipientEmail       String?              @map("recipient_email") @db.VarChar(160)
+  status               CommunicationStatus  @default(QUEUED)
+  templateName         String               @map("template_name") @db.VarChar(80)
+  messageBody          String               @map("message_body") @db.Text
+  providerMessageId    String?              @map("provider_message_id") @db.VarChar(120)
+  errorDetails         String?              @map("error_details") @db.VarChar(500)
+  metadataJson         Json?                @map("metadata_json")
+  sentAt               DateTime?            @map("sent_at") @db.Timestamptz()
+  deliveredAt          DateTime?            @map("delivered_at") @db.Timestamptz()
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet? @relation(fields: [outletId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@index([tenantId, recipientPhone])
+  @@map("communication_logs")
+}
+
+model CustomerConsent {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  phone         String    @db.VarChar(30)
+  whatsappOptIn Boolean   @default(true) @map("whatsapp_opt_in")
+  smsOptIn      Boolean   @default(true) @map("sms_opt_in")
+  optInSource   String    @default("QR_MENU") @map("opt_in_source") @db.VarChar(60)
+  optedOutAt    DateTime? @map("opted_out_at") @db.Timestamptz()
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, phone])
+  @@map("customer_consents")
+}
+
 
 

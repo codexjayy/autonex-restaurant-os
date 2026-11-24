@@ -19,6 +19,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Printer,
   QrCode,
   ReceiptIndianRupee,
@@ -213,6 +214,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Sales Channels',
         href: '/dashboard/settings/channels',
         icon: Globe,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Communication & WhatsApp',
+        href: '/dashboard/settings/communication',
+        icon: MessageSquare,
         roles: ALL_MANAGERS,
       },
       {

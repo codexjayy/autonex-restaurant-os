@@ -128,7 +128,10 @@ DECLARE
     'manager_approvals',
     'food_waste_logs',
     'printer_devices',
-    'channel_integrations'
+    'channel_integrations',
+    'communication_configs',
+    'communication_logs',
+    'customer_consents'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

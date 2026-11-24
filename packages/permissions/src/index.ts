@@ -47,6 +47,11 @@ export const Permissions = {
   // Phase 4: Channels & Aggregators
   CHANNEL_READ: 'channels:read',
   CHANNEL_MANAGE: 'channels:manage',
+
+  // Phase 4B: Customer Communication & WhatsApp
+  COMMUNICATION_READ: 'communication:read',
+  COMMUNICATION_SEND: 'communication:send',
+  COMMUNICATION_MANAGE: 'communication:manage',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -321,6 +326,25 @@ export const PERMISSION_CATALOG: Array<{
     module: 'channels',
     description: 'Configure and toggle aggregator integrations, webhooks, and channel pricing',
   },
+  {
+    code: Permissions.COMMUNICATION_READ,
+    name: 'View Communications',
+    module: 'communication',
+    description: 'Inspect WhatsApp/SMS delivery logs, message history, and templates',
+  },
+  {
+    code: Permissions.COMMUNICATION_SEND,
+    name: 'Send Customer Messages',
+    module: 'communication',
+    description: 'Trigger WhatsApp/SMS digital receipts, order-ready pings, and feedback requests',
+  },
+  {
+    code: Permissions.COMMUNICATION_MANAGE,
+    name: 'Manage Communication Integrations',
+    module: 'communication',
+    description:
+      'Configure WhatsApp BSPs (WATI, Twilio, MSG91, Meta), templates, and auto-dispatch rules',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -367,6 +391,9 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.DRAWER_KICK,
     Permissions.CHANNEL_READ,
     Permissions.CHANNEL_MANAGE,
+    Permissions.COMMUNICATION_READ,
+    Permissions.COMMUNICATION_SEND,
+    Permissions.COMMUNICATION_MANAGE,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -387,6 +414,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.TABLE_OPERATIONS,
     Permissions.PRINTER_READ,
     Permissions.DRAWER_KICK,
+    Permissions.COMMUNICATION_SEND,
   ],
   [StaffRole.WAITER]: [
     Permissions.USER_READ,
