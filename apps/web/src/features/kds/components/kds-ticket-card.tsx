@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Clock, Check, AlertTriangle, Flame } from 'lucide-react';
 import { Badge, Button, cn } from '@autonex/ui';
 import { KdsTicket } from '../types/kds.types';
-import { KitchenStatus } from '@autonex/shared';
+import { KitchenStatus, OrderChannel, getChannelBadgeStyle } from '@autonex/shared';
 
 export interface KdsTicketCardProps {
   ticket: KdsTicket;
@@ -47,6 +47,17 @@ export function KdsTicketCard({ ticket, onBumpTicket, onBumpItem, className }: K
               <Badge variant="outline" className="font-extrabold text-[11px] uppercase">
                 {ticket.orderType.replace('_', ' ')}
               </Badge>
+              {ticket.channel && ticket.channel !== OrderChannel.POS && (
+                <span
+                  className={cn(
+                    'px-2 py-0.5 rounded-md text-[10px] font-black uppercase border tracking-wider',
+                    getChannelBadgeStyle(ticket.channel).badgeBg,
+                    getChannelBadgeStyle(ticket.channel).borderColor,
+                  )}
+                >
+                  {getChannelBadgeStyle(ticket.channel).label}
+                </span>
+              )}
               {ticket.isExpedited && (
                 <Badge variant="destructive" className="font-black text-[10px] uppercase">
                   <Flame className="h-3 w-3 mr-0.5 fill-current" />

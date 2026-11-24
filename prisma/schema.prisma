@@ -80,6 +80,27 @@ enum OrderType {
   COUNTER
 }
 
+enum OrderChannel {
+  DINE_IN_QR
+  POS
+  DIRECT_ONLINE
+  ZOMATO
+  SWIGGY
+  ONDC
+  MAGICPIN
+}
+
+enum ChannelOrderStatus {
+  PLACED
+  ACCEPTED
+  REJECTED
+  PREPARING
+  READY_FOR_PICKUP
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
 enum DeliveryStatus {
   PENDING
   PREPARING
@@ -340,6 +361,7 @@ model Tenant {
   managerApprovals     ManagerApproval[]
   foodWasteLogs        FoodWasteLog[]
   printerDevices       PrinterDevice[]
+  channelIntegrations  ChannelIntegration[]
   paymentAttempts      PaymentAttempt[]
   paymentAllocations   PaymentAllocation[]
   refunds              Refund[]
@@ -426,6 +448,7 @@ model Outlet {
   managerApprovals     ManagerApproval[]
   foodWasteLogs        FoodWasteLog[]
   printerDevices       PrinterDevice[]
+  channelIntegrations  ChannelIntegration[]
   @@index([tenantId, isActive])
   @@map("outlets")
 }
@@ -952,6 +975,14 @@ model Order {
   isHeld               Boolean       @default(false) @map("is_held")
   holdReason           String?       @map("hold_reason") @db.VarChar(200)
   source               OrderSource
+  channel              OrderChannel  @default(POS) @map("channel")
+  channelOrderStatus   ChannelOrderStatus? @map("channel_order_status")
+  channelOrderId       String?       @map("channel_order_id") @db.VarChar(120)
+  channelCommissionPaise Int         @default(0) @map("channel_commission_paise")
+  channelGstOnCommissionPaise Int    @default(0) @map("channel_gst_on_commission_paise")
+  channelTcsPaise      Int           @default(0) @map("channel_tcs_paise")
+  channelNetPayoutPaise Int          @default(0) @map("channel_net_payout_paise")
+  prepTimeMinutes      Int?          @map("prep_time_minutes")
   kitchenStatus        KitchenStatus @default(NEW) @map("kitchen_status")
   idempotencyKey       String        @map("idempotency_key") @db.VarChar(120)
   subtotalPaise              Int           @map("subtotal_paise")
@@ -2057,4 +2088,30 @@ model PrinterDevice {
   @@index([tenantId, station])
   @@map("printer_devices")
 }
+
+model ChannelIntegration {
+  id                 String       @id @default(uuid()) @db.Uuid
+  tenantId           String       @map("tenant_id") @db.Uuid
+  outletId           String       @map("outlet_id") @db.Uuid
+  channel            OrderChannel
+  isEnabled          Boolean      @default(false) @map("is_enabled")
+  isSandbox          Boolean      @default(true) @map("is_sandbox")
+  merchantId         String?      @map("merchant_id") @db.VarChar(120)
+  apiKey             String?      @map("api_key") @db.VarChar(255)
+  webhookSecret      String?      @map("webhook_secret") @db.VarChar(255)
+  commissionRateBps  Int          @default(1800) @map("commission_rate_bps")
+  autoAcceptOrders   Boolean      @default(false) @map("auto_accept_orders")
+  defaultPrepMinutes Int          @default(20) @map("default_prep_minutes")
+  metadataJson       Json?        @map("metadata_json")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, outletId, channel])
+  @@index([tenantId, outletId, isEnabled])
+  @@map("channel_integrations")
+}
+
 

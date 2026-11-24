@@ -76,6 +76,8 @@ export const TENANT_SCOPED_MODELS = new Set([
   'FoodWasteLog',
   // Phase 3 Hardware & Printers
   'PrinterDevice',
+  // Phase 4 Channels & Aggregators
+  'ChannelIntegration',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

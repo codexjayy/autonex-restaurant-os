@@ -15,3 +15,4 @@ export * from './reports';
 export * from './table-operations';
 export * from './escpos';
 export * from './offline-sync';
+export * from './channels';

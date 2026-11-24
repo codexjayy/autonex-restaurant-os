@@ -156,6 +156,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get printerDevice() {
     return this.appClient.printerDevice;
   }
+  get channelIntegration() {
+    return this.appClient.channelIntegration;
+  }
 
   get $transaction() {
     return this.appClient.$transaction.bind(this.appClient);

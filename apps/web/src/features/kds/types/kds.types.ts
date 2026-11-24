@@ -1,4 +1,11 @@
-import { KitchenStation, KitchenStatus, OrderType, DietaryType } from '@autonex/shared';
+import {
+  KitchenStation,
+  KitchenStatus,
+  OrderType,
+  DietaryType,
+  OrderChannel,
+  ChannelOrderStatus,
+} from '@autonex/shared';
 
 export interface KdsTicketItem {
   id: string;
@@ -18,6 +25,10 @@ export interface KdsTicket {
   tokenNumber?: number;
   formattedToken?: string;
   status: KitchenStatus;
+  channel?: OrderChannel;
+  channelOrderId?: string;
+  channelOrderStatus?: ChannelOrderStatus;
+  prepTimeMinutes?: number;
   isExpedited?: boolean;
   createdAt: string;
   elapsedMinutes: number;

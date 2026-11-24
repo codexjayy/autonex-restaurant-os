@@ -36,6 +36,27 @@ export enum OrderType {
   COUNTER = 'COUNTER',
 }
 
+export enum OrderChannel {
+  DINE_IN_QR = 'DINE_IN_QR',
+  POS = 'POS',
+  DIRECT_ONLINE = 'DIRECT_ONLINE',
+  ZOMATO = 'ZOMATO',
+  SWIGGY = 'SWIGGY',
+  ONDC = 'ONDC',
+  MAGICPIN = 'MAGICPIN',
+}
+
+export enum ChannelOrderStatus {
+  PLACED = 'PLACED',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
+  PREPARING = 'PREPARING',
+  READY_FOR_PICKUP = 'READY_FOR_PICKUP',
+  DISPATCHED = 'DISPATCHED',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+}
+
 export enum DeliveryStatus {
   PENDING = 'PENDING',
   PREPARING = 'PREPARING',

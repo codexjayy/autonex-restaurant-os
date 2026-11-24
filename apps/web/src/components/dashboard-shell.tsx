@@ -14,6 +14,7 @@ import {
   ChevronDown,
   ConciergeBell,
   CreditCard,
+  Globe,
   HeartHandshake,
   LayoutDashboard,
   LogOut,
@@ -206,6 +207,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Printers & Hardware',
         href: '/dashboard/settings/printers',
         icon: Printer,
+        roles: ALL_MANAGERS,
+      },
+      {
+        label: 'Sales Channels',
+        href: '/dashboard/settings/channels',
+        icon: Globe,
         roles: ALL_MANAGERS,
       },
       {

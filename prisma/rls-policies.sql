@@ -127,7 +127,8 @@ DECLARE
     'daily_token_sequences',
     'manager_approvals',
     'food_waste_logs',
-    'printer_devices'
+    'printer_devices',
+    'channel_integrations'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

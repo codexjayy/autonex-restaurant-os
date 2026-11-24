@@ -43,6 +43,10 @@ export const Permissions = {
   PRINTER_READ: 'printers:read',
   PRINTER_MANAGE: 'printers:manage',
   DRAWER_KICK: 'drawer:kick',
+
+  // Phase 4: Channels & Aggregators
+  CHANNEL_READ: 'channels:read',
+  CHANNEL_MANAGE: 'channels:manage',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -305,6 +309,18 @@ export const PERMISSION_CATALOG: Array<{
     module: 'drawer',
     description: 'Trigger electronic cash drawer kick pulse with audit logging',
   },
+  {
+    code: Permissions.CHANNEL_READ,
+    name: 'View Sales Channels',
+    module: 'channels',
+    description: 'View online ordering and aggregator integrations (Zomato, Swiggy, ONDC)',
+  },
+  {
+    code: Permissions.CHANNEL_MANAGE,
+    name: 'Manage Sales Channels',
+    module: 'channels',
+    description: 'Configure and toggle aggregator integrations, webhooks, and channel pricing',
+  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -349,6 +365,8 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.PRINTER_READ,
     Permissions.PRINTER_MANAGE,
     Permissions.DRAWER_KICK,
+    Permissions.CHANNEL_READ,
+    Permissions.CHANNEL_MANAGE,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
