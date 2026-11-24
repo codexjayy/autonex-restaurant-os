@@ -108,3 +108,4 @@ ALTER TABLE "waitlist_entries" ADD CONSTRAINT "waitlist_entries_customer_id_fkey
 
 -- AddForeignKey
 ALTER TABLE "waitlist_entries" ADD CONSTRAINT "waitlist_entries_seated_table_id_fkey" FOREIGN KEY ("seated_table_id") REFERENCES "restaurant_tables"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+

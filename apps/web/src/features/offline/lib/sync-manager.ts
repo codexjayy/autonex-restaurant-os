@@ -223,6 +223,36 @@ class SyncManager {
     this.conflicts = [];
     this.emit();
   }
+
+  /**
+   * Hydrates client IndexedDB with server bootstrap snapshot
+   */
+  async hydrateBootstrap(outletId?: string): Promise<boolean> {
+    const targetOutlet = outletId ?? this.outletId;
+    if (!targetOutlet || !this.isOnline) return false;
+
+    try {
+      const res = await fetch(
+        `/api/v1/sync/bootstrap?outletId=${encodeURIComponent(targetOutlet)}`,
+        {
+          headers: {
+            ...(typeof window !== 'undefined' && localStorage.getItem('token')
+              ? { Authorization: `Bearer ${localStorage.getItem('token')}` }
+              : {}),
+          },
+        },
+      );
+      if (!res.ok) return false;
+      const data = await res.json();
+      await offlineDb.saveBootstrap(data);
+      this.lastSyncTime = new Date().toISOString();
+      this.emit();
+      return true;
+    } catch (err: any) {
+      console.warn('[SyncManager] Bootstrap snapshot hydration exception:', err?.message);
+      return false;
+    }
+  }
 }
 
 export const syncManager = new SyncManager();

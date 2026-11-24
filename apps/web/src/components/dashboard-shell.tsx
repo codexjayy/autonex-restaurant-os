@@ -34,7 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { SubscriptionBanner } from '@/components/subscription-banner';
-import { SyncStatusBadge } from '@/features/offline';
+import { OfflineBanner, SyncStatusBadge } from '@/features/offline';
 import {
   broadcastWorkspaceSync,
   clearStoredSession,
@@ -796,6 +796,7 @@ export function DashboardShell({
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <OfflineBanner outletId={activeOutletId} />
           <SubscriptionBanner />
           {children}
         </main>

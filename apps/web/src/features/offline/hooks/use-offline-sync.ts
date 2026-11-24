@@ -41,6 +41,8 @@ export function useOfflineSync(outletId?: string) {
     ...state,
     pendingCount,
     triggerSync: () => syncManager.triggerSync(),
+    hydrateBootstrap: (targetOutletId?: string) =>
+      syncManager.hydrateBootstrap(targetOutletId ?? outletId),
     enqueueAction: (
       type: OfflineMutationType,
       payload: Record<string, unknown>,
