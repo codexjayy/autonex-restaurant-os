@@ -11,13 +11,10 @@ Multi-tenant QR ordering, real-time Kitchen Display (KDS), and GST/UPI billing O
 ## Quick Start
 
 ```bash
-- cp .env.example .env && pnpm install
-- docker compose up -d postgres redis
-+ cp .env.example .env && pnpm install
-+ docker compose up -d postgres redis
-- pnpm db:generate && pnpm db:migrate && pnpm db:seed
-+ pnpm db:generate && pnpm db:deploy && pnpm db:seed
-  pnpm dev
+cp .env.example .env && pnpm install
+docker compose up -d postgres redis
+pnpm db:generate && pnpm db:deploy && pnpm db:seed
+pnpm dev
 ```
 
 For RLS role setup, Docker full-stack mode, and troubleshooting, see [setup.md](./setup.md) and [docs/architecture/system-architecture.md](./docs/architecture/system-architecture.md).

@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import QRCode from 'qrcode';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Ban,
   Check,
   CheckCircle2,
   Copy,
@@ -26,7 +28,9 @@ import {
   apiRequest,
   downloadProtectedPdf,
   getStoredSession,
+  getWorkspaceOverview,
   listOutlets,
+  subscribeRealtimeStream,
   subscribeWorkspaceSync,
 } from '@/lib/api-client';
 
@@ -199,14 +203,48 @@ function TableQrPreview({
   );
 }
 
+function getTableStatusMeta(status: string): { label: string; className: string } {
+  switch (status) {
+    case 'OCCUPIED':
+      return {
+        label: 'Occupied',
+        className: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+      };
+    case 'BILL_REQUESTED':
+      return {
+        label: 'Bill Requested',
+        className: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
+      };
+    case 'RESERVED':
+      return {
+        label: 'Reserved',
+        className: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200',
+      };
+    case 'AVAILABLE':
+    default:
+      return {
+        label: 'Available',
+        className: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+      };
+  }
+}
+
 export default function TablesAndQrPage() {
   const [tables, setTables] = useState<TableDto[]>([]);
   const [activeOutletName, setActiveOutletName] = useState<string>('');
+  const [currentRole, setCurrentRole] = useState<string>('');
+  const [planQuota, setPlanQuota] = useState<{
+    planName: string;
+    maxTables: number;
+    activeCount: number;
+  } | null>(null);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const canManageTables = currentRole === 'OWNER' || currentRole === 'MANAGER';
 
   // Add Table form
   const tableNumberInputRef = useRef<HTMLInputElement | null>(null);
@@ -247,18 +285,36 @@ export default function TablesAndQrPage() {
   const [confirmRotateTable, setConfirmRotateTable] = useState<TableDto | null>(null);
   const [rotatingQr, setRotatingQr] = useState(false);
 
+  const [confirmRevokeTable, setConfirmRevokeTable] = useState<TableDto | null>(null);
+  const [revokingQr, setRevokingQr] = useState(false);
+  const [regeneratingTableId, setRegeneratingTableId] = useState<string | null>(null);
+
   const loadTables = useCallback(async () => {
     setError(null);
+    const session = getStoredSession('tenant');
+    setCurrentRole(session?.user?.role ?? '');
+
     try {
-      const [tablesData, outlets] = await Promise.all([
+      const [tablesData, outlets, overview] = await Promise.all([
         apiRequest<TableDto[]>('/tables'),
         listOutlets().catch(() => []),
+        getWorkspaceOverview().catch(() => null),
       ]);
       setTables(tablesData);
 
-      const sessionOutletId = getStoredSession()?.user?.outletId;
+      const sessionOutletId = session?.user?.outletId;
       const activeOutlet = outlets.find((o) => o.id === sessionOutletId) ?? outlets[0] ?? null;
-      setActiveOutletName(activeOutlet?.name ?? '');
+      setActiveOutletName(activeOutlet?.name ?? overview?.activeOutlet?.name ?? '');
+
+      if (overview?.subscription && typeof overview.subscription.maxTables === 'number') {
+        setPlanQuota({
+          planName: overview.subscription.planName,
+          maxTables: overview.subscription.maxTables,
+          activeCount: tablesData.filter((t) => t.isActive).length,
+        });
+      } else {
+        setPlanQuota(null);
+      }
 
       setViewQrTable((prev) => (prev ? (tablesData.find((t) => t.id === prev.id) ?? null) : null));
     } catch (err) {
@@ -269,10 +325,25 @@ export default function TablesAndQrPage() {
   }, []);
 
   useEffect(() => {
-    loadTables();
-    return subscribeWorkspaceSync(() => {
+    void loadTables();
+    const unsubSync = subscribeWorkspaceSync(() => {
       void loadTables();
     });
+    const unsubRealtime = subscribeRealtimeStream('tenant', (event) => {
+      const normalizedType = event.type.toUpperCase();
+      if (
+        normalizedType.startsWith('TABLE') ||
+        normalizedType.startsWith('SESSION') ||
+        normalizedType.startsWith('BILL') ||
+        normalizedType.startsWith('ORDER')
+      ) {
+        void loadTables();
+      }
+    });
+    return () => {
+      unsubSync();
+      unsubRealtime();
+    };
   }, [loadTables]);
 
   const filteredTables = useMemo(() => {
@@ -284,6 +355,25 @@ export default function TablesAndQrPage() {
   const activeQrCount = useMemo(
     () => tables.filter((t) => t.isActive && t.activeQr).length,
     [tables],
+  );
+
+  const liveStatusCounts = useMemo(() => {
+    const activeTables = tables.filter((t) => t.isActive);
+    return {
+      active: activeTables.length,
+      available: activeTables.filter((t) => t.status === 'AVAILABLE').length,
+      occupied: activeTables.filter((t) => t.status === 'OCCUPIED').length,
+      billRequested: activeTables.filter((t) => t.status === 'BILL_REQUESTED').length,
+      reserved: activeTables.filter((t) => t.status === 'RESERVED').length,
+    };
+  }, [tables]);
+
+  const isAtTableLimit = useMemo(
+    () =>
+      planQuota !== null &&
+      planQuota.maxTables > 0 &&
+      liveStatusCounts.active >= planQuota.maxTables,
+    [planQuota, liveStatusCounts.active],
   );
 
   const sectionSuggestions = useMemo(() => {
@@ -515,6 +605,50 @@ export default function TablesAndQrPage() {
     }
   };
 
+  const handleConfirmRevokeQr = async () => {
+    if (!confirmRevokeTable) return;
+    setRevokingQr(true);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await apiRequest(`/tables/${confirmRevokeTable.id}/revoke-qr`, {
+        method: 'POST',
+      });
+      const targetNum = confirmRevokeTable.tableNumber;
+      const targetId = confirmRevokeTable.id;
+      setConfirmRevokeTable(null);
+      if (viewQrTable?.id === targetId) setViewQrTable(null);
+      setSuccessMessage(
+        `Revoked active QR token for Table "${targetNum}". Regenerate a fresh QR code when ready.`,
+      );
+      await loadTables();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to revoke QR token');
+      setConfirmRevokeTable(null);
+    } finally {
+      setRevokingQr(false);
+    }
+  };
+
+  const handleRegenerateQr = async (table: TableDto) => {
+    setRegeneratingTableId(table.id);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      const updated = await apiRequest<TableDto>(`/tables/${table.id}/rotate-qr`, {
+        method: 'POST',
+      });
+      setSuccessMessage(
+        `Generated new QR token v${updated.activeQr?.qrVersion ?? 1} for Table "${updated.tableNumber}".`,
+      );
+      await loadTables();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to regenerate QR code');
+    } finally {
+      setRegeneratingTableId(null);
+    }
+  };
+
   const handleCopyUrl = async (table: TableDto) => {
     if (!table.activeQr) return;
     try {
@@ -535,7 +669,7 @@ export default function TablesAndQrPage() {
       const anchor = document.createElement('a');
       const safeNum = table.tableNumber.replace(/[^a-zA-Z0-9_-]+/g, '-');
       anchor.href = pngUrl;
-      anchor.download = `autonex-table-${safeNum}-qr.png`;
+      anchor.download = `ordino-table-${safeNum}-qr.png`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -578,6 +712,17 @@ export default function TablesAndQrPage() {
       const safeLabel = table.label ? escapeHtml(table.label) : '';
       const safeVersion = escapeHtml(String(table.activeQr.qrVersion));
 
+      let printed = false;
+      const triggerPrint = () => {
+        if (printed) return;
+        printed = true;
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => iframe.remove(), 1500);
+      };
+
+      iframe.onload = triggerPrint;
+
       doc.open();
       doc.write(`<!DOCTYPE html>
 <html>
@@ -607,11 +752,7 @@ export default function TablesAndQrPage() {
 </html>`);
       doc.close();
 
-      iframe.onload = () => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => iframe.remove(), 1500);
-      };
+      setTimeout(triggerPrint, 250);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to print QR sticker');
     }
@@ -622,7 +763,7 @@ export default function TablesAndQrPage() {
     setError(null);
     setSuccessMessage(null);
     try {
-      await downloadProtectedPdf('/tables/qr-pdf/bulk', 'autonex-all-table-qr-codes.pdf');
+      await downloadProtectedPdf('/tables/qr-pdf/bulk', 'ordino-all-table-qr-codes.pdf');
       setSuccessMessage('Downloaded printable All Table QR Codes PDF sticker sheet.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Bulk PDF generation failed');
@@ -666,7 +807,11 @@ export default function TablesAndQrPage() {
 
       {/* Create Table + Bulk Print Control Card */}
       <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 ${
+            canManageTables ? 'mb-4 border-b border-slate-100 pb-3.5' : ''
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-sm font-semibold text-slate-900">
               {activeOutletName ? `${activeOutletName} Tables` : 'Outlet Tables'}
@@ -674,6 +819,30 @@ export default function TablesAndQrPage() {
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
               {tables.length} {tables.length === 1 ? 'table' : 'tables'} · {activeQrCount} active QR
             </span>
+            {tables.length > 0 && (
+              <span
+                data-testid="tables-live-status-summary"
+                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+              >
+                {liveStatusCounts.available} available · {liveStatusCounts.occupied} occupied
+                {liveStatusCounts.billRequested > 0
+                  ? ` · ${liveStatusCounts.billRequested} bill req`
+                  : ''}
+                {liveStatusCounts.reserved > 0 ? ` · ${liveStatusCounts.reserved} reserved` : ''}
+              </span>
+            )}
+            {planQuota && (
+              <span
+                data-testid="table-quota-pill"
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  isAtTableLimit
+                    ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                    : 'bg-orange-50 text-orange-700'
+                }`}
+              >
+                {liveStatusCounts.active} / {planQuota.maxTables} active ({planQuota.planName})
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -696,32 +865,64 @@ export default function TablesAndQrPage() {
               </div>
             )}
 
-            <button
-              type="button"
-              data-testid="open-batch-add-btn"
-              onClick={() => {
-                setBatchError(null);
-                setBatchStart(String(tables.length + 1));
-                setBatchModalOpen(true);
-              }}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Multiple
-            </button>
+            {canManageTables && (
+              <>
+                <button
+                  type="button"
+                  data-testid="open-batch-add-btn"
+                  disabled={isAtTableLimit}
+                  onClick={() => {
+                    setBatchError(null);
+                    setBatchStart(String(tables.length + 1));
+                    setBatchModalOpen(true);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Multiple
+                </button>
 
-            <button
-              type="button"
-              data-testid="bulk-qr-pdf-btn"
-              onClick={handleBulkPdfDownload}
-              disabled={downloadingBulkPdf || activeQrCount === 0}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-40"
-            >
-              <Download className="h-4 w-4" />
-              {downloadingBulkPdf ? 'Generating PDF...' : 'Generate All Table QR Codes (PDF)'}
-            </button>
+                <button
+                  type="button"
+                  data-testid="bulk-qr-pdf-btn"
+                  onClick={handleBulkPdfDownload}
+                  disabled={downloadingBulkPdf || activeQrCount === 0}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Download className="h-4 w-4" />
+                  {downloadingBulkPdf ? 'Generating PDF...' : 'Generate All Table QR Codes (PDF)'}
+                </button>
+              </>
+            )}
           </div>
         </div>
+
+        {!canManageTables && (
+          <p className="mt-2 text-xs text-slate-500">
+            Floor staff view: you can monitor live table status, copy links, and print QR stickers.
+            Contact a Manager or Owner to add, edit, or rotate table QRs.
+          </p>
+        )}
+
+        {canManageTables && isAtTableLimit && planQuota && (
+          <div
+            data-testid="table-quota-banner"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+          >
+            <span>
+              Plan limit reached: <strong>{planQuota.planName}</strong> allows up to{' '}
+              <strong>{planQuota.maxTables}</strong> active tables ({liveStatusCounts.active}/
+              {planQuota.maxTables} used). Upgrade your plan or mark an unused table Inactive to add
+              more.
+            </span>
+            <Link
+              href="/dashboard/plan"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+            >
+              Upgrade Plan
+            </Link>
+          </div>
+        )}
 
         <datalist id="tables-floor-sections">
           {sectionSuggestions.map((sec) => (
@@ -729,93 +930,95 @@ export default function TablesAndQrPage() {
           ))}
         </datalist>
 
-        <form
-          onSubmit={handleCreateTable}
-          noValidate
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(105px,130px)_minmax(140px,1fr)_minmax(140px,1fr)_90px_auto] lg:items-end"
-        >
-          <div>
-            <label
-              htmlFor="new-table-number"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Table No.
-            </label>
-            <input
-              id="new-table-number"
-              ref={tableNumberInputRef}
-              value={tableNumber}
-              onChange={(e) => setTableNumber(e.target.value)}
-              placeholder="e.g. T7"
-              maxLength={20}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="new-table-label"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Label (optional)
-            </label>
-            <input
-              id="new-table-label"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="e.g. Window Corner"
-              maxLength={60}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="new-table-section"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Floor / Section
-            </label>
-            <input
-              id="new-table-section"
-              list="tables-floor-sections"
-              value={floorSection}
-              onChange={(e) => setFloorSection(e.target.value)}
-              placeholder="e.g. Main Hall, Patio"
-              maxLength={60}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="new-table-seats"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Seats
-            </label>
-            <input
-              id="new-table-seats"
-              type="number"
-              min={1}
-              max={50}
-              step={1}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={creating}
-            data-testid="add-table-btn"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60 sm:col-span-2 lg:col-span-1"
+        {canManageTables && (
+          <form
+            onSubmit={handleCreateTable}
+            noValidate
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(105px,130px)_minmax(140px,1fr)_minmax(140px,1fr)_90px_auto] lg:items-end"
           >
-            <Plus className="h-4 w-4" />
-            {creating ? 'Adding...' : 'Add Table'}
-          </button>
-        </form>
+            <div>
+              <label
+                htmlFor="new-table-number"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Table No.
+              </label>
+              <input
+                id="new-table-number"
+                ref={tableNumberInputRef}
+                value={tableNumber}
+                onChange={(e) => setTableNumber(e.target.value)}
+                placeholder="e.g. T7"
+                maxLength={20}
+                className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-table-label"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Label (optional)
+              </label>
+              <input
+                id="new-table-label"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g. Window Corner"
+                maxLength={60}
+                className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-table-section"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Floor / Section
+              </label>
+              <input
+                id="new-table-section"
+                list="tables-floor-sections"
+                value={floorSection}
+                onChange={(e) => setFloorSection(e.target.value)}
+                placeholder="e.g. Main Hall, Patio"
+                maxLength={60}
+                className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-table-seats"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Seats
+              </label>
+              <input
+                id="new-table-seats"
+                type="number"
+                min={1}
+                max={50}
+                step={1}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={creating || isAtTableLimit}
+              data-testid="add-table-btn"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-60 sm:col-span-2 lg:col-span-1"
+            >
+              <Plus className="h-4 w-4" />
+              {creating ? 'Adding...' : 'Add Table'}
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Tables Card Grid / Empty State */}
@@ -838,14 +1041,16 @@ export default function TablesAndQrPage() {
             Add your dining tables above (for example T1, T2, Patio-1) to generate permanent
             scannable QR codes and printable sticker PDFs.
           </p>
-          <button
-            type="button"
-            onClick={() => tableNumberInputRef.current?.focus()}
-            className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" />
-            Add Your First Table
-          </button>
+          {canManageTables && (
+            <button
+              type="button"
+              onClick={() => tableNumberInputRef.current?.focus()}
+              className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" />
+              Add Your First Table
+            </button>
+          )}
         </div>
       ) : filteredTables.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -853,159 +1058,205 @@ export default function TablesAndQrPage() {
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredTables.map((table) => (
-            <div
-              key={table.id}
-              data-testid={`table-card-${table.tableNumber}`}
-              className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition ${
-                table.isActive
-                  ? 'border-slate-200 hover:border-slate-300'
-                  : 'border-slate-200 bg-slate-50/60 opacity-80'
-              }`}
-            >
-              {/* Card Header */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-bold text-slate-900">Table {table.tableNumber}</h3>
-                    {table.activeQr && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                        v{table.activeQr.qrVersion}
+          {filteredTables.map((table) => {
+            const liveStatus = getTableStatusMeta(table.status);
+            return (
+              <div
+                key={table.id}
+                data-testid={`table-card-${table.tableNumber}`}
+                className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition ${
+                  table.isActive
+                    ? 'border-slate-200 hover:border-slate-300'
+                    : 'border-slate-200 bg-slate-50/60 opacity-80'
+                }`}
+              >
+                {/* Card Header */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        Table {table.tableNumber}
+                      </h3>
+                      {table.activeQr && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                          v{table.activeQr.qrVersion}
+                        </span>
+                      )}
+                      {table.isActive && (
+                        <span
+                          data-testid={`table-status-badge-${table.tableNumber}`}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${liveStatus.className}`}
+                        >
+                          {liveStatus.label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      {table.floorSection && (
+                        <span className="rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
+                          {table.floorSection}
+                        </span>
+                      )}
+                      {table.label && (
+                        <span className="truncate font-medium text-slate-700">{table.label}</span>
+                      )}
+                      {table.label && <span aria-hidden="true">•</span>}
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5 text-slate-400" />
+                        {table.capacity} {table.capacity === 1 ? 'seat' : 'seats'}
                       </span>
-                    )}
+                    </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    {table.floorSection && (
-                      <span className="rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">
-                        {table.floorSection}
-                      </span>
-                    )}
-                    {table.label && (
-                      <span className="truncate font-medium text-slate-700">{table.label}</span>
-                    )}
-                    {table.label && <span aria-hidden="true">•</span>}
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5 text-slate-400" />
-                      {table.capacity} {table.capacity === 1 ? 'seat' : 'seats'}
+
+                  {canManageTables ? (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(table)}
+                      title="Toggle active status"
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
+                        table.isActive
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100'
+                          : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                      }`}
+                    >
+                      {table.isActive ? 'Active' : 'Inactive'}
+                    </button>
+                  ) : (
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        table.isActive
+                          ? 'bg-slate-100 text-slate-700'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {table.isActive ? 'Active' : 'Inactive'}
                     </span>
-                  </div>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleToggleActive(table)}
-                  title="Toggle active status"
-                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
-                    table.isActive
-                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100'
-                      : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                  }`}
-                >
-                  {table.isActive ? 'Active' : 'Inactive'}
-                </button>
-              </div>
-
-              {/* Permanent QR Preview */}
-              <div className="my-4 flex flex-col items-center rounded-xl border border-slate-100 bg-slate-50/70 py-3.5">
-                {table.activeQr ? (
-                  <>
-                    <TableQrPreview
-                      qrUrl={table.activeQr.qrUrl}
-                      tableNumber={table.tableNumber}
-                      onClick={() => setViewQrTable(table)}
-                    />
-                    <span className="mt-2 text-[11px] font-medium text-slate-500">
-                      Permanent QR URL • Auto-syncs menu
-                    </span>
-                  </>
-                ) : (
-                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-center text-xs text-slate-500">
-                    <QrCode className="mb-1 h-5 w-5 text-slate-400" />
-                    QR Revoked
-                  </div>
-                )}
-              </div>
-
-              {/* Primary QR Action Row */}
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <button
-                  type="button"
-                  disabled={!table.activeQr}
-                  onClick={() => setViewQrTable(table)}
-                  aria-label={`View QR for Table ${table.tableNumber}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <QrCode className="h-3.5 w-3.5 text-orange-600" />
-                  View QR
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!table.activeQr || downloadingTableId === table.id}
-                  onClick={() => void handleDownloadQrPng(table)}
-                  aria-label={`Download QR for Table ${table.tableNumber}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-600" />
-                  {downloadingTableId === table.id ? '...' : 'Download'}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!table.activeQr}
-                  onClick={() => void handlePrintQr(table)}
-                  aria-label={`Print QR for Table ${table.tableNumber}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <Printer className="h-3.5 w-3.5 text-slate-600" />
-                  Print QR
-                </button>
-              </div>
-
-              {/* Table Management Footer */}
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
-                <button
-                  type="button"
-                  disabled={!table.activeQr}
-                  onClick={() => void handleCopyUrl(table)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
-                >
-                  {copiedId === table.id ? (
+                {/* Permanent QR Preview */}
+                <div className="my-4 flex flex-col items-center rounded-xl border border-slate-100 bg-slate-50/70 py-3.5">
+                  {table.activeQr ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-emerald-700">Copied</span>
+                      <TableQrPreview
+                        qrUrl={table.activeQr.qrUrl}
+                        tableNumber={table.tableNumber}
+                        onClick={() => setViewQrTable(table)}
+                      />
+                      <span className="mt-2 text-[11px] font-medium text-slate-500">
+                        Permanent QR URL • Auto-syncs menu
+                      </span>
                     </>
                   ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>Copy Link</span>
-                    </>
+                    <div className="flex h-36 w-44 flex-col items-center justify-center rounded-xl border border-dashed border-amber-300 bg-white px-3 text-center">
+                      <Ban className="mb-1.5 h-5 w-5 text-amber-600" />
+                      <span className="text-xs font-semibold text-slate-800">QR Revoked</span>
+                      <span className="mt-0.5 text-[11px] text-slate-500">
+                        Scans blocked until regenerated
+                      </span>
+                      {canManageTables && (
+                        <button
+                          type="button"
+                          disabled={regeneratingTableId === table.id}
+                          data-testid={`regenerate-qr-btn-${table.tableNumber}`}
+                          onClick={() => void handleRegenerateQr(table)}
+                          className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${
+                              regeneratingTableId === table.id ? 'animate-spin' : ''
+                            }`}
+                          />
+                          {regeneratingTableId === table.id ? 'Generating...' : 'Regenerate QR'}
+                        </button>
+                      )}
+                    </div>
                   )}
-                </button>
+                </div>
 
-                <div className="flex items-center gap-1.5">
+                {/* Primary QR Action Row */}
+                <div className="grid grid-cols-3 gap-2 text-xs">
                   <button
                     type="button"
-                    onClick={() => openEditModal(table)}
-                    aria-label={`Edit Table ${table.tableNumber}`}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-100"
+                    disabled={!table.activeQr}
+                    onClick={() => setViewQrTable(table)}
+                    aria-label={`View QR for Table ${table.tableNumber}`}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit
+                    <QrCode className="h-3.5 w-3.5 text-orange-600" />
+                    View QR
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => setConfirmDeleteTable(table)}
-                    aria-label={`Delete Table ${table.tableNumber}`}
-                    className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 font-semibold text-rose-600 transition hover:bg-rose-50"
+                    disabled={!table.activeQr || downloadingTableId === table.id}
+                    onClick={() => void handleDownloadQrPng(table)}
+                    aria-label={`Download QR for Table ${table.tableNumber}`}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
+                    <Download className="h-3.5 w-3.5 text-slate-600" />
+                    {downloadingTableId === table.id ? '...' : 'Download'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!table.activeQr}
+                    onClick={() => void handlePrintQr(table)}
+                    aria-label={`Print QR for Table ${table.tableNumber}`}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-slate-600" />
+                    Print QR
                   </button>
                 </div>
+
+                {/* Table Management Footer */}
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+                  <button
+                    type="button"
+                    disabled={!table.activeQr}
+                    onClick={() => void handleCopyUrl(table)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+                  >
+                    {copiedId === table.id ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
+                  </button>
+
+                  {canManageTables && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(table)}
+                        aria-label={`Edit Table ${table.tableNumber}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-100"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteTable(table)}
+                        aria-label={`Delete Table ${table.tableNumber}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1 font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1066,19 +1317,21 @@ export default function TablesAndQrPage() {
                 <Download className="h-4 w-4" />
                 Download PNG
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadProtectedPdf(
-                    `/tables/${viewQrTable.id}/qr-pdf`,
-                    `autonex-table-${viewQrTable.tableNumber}-qr.pdf`,
-                  ).catch((err) => setError(err instanceof Error ? err.message : 'PDF failed'))
-                }
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2.5 font-semibold text-white shadow-sm hover:bg-slate-800"
-              >
-                <FileDown className="h-4 w-4" />
-                Download PDF
-              </button>
+              {canManageTables && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadProtectedPdf(
+                      `/tables/${viewQrTable.id}/qr-pdf`,
+                      `ordino-table-${viewQrTable.tableNumber}-qr.pdf`,
+                    ).catch((err) => setError(err instanceof Error ? err.message : 'PDF failed'))
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2.5 font-semibold text-white shadow-sm hover:bg-slate-800"
+                >
+                  <FileDown className="h-4 w-4" />
+                  Download PDF
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void handlePrintQr(viewQrTable)}
@@ -1098,7 +1351,7 @@ export default function TablesAndQrPage() {
               </a>
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
               <button
                 type="button"
                 onClick={() => void handleCopyUrl(viewQrTable)}
@@ -1108,14 +1361,28 @@ export default function TablesAndQrPage() {
                 {copiedId === viewQrTable.id ? 'Copied Link!' : 'Copy QR Link'}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setConfirmRotateTable(viewQrTable)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Rotate QR Token
-              </button>
+              {canManageTables && (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    data-testid="open-revoke-qr-btn"
+                    onClick={() => setConfirmRevokeTable(viewQrTable)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:text-rose-800"
+                  >
+                    <Ban className="h-3.5 w-3.5" />
+                    Revoke QR
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="open-rotate-qr-btn"
+                    onClick={() => setConfirmRotateTable(viewQrTable)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Rotate QR Token
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1329,6 +1596,56 @@ export default function TablesAndQrPage() {
                 className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
               >
                 {rotatingQr ? 'Rotating...' : 'Rotate QR Token'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Revoke QR Confirmation Modal */}
+      {confirmRevokeTable && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <Ban className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Revoke QR Token for Table {confirmRevokeTable.tableNumber}?
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  All existing printed QR stickers for Table{' '}
+                  <span className="font-semibold text-slate-900">
+                    {confirmRevokeTable.tableNumber}
+                  </span>{' '}
+                  will stop accepting guest scans immediately. You can regenerate a fresh QR code
+                  later from the table card.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={revokingQr}
+                onClick={() => setConfirmRevokeTable(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={revokingQr}
+                data-testid="confirm-revoke-qr-btn"
+                onClick={() => void handleConfirmRevokeQr()}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {revokingQr ? 'Revoking...' : 'Confirm Revoke QR'}
               </button>
             </div>
           </div>

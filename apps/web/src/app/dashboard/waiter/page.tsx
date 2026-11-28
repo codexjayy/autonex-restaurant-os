@@ -74,7 +74,7 @@ const DEFAULT_MENU_ITEMS: PosMenuItem[] = [
   },
 ];
 
-export default function WaiterFloorPage() {
+function WaiterFloorContent() {
   const searchParams = useSearchParams();
   const urlTableId = searchParams.get('tableId');
   const urlTableNumber = searchParams.get('tableNumber');
@@ -164,5 +164,19 @@ export default function WaiterFloorPage() {
         />
       </div>
     </div>
+  );
+}
+
+export default function WaiterFloorPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-6 text-sm text-muted-foreground">
+          Loading waiter floor...
+        </div>
+      }
+    >
+      <WaiterFloorContent />
+    </React.Suspense>
   );
 }

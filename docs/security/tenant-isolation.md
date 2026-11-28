@@ -14,7 +14,7 @@ AutoNex Restaurant OS uses **defense-in-depth multi-tenant isolation** so a bug 
 
 ## Layer 2: Application-Layer Prisma Query Guard (`@autonex/database`)
 
-- `TENANT_SCOPED_MODELS` in `packages/database/src/tenant-guard.ts` covers all 29 tenant-owned Prisma models plus special rules for `Tenant` and `Role`.
+- `TENANT_SCOPED_MODELS` in `packages/database/src/tenant-guard.ts` covers all 67 tenant-owned Prisma models plus special rules for `Tenant` and `Role`.
 - `createTenantScopedExtension(tenantId)` binds `applyTenantQueryGuard()` onto the transaction client inside `PrismaService.runInTenantTx()`:
   - Validates `tenantId` is a valid UUID (`TENANT_CONTEXT_MISSING`).
   - Automatically injects `tenantId` on scoped reads/updates/deletes and writes.

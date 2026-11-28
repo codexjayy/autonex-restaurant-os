@@ -496,4 +496,172 @@ describe('Milestone 1 Security, RBAC, Isolation & Onboarding Foundation', () => 
     expect(result).toEqual({ queued: false });
     expect(addMock).not.toHaveBeenCalled();
   });
+
+  it('supports Step 3 onboarding save-and-resume progression and outlet profile updates', async () => {
+    const txMock = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: tenantIdA,
+          name: 'Gujarat Thali House',
+          slug: 'gujarat-thali',
+          status: TenantStatus.PENDING_APPROVAL,
+          settings: {
+            currency: 'INR',
+            locale: 'en-IN',
+            defaultTimezone: 'Asia/Kolkata',
+            onboardingCompleted: false,
+            onboardingStep: 1,
+          },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      tenantSettings: {
+        upsert: jest.fn().mockResolvedValue({
+          onboardingStep: 3,
+          onboardingCompleted: true,
+        }),
+      },
+      outlet: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: outletIdA1,
+          tenantId: tenantIdA,
+          name: 'CG Road Branch',
+          contactPhone: '+919825012345',
+          gstRateBps: 500,
+          taxMode: 'EXCLUSIVE',
+          roundOffEnabled: true,
+          requireWaiterApproval: false,
+          tablePinEnabled: false,
+        }),
+        update: jest.fn().mockImplementation(async ({ data }) => ({
+          id: outletIdA1,
+          ...data,
+        })),
+      },
+      outletSettings: {
+        upsert: jest.fn().mockResolvedValue({}),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+    };
+
+    const prismaMock = {
+      runInTenantTx: jest
+        .fn()
+        .mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
+    } as unknown as PrismaService;
+
+    const tenancyService = new TenancyService(prismaMock, new TenantContextService());
+    const ownerPrincipal = {
+      userId: userIdA,
+      tenantId: tenantIdA,
+      outletId: outletIdA1,
+      role: StaffRole.OWNER,
+      isSuperAdmin: false,
+      tenantStatus: TenantStatus.PENDING_APPROVAL,
+    };
+
+    await tenancyService.updateCurrentTenant(ownerPrincipal, {
+      onboardingStep: 2,
+    });
+    expect(txMock.tenantSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ onboardingStep: 2 }),
+      }),
+    );
+
+    const updatedOutlet = await tenancyService.updateOutletProfile(ownerPrincipal, {
+      contactPhone: '+919825099887',
+      address: 'CG Road, Ahmedabad',
+      gstin: '24ABCDE1234F1Z5',
+      gstRateBps: 500,
+    });
+    expect(updatedOutlet.contactPhone).toBe('+919825099887');
+    expect(updatedOutlet.gstin).toBe('24ABCDE1234F1Z5');
+
+    await tenancyService.updateCurrentTenant(ownerPrincipal, {
+      onboardingStep: 3,
+      onboardingCompleted: true,
+    });
+    expect(txMock.tenantSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ onboardingStep: 3, onboardingCompleted: true }),
+      }),
+    );
+  });
+
+  it('enforces Step 4 profile & settings RBAC permissions and cross-tenant outlet protection', async () => {
+    const guard = new PermissionsGuard(new Reflector());
+
+    // Non-owner (MANAGER, WAITER) cannot mutate tenant defaults (TENANT_UPDATE)
+    expect(() =>
+      guard.canActivate(
+        makeExecutionContext(
+          { [PERMISSIONS_KEY]: [Permissions.TENANT_UPDATE] },
+          {
+            userId: userIdA,
+            tenantId: tenantIdA,
+            outletId: outletIdA1,
+            role: StaffRole.MANAGER,
+            isSuperAdmin: false,
+          },
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+
+    // WAITER cannot mutate outlet profile/settings (OUTLET_UPDATE)
+    expect(() =>
+      guard.canActivate(
+        makeExecutionContext(
+          { [PERMISSIONS_KEY]: [Permissions.OUTLET_UPDATE] },
+          {
+            userId: userIdA,
+            tenantId: tenantIdA,
+            outletId: outletIdA1,
+            role: StaffRole.WAITER,
+            isSuperAdmin: false,
+          },
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+
+    // Missing tenantId throws ForbiddenException on updateOutletById
+    const txMock = {
+      outlet: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+    };
+    const prismaMock = {
+      runInTenantTx: jest
+        .fn()
+        .mockImplementation(async (fn: (tx: typeof txMock) => unknown) => fn(txMock)),
+    } as unknown as PrismaService;
+    const tenancyService = new TenancyService(prismaMock, new TenantContextService());
+
+    await expect(
+      tenancyService.updateOutletById(
+        {
+          userId: userIdA,
+          role: StaffRole.OWNER,
+          isSuperAdmin: false,
+        },
+        outletIdA1,
+        { name: 'Updated Branch' },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    // Cross-tenant / non-existent outlet returns NotFoundException inside scoped runInTenantTx
+    await expect(
+      tenancyService.updateOutletById(
+        {
+          userId: userIdA,
+          tenantId: tenantIdA,
+          outletId: outletIdA1,
+          role: StaffRole.OWNER,
+          isSuperAdmin: false,
+        },
+        outletIdA2,
+        { name: 'Cross Tenant Attempt' },
+      ),
+    ).rejects.toThrow('Outlet not found.');
+  });
 });

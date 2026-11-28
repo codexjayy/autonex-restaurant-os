@@ -20,6 +20,7 @@ export interface TransferTableParams {
   fromTableId: string;
   toTableId: string;
   staffMembershipId: string;
+  staffUserId?: string;
   reason?: string;
   managerPin?: string;
 }
@@ -30,6 +31,7 @@ export interface MergeTablesParams {
   sourceTableIds: string[];
   targetTableId: string;
   staffMembershipId: string;
+  staffUserId?: string;
   reason?: string;
   managerPin?: string;
 }
@@ -44,13 +46,35 @@ export class TableOperationsService {
     private readonly managerApproval: ManagerApprovalService,
   ) {}
 
+  private async resolveActorUserId(
+    tx: any,
+    staffUserId: string | undefined,
+    staffMembershipId: string,
+    outletId: string,
+  ): Promise<string> {
+    if (staffUserId) return staffUserId;
+    const member = await tx.membership?.findFirst?.({
+      where: { id: staffMembershipId, outletId },
+      select: { userId: true },
+    });
+    return member?.userId ?? staffMembershipId;
+  }
+
   /**
    * Transfers an active dining session from one table to another.
    * Atomically updates session table association, table statuses, audit logs, and notifies KDS.
    */
   async transferTable(params: TransferTableParams) {
-    const { tenantId, outletId, fromTableId, toTableId, staffMembershipId, reason, managerPin } =
-      params;
+    const {
+      tenantId,
+      outletId,
+      fromTableId,
+      toTableId,
+      staffMembershipId,
+      staffUserId,
+      reason,
+      managerPin,
+    } = params;
 
     // Optional manager PIN verification if provided
     let approvalId: string | undefined;
@@ -67,134 +91,147 @@ export class TableOperationsService {
       approvalId = approval.approvalId;
     }
 
-    const [fromTable, toTable] = await Promise.all([
-      this.prisma.restaurantTable.findFirst({
-        where: { id: fromTableId, tenantId, outletId },
-      }),
-      this.prisma.restaurantTable.findFirst({
-        where: { id: toTableId, tenantId, outletId },
-      }),
-    ]);
+    const { fromTable, toTable, activeSession, updatedSession } = await this.prisma.runInTenantTx(
+      async (tx) => {
+        const [fromTbl, toTbl] = await Promise.all([
+          tx.restaurantTable.findFirst({
+            where: { id: fromTableId, tenantId, outletId },
+          }),
+          tx.restaurantTable.findFirst({
+            where: { id: toTableId, tenantId, outletId },
+          }),
+        ]);
 
-    if (!fromTable) {
-      throw new NotFoundException({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Source table not found.',
-      });
-    }
-    if (!toTable) {
-      throw new NotFoundException({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Destination table not found.',
-      });
-    }
+        if (!fromTbl) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Source table not found.',
+          });
+        }
+        if (!toTbl) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Destination table not found.',
+          });
+        }
 
-    const eligibility = validateTableTransferEligibility({
-      fromTable: {
-        id: fromTable.id,
-        tableNumber: fromTable.tableNumber,
-        status: fromTable.status as unknown as TableStatus,
-        isActive: fromTable.isActive,
-      },
-      toTable: {
-        id: toTable.id,
-        tableNumber: toTable.tableNumber,
-        status: toTable.status as unknown as TableStatus,
-        isActive: toTable.isActive,
-      },
-    });
-
-    if (!eligibility.eligible) {
-      throw new BadRequestException({
-        code: ErrorCode.CONFLICT,
-        message: eligibility.error ?? 'Table transfer is not eligible.',
-      });
-    }
-
-    // Find active session on source table
-    const activeSession = await this.prisma.diningSession.findFirst({
-      where: {
-        tenantId,
-        outletId,
-        tableId: fromTableId,
-        status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
-      },
-      include: { orders: { where: { kitchenStatus: { not: 'CANCELLED' } } } },
-    });
-
-    if (!activeSession) {
-      throw new BadRequestException({
-        code: ErrorCode.SESSION_NOT_ACTIVE,
-        message: `No active dining session found on Table ${fromTable.tableNumber}.`,
-      });
-    }
-
-    // Execute atomic transfer in a transaction
-    const result = await this.prisma.$transaction(async (tx) => {
-      // 1. Move session
-      const updatedSession = await tx.diningSession.update({
-        where: { id: activeSession.id },
-        data: {
-          tableId: toTableId,
-          transferredToTableId: toTableId,
-        },
-      });
-
-      // 2. Free source table
-      await tx.restaurantTable.update({
-        where: { id: fromTableId },
-        data: { status: PrismaTableStatus.AVAILABLE },
-      });
-
-      // 3. Occupy destination table
-      await tx.restaurantTable.update({
-        where: { id: toTableId },
-        data: { status: fromTable.status },
-      });
-
-      // 4. Emit outbox event for KDS & Floor
-      await tx.outboxEvent.create({
-        data: {
-          tenantId,
-          topic: 'table.transferred',
-          aggregateType: 'DiningSession',
-          aggregateId: activeSession.id,
-          payloadJson: {
-            sessionId: activeSession.id,
-            fromTableId,
-            fromTableNumber: fromTable.tableNumber,
-            toTableId,
-            toTableNumber: toTable.tableNumber,
-            ordersCount: activeSession.orders.length,
-            transferredAt: new Date().toISOString(),
+        const eligibility = validateTableTransferEligibility({
+          fromTable: {
+            id: fromTbl.id,
+            tableNumber: fromTbl.tableNumber,
+            status: fromTbl.status as unknown as TableStatus,
+            isActive: fromTbl.isActive,
           },
-        },
-      });
-
-      // 5. Create audit log
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId: staffMembershipId,
-          actorRole: 'STAFF',
-          action: 'TABLE_TRANSFER',
-          entityType: 'DiningSession',
-          entityId: activeSession.id,
-          afterJson: {
-            fromTableId,
-            fromTableNumber: fromTable.tableNumber,
-            toTableId,
-            toTableNumber: toTable.tableNumber,
-            reason: reason ?? 'Staff table transfer',
-            managerApprovalId: approvalId,
+          toTable: {
+            id: toTbl.id,
+            tableNumber: toTbl.tableNumber,
+            status: toTbl.status as unknown as TableStatus,
+            isActive: toTbl.isActive,
           },
-        },
-      });
+        });
 
-      return updatedSession;
-    });
+        if (!eligibility.eligible) {
+          throw new BadRequestException({
+            code: ErrorCode.CONFLICT,
+            message: eligibility.error ?? 'Table transfer is not eligible.',
+          });
+        }
 
-    // Notify real-time WebSocket clients
+        // Find active session on source table
+        const session = await tx.diningSession.findFirst({
+          where: {
+            tenantId,
+            outletId,
+            tableId: fromTableId,
+            status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
+          },
+          include: { orders: { where: { kitchenStatus: { not: 'CANCELLED' } } } },
+        });
+
+        if (!session) {
+          throw new BadRequestException({
+            code: ErrorCode.SESSION_NOT_ACTIVE,
+            message: `No active dining session found on Table ${fromTbl.tableNumber}.`,
+          });
+        }
+
+        // 1. Move session
+        const nextSession = await tx.diningSession.update({
+          where: { id: session.id },
+          data: {
+            tableId: toTableId,
+            transferredToTableId: toTableId,
+          },
+        });
+
+        // 2. Free source table
+        await tx.restaurantTable.update({
+          where: { id: fromTableId },
+          data: { status: PrismaTableStatus.AVAILABLE },
+        });
+
+        // 3. Occupy destination table
+        await tx.restaurantTable.update({
+          where: { id: toTableId },
+          data: { status: fromTbl.status },
+        });
+
+        // 4. Emit outbox event for KDS & Floor
+        await tx.outboxEvent.create({
+          data: {
+            tenantId,
+            topic: 'table.transferred',
+            aggregateType: 'DiningSession',
+            aggregateId: session.id,
+            payloadJson: {
+              sessionId: session.id,
+              fromTableId,
+              fromTableNumber: fromTbl.tableNumber,
+              toTableId,
+              toTableNumber: toTbl.tableNumber,
+              ordersCount: session.orders.length,
+              transferredAt: new Date().toISOString(),
+            },
+          },
+        });
+
+        // 5. Create audit log with real user ID
+        const actorUserId = await this.resolveActorUserId(
+          tx,
+          staffUserId,
+          staffMembershipId,
+          outletId,
+        );
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            actorUserId,
+            actorRole: 'STAFF',
+            action: 'TABLE_TRANSFER',
+            entityType: 'DiningSession',
+            entityId: session.id,
+            afterJson: {
+              fromTableId,
+              fromTableNumber: fromTbl.tableNumber,
+              toTableId,
+              toTableNumber: toTbl.tableNumber,
+              reason: reason ?? 'Staff table transfer',
+              managerApprovalId: approvalId,
+            },
+          },
+        });
+
+        return {
+          fromTable: fromTbl,
+          toTable: toTbl,
+          activeSession: session,
+          updatedSession: nextSession,
+        };
+      },
+      tenantId,
+    );
+
+    // Notify real-time WebSocket clients after DB commit
     this.realtime.emitToOutlet(outletId, 'table.transferred', {
       sessionId: activeSession.id,
       fromTableId,
@@ -208,7 +245,7 @@ export class TableOperationsService {
     );
 
     return {
-      sessionId: result.id,
+      sessionId: updatedSession.id,
       fromTableId,
       fromTableNumber: fromTable.tableNumber,
       toTableId,
@@ -219,145 +256,185 @@ export class TableOperationsService {
 
   /**
    * Merges multiple tables into a single primary table session.
-   * Active orders are consolidated under the target table's session.
+   * Active orders are consolidated under the target table's session atomically inside tenant RLS.
    */
   async mergeTables(params: MergeTablesParams) {
-    const { tenantId, outletId, sourceTableIds, targetTableId, staffMembershipId, reason } = params;
+    const {
+      tenantId,
+      outletId,
+      sourceTableIds,
+      targetTableId,
+      staffMembershipId,
+      staffUserId,
+      reason,
+      managerPin,
+    } = params;
 
-    const allTableIds = [...new Set([...sourceTableIds, targetTableId])];
-    const tables = await this.prisma.restaurantTable.findMany({
-      where: { id: { in: allTableIds }, tenantId, outletId },
-    });
-
-    const targetTable = tables.find((t) => t.id === targetTableId);
-    if (!targetTable) {
-      throw new NotFoundException({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Target table not found.',
-      });
-    }
-
-    const sourceTables = tables.filter((t) => sourceTableIds.includes(t.id));
-    if (sourceTables.length !== sourceTableIds.length) {
-      throw new BadRequestException({
-        code: ErrorCode.VALIDATION_ERROR,
-        message: 'One or more source tables could not be found.',
-      });
-    }
-
-    const eligibility = validateTableMergeEligibility({
-      sourceTables: sourceTables.map((t) => ({
-        id: t.id,
-        tableNumber: t.tableNumber,
-        status: t.status as unknown as TableStatus,
-        isActive: t.isActive,
-      })),
-      targetTable: {
-        id: targetTable.id,
-        tableNumber: targetTable.tableNumber,
-        status: targetTable.status as unknown as TableStatus,
-        isActive: targetTable.isActive,
-      },
-    });
-
-    if (!eligibility.eligible) {
-      throw new BadRequestException({
-        code: ErrorCode.CONFLICT,
-        message: eligibility.error ?? 'Table merge is not eligible.',
-      });
-    }
-
-    // Ensure or create active session on target table
-    let primarySession = await this.prisma.diningSession.findFirst({
-      where: {
+    let approvalId: string | undefined;
+    if (managerPin) {
+      const approval = await this.managerApproval.authorizeAction({
         tenantId,
         outletId,
-        tableId: targetTableId,
-        status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
-      },
-    });
-
-    if (!primarySession) {
-      primarySession = await this.prisma.diningSession.create({
-        data: {
-          tenantId,
-          outletId,
-          tableId: targetTableId,
-          openedByMembershipId: staffMembershipId,
-        },
+        actionType: ManagerApprovalAction.TABLE_TRANSFER,
+        managerPin,
+        reason: reason ?? 'Table merge authorized by manager',
+        requestedByMembershipId: staffMembershipId,
+        metadata: { operation: 'TABLE_MERGE', sourceTableIds, targetTableId },
       });
+      approvalId = approval.approvalId;
     }
 
-    // Consolidate sessions in a transaction
-    await this.prisma.$transaction(async (tx) => {
-      // Find active sessions on source tables
-      const sourceSessions = await tx.diningSession.findMany({
-        where: {
-          tenantId,
+    const allTableIds = [...new Set([...sourceTableIds, targetTableId])];
+
+    const { primarySession, targetTable, sourceTables, totalOrdersCount } =
+      await this.prisma.runInTenantTx(async (tx) => {
+        const tables = await tx.restaurantTable.findMany({
+          where: { id: { in: allTableIds }, tenantId, outletId },
+        });
+
+        const tgtTable = tables.find((t) => t.id === targetTableId);
+        if (!tgtTable) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Target table not found.',
+          });
+        }
+
+        const uniqueSourceIds = [...new Set(sourceTableIds)].filter((id) => id !== targetTableId);
+        const srcTables = tables.filter((t) => sourceTableIds.includes(t.id));
+        if (srcTables.length !== [...new Set(sourceTableIds)].length) {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'One or more source tables could not be found.',
+          });
+        }
+
+        const eligibility = validateTableMergeEligibility({
+          sourceTables: srcTables.map((t) => ({
+            id: t.id,
+            tableNumber: t.tableNumber,
+            status: t.status as unknown as TableStatus,
+            isActive: t.isActive,
+          })),
+          targetTable: {
+            id: tgtTable.id,
+            tableNumber: tgtTable.tableNumber,
+            status: tgtTable.status as unknown as TableStatus,
+            isActive: tgtTable.isActive,
+          },
+        });
+
+        if (!eligibility.eligible) {
+          throw new BadRequestException({
+            code: ErrorCode.CONFLICT,
+            message: eligibility.error ?? 'Table merge is not eligible.',
+          });
+        }
+
+        // Ensure or create active session on target table atomically inside transaction
+        let session = await tx.diningSession.findFirst({
+          where: {
+            tenantId,
+            outletId,
+            tableId: targetTableId,
+            status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
+          },
+        });
+
+        if (!session) {
+          session = await tx.diningSession.create({
+            data: {
+              tenantId,
+              outletId,
+              tableId: targetTableId,
+              openedByMembershipId: staffMembershipId,
+            },
+          });
+        }
+
+        if (uniqueSourceIds.length > 0) {
+          const sourceSessions = await tx.diningSession.findMany({
+            where: {
+              tenantId,
+              outletId,
+              tableId: { in: uniqueSourceIds },
+              status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
+            },
+          });
+
+          for (const srcSession of sourceSessions) {
+            if (srcSession.id === session.id) continue;
+            await tx.order.updateMany({
+              where: { sessionId: srcSession.id },
+              data: { sessionId: session.id },
+            });
+
+            await tx.diningSession.update({
+              where: { id: srcSession.id },
+              data: {
+                status: DiningSessionStatus.CLOSED,
+                mergedIntoSessionId: session.id,
+                closedAt: new Date(),
+              },
+            });
+          }
+        }
+
+        await tx.restaurantTable.updateMany({
+          where: { id: { in: allTableIds } },
+          data: { status: PrismaTableStatus.OCCUPIED },
+        });
+
+        const actorUserId = await this.resolveActorUserId(
+          tx,
+          staffUserId,
+          staffMembershipId,
           outletId,
-          tableId: { in: sourceTableIds },
-          status: { in: [DiningSessionStatus.ACTIVE, DiningSessionStatus.BILL_REQUESTED] },
-        },
-      });
-
-      for (const srcSession of sourceSessions) {
-        // Move orders from source session to primary session
-        await tx.order.updateMany({
-          where: { sessionId: srcSession.id },
-          data: { sessionId: primarySession.id },
-        });
-
-        // Close source session with merged marker
-        await tx.diningSession.update({
-          where: { id: srcSession.id },
+        );
+        await tx.auditLog.create({
           data: {
-            status: DiningSessionStatus.CLOSED,
-            mergedIntoSessionId: primarySession.id,
-            closedAt: new Date(),
+            tenantId,
+            actorUserId,
+            actorRole: 'STAFF',
+            action: 'TABLE_MERGE',
+            entityType: 'DiningSession',
+            entityId: session.id,
+            afterJson: {
+              targetTableId,
+              targetTableNumber: tgtTable.tableNumber,
+              mergedSourceTableIds: sourceTableIds,
+              mergedSourceTableNumbers: srcTables.map((t) => t.tableNumber),
+              reason: reason ?? 'Staff table merge',
+              ...(approvalId ? { managerApprovalId: approvalId } : {}),
+            },
           },
         });
-      }
 
-      // Mark all involved tables as OCCUPIED
-      await tx.restaurantTable.updateMany({
-        where: { id: { in: allTableIds } },
-        data: { status: PrismaTableStatus.OCCUPIED },
-      });
-
-      // Audit log
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId: staffMembershipId,
-          actorRole: 'STAFF',
-          action: 'TABLE_MERGE',
-          entityType: 'DiningSession',
-          entityId: primarySession.id,
-          afterJson: {
-            targetTableId,
-            targetTableNumber: targetTable.tableNumber,
-            mergedSourceTableIds: sourceTableIds,
-            mergedSourceTableNumbers: sourceTables.map((t: any) => t.tableNumber),
-            reason: reason ?? 'Staff table merge',
+        await tx.outboxEvent.create({
+          data: {
+            tenantId,
+            topic: 'table.merged',
+            aggregateType: 'DiningSession',
+            aggregateId: session.id,
+            payloadJson: {
+              primarySessionId: session.id,
+              targetTableNumber: tgtTable.tableNumber,
+              mergedTableNumbers: srcTables.map((t) => t.tableNumber),
+            },
           },
-        },
-      });
+        });
 
-      // Outbox event
-      await tx.outboxEvent.create({
-        data: {
-          tenantId,
-          topic: 'table.merged',
-          aggregateType: 'DiningSession',
-          aggregateId: primarySession.id,
-          payloadJson: {
-            primarySessionId: primarySession.id,
-            targetTableNumber: targetTable.tableNumber,
-            mergedTableNumbers: sourceTables.map((t: any) => t.tableNumber),
-          },
-        },
-      });
-    });
+        const ordersCount = await tx.order.count({
+          where: { sessionId: session.id },
+        });
+
+        return {
+          primarySession: session,
+          targetTable: tgtTable,
+          sourceTables: srcTables,
+          totalOrdersCount: ordersCount,
+        };
+      }, tenantId);
 
     this.realtime.emitToOutlet(outletId, 'table.merged', {
       primarySessionId: primarySession.id,
@@ -365,10 +442,6 @@ export class TableOperationsService {
       targetTableNumber: targetTable.tableNumber,
       mergedTableIds: sourceTableIds,
       mergedTableNumbers: sourceTables.map((t) => t.tableNumber),
-    });
-
-    const totalOrdersCount = await this.prisma.order.count({
-      where: { sessionId: primarySession.id },
     });
 
     return {

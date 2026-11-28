@@ -15,6 +15,7 @@ import {
   Label,
   Select,
 } from '@autonex/ui';
+import { updateOutletSchema, updateTenantSchema } from '@autonex/validation';
 import { DashboardShell } from '@/components/dashboard-shell';
 import {
   ApiError,
@@ -48,7 +49,9 @@ export default function SettingsPage() {
 
   const [activeOutlet, setActiveOutlet] = useState<OutletRecordDto | null>(null);
   const [outletName, setOutletName] = useState('');
+  const [outletPhone, setOutletPhone] = useState('');
   const [outletAddress, setOutletAddress] = useState('');
+  const [outletLogoUrl, setOutletLogoUrl] = useState('');
   const [gstin, setGstin] = useState('');
   const [gstRateBps, setGstRateBps] = useState('500');
   const [taxMode, setTaxMode] = useState<'EXCLUSIVE' | 'INCLUSIVE' | 'NONE'>('EXCLUSIVE');
@@ -85,8 +88,11 @@ export default function SettingsPage() {
       const currentOutlet = outlets.find((o) => o.id === me.outletId) ?? outlets[0] ?? null;
       setActiveOutlet(currentOutlet);
       if (currentOutlet) {
+        setActiveOutlet(currentOutlet);
         setOutletName(currentOutlet.name);
+        setOutletPhone(currentOutlet.contactPhone ?? '');
         setOutletAddress(currentOutlet.address ?? '');
+        setOutletLogoUrl(currentOutlet.logoUrl ?? '');
         setGstin(currentOutlet.gstin ?? '');
         setGstRateBps(String(currentOutlet.gstRateBps ?? 500));
         setTaxMode(currentOutlet.taxMode);
@@ -136,14 +142,21 @@ export default function SettingsPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    const parsed = updateTenantSchema.safeParse({
+      name: tenantName,
+      currency,
+      locale,
+      defaultTimezone,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Invalid restaurant settings');
+      return;
+    }
+
     setSavingTenant(true);
     try {
-      await updateCurrentTenant({
-        name: tenantName,
-        currency,
-        locale,
-        defaultTimezone,
-      });
+      await updateCurrentTenant(parsed.data);
       setSuccess('Restaurant settings saved.');
       await loadSettings();
     } catch (err) {
@@ -158,17 +171,27 @@ export default function SettingsPage() {
     if (!activeOutlet) return;
     setError(null);
     setSuccess(null);
+
+    const parsedGst = Number(gstRateBps);
+    const parsed = updateOutletSchema.safeParse({
+      name: outletName,
+      contactPhone: outletPhone.trim() || undefined,
+      address: outletAddress.trim() || undefined,
+      logoUrl: outletLogoUrl.trim() || undefined,
+      gstin: gstin.trim() || undefined,
+      gstRateBps: Number.isNaN(parsedGst) ? -1 : parsedGst,
+      taxMode,
+      kdsLanguage,
+      receiptFooter: receiptFooter.trim() || undefined,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Invalid outlet settings');
+      return;
+    }
+
     setSavingOutlet(true);
     try {
-      await updateOutlet(activeOutlet.id, {
-        name: outletName,
-        address: outletAddress.trim() || undefined,
-        gstin: gstin.trim() || undefined,
-        gstRateBps: Number(gstRateBps) || 0,
-        taxMode,
-        kdsLanguage,
-        receiptFooter: receiptFooter.trim() || undefined,
-      });
+      await updateOutlet(activeOutlet.id, parsed.data);
       setSuccess(`Updated settings for outlet "${outletName}".`);
       await loadSettings();
     } catch (err) {
@@ -177,6 +200,9 @@ export default function SettingsPage() {
       setSavingOutlet(false);
     }
   };
+
+  const isOwner = userRole === 'OWNER';
+  const canEditOutlet = userRole === 'OWNER' || userRole === 'MANAGER';
 
   const handleRevokeSession = async (sessionId: string) => {
     setError(null);
@@ -318,9 +344,13 @@ export default function SettingsPage() {
                     <Button
                       type="submit"
                       data-testid="save-tenant-settings"
-                      disabled={savingTenant}
+                      disabled={savingTenant || !isOwner}
                     >
-                      {savingTenant ? 'Saving...' : 'Save Restaurant Settings'}
+                      {savingTenant
+                        ? 'Saving...'
+                        : isOwner
+                          ? 'Save Restaurant Settings'
+                          : 'Owner Permission Required'}
                     </Button>
                   </form>
                 </CardContent>
@@ -337,22 +367,44 @@ export default function SettingsPage() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSaveOutlet} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-name">Outlet Name</Label>
-                      <Input
-                        id="edit-outlet-name"
-                        value={outletName}
-                        onChange={(e) => setOutletName(e.target.value)}
-                      />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-name">Outlet Name</Label>
+                        <Input
+                          id="edit-outlet-name"
+                          value={outletName}
+                          onChange={(e) => setOutletName(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-phone">Contact Phone</Label>
+                        <Input
+                          id="edit-outlet-phone"
+                          value={outletPhone}
+                          onChange={(e) => setOutletPhone(e.target.value)}
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <Label htmlFor="edit-outlet-address">Address</Label>
-                      <Input
-                        id="edit-outlet-address"
-                        value={outletAddress}
-                        onChange={(e) => setOutletAddress(e.target.value)}
-                      />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-address">Address</Label>
+                        <Input
+                          id="edit-outlet-address"
+                          value={outletAddress}
+                          onChange={(e) => setOutletAddress(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="edit-outlet-logo">Logo URL (Optional)</Label>
+                        <Input
+                          id="edit-outlet-logo"
+                          type="url"
+                          placeholder="https://cdn.example.com/logo.png"
+                          value={outletLogoUrl}
+                          onChange={(e) => setOutletLogoUrl(e.target.value)}
+                        />
+                      </div>
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-3">
@@ -416,9 +468,13 @@ export default function SettingsPage() {
                     <Button
                       type="submit"
                       data-testid="save-outlet-settings"
-                      disabled={savingOutlet || !activeOutlet}
+                      disabled={savingOutlet || !activeOutlet || !canEditOutlet}
                     >
-                      {savingOutlet ? 'Saving...' : 'Save Outlet Settings'}
+                      {savingOutlet
+                        ? 'Saving...'
+                        : canEditOutlet
+                          ? 'Save Outlet Settings'
+                          : 'Owner/Manager Permission Required'}
                     </Button>
                   </form>
                 </CardContent>

@@ -12,6 +12,7 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -55,6 +56,7 @@ export class ModifierOptionInputDto {
   sortOrder?: number;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 }
 
@@ -97,6 +99,7 @@ export class ModifierGroupInputDto {
   sortOrder?: number;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 
   @IsArray()
@@ -197,6 +200,7 @@ export class CreateMenuItemDto {
   allergens?: string | null;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 
   @IsOptional()
@@ -307,6 +311,7 @@ export class UpdateMenuItemDto {
   allergens?: string | null;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 
   @IsOptional()

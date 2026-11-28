@@ -113,7 +113,7 @@ export default function RegisterPage() {
           tenantStatus: res.tenant.status,
         },
       });
-      router.push('/dashboard');
+      router.push('/dashboard/onboarding');
     } catch (err) {
       setError(
         err instanceof ApiError

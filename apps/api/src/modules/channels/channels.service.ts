@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -654,25 +655,57 @@ export class ChannelsService {
     const tenantId = outlet.tenantId;
 
     return this.prisma.runInTenantTx(async (tx: any) => {
-      // Validate menu items & calculate subtotal
-      const menuItemIds = dto.items.map((i) => i.menuItemId);
+      // Validate menu items, outlet scope, stock & calculate subtotal server-side
+      const uniqueMenuItemIds = [...new Set(dto.items.map((i) => i.menuItemId))];
+      if (uniqueMenuItemIds.length === 0) {
+        throw new BadRequestException({
+          code: ErrorCode.VALIDATION_ERROR,
+          message: 'Order must contain at least one menu item.',
+        });
+      }
+
       const dbItems = await tx.menuItem.findMany({
-        where: { id: { in: menuItemIds }, tenantId, isActive: true },
+        where: {
+          id: { in: uniqueMenuItemIds },
+          tenantId,
+          outletId: dto.outletId,
+          isActive: true,
+        },
       });
 
-      if (dbItems.length === 0) {
-        throw new BadRequestException('No valid menu items found in order.');
+      const foundById = new Map<string, any>(dbItems.map((dbi: any) => [dbi.id, dbi]));
+      for (const reqId of uniqueMenuItemIds) {
+        if (!foundById.has(reqId)) {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message:
+              'One or more menu items are invalid, inactive, or unavailable for this outlet.',
+          });
+        }
       }
 
       let subtotalPaise = 0;
       const orderItemsData = dto.items.map((it) => {
-        const found = dbItems.find((dbi: any) => dbi.id === it.menuItemId);
-        const price = found?.basePricePaise ?? 0;
+        const found = foundById.get(it.menuItemId);
+        if (!found) {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'Menu item not found in this outlet.',
+          });
+        }
+        if (found.inStock === false) {
+          throw new ConflictException({
+            code: ErrorCode.OUT_OF_STOCK,
+            message: `"${found.name}" is currently out of stock.`,
+            details: { menuItemId: found.id },
+          });
+        }
+        const price = found.basePricePaise;
         subtotalPaise += price * it.quantity;
         return {
           tenantId,
-          menuItemId: it.menuItemId,
-          name: found?.name ?? 'Item',
+          menuItemId: found.id,
+          name: found.name,
           quantity: it.quantity,
           pricePaise: price,
           notes: it.notes,

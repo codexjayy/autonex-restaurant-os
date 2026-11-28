@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -61,6 +61,33 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const params = new URLSearchParams(window.location.search);
+    const sensitiveKeys = [
+      'username',
+      'password',
+      'pin',
+      'staffPin',
+      'token',
+      'identifier',
+      'phone',
+      'outletId',
+    ];
+    let removed = false;
+    for (const key of sensitiveKeys) {
+      if (params.has(key)) {
+        params.delete(key);
+        removed = true;
+      }
+    }
+    if (removed) {
+      const nextSearch = params.toString();
+      const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', cleanUrl);
+    }
+  }, []);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,13 +203,13 @@ export default function LoginPage() {
             Powered by AutoNex Technologies
           </p>
           <Badge variant="outline" className="text-xs font-medium">
-            The Complete Restaurant Operating Platform
+            Dine-In Restaurant OS
           </Badge>
           <h1 className="mt-3 text-xl font-bold tracking-tight text-foreground">
-            Welcome back to your workspace
+            Sign in to ORDINO
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Every Order. Every Operation. One Platform.
+            Access your restaurant workspace, POS, and kitchen operations.
           </p>
         </div>
 
@@ -203,7 +230,7 @@ export default function LoginPage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Owner / Manager Login
+                Owner / Manager
               </button>
               <button
                 type="button"
@@ -219,16 +246,16 @@ export default function LoginPage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Staff PIN Sign In
+                Staff PIN
               </button>
             </div>
             <CardTitle className="pt-3 text-base">
-              {mode === 'password' ? 'Account Sign In' : 'Quick Outlet PIN'}
+              {mode === 'password' ? 'Owner & Manager Sign In' : 'Staff PIN Sign In'}
             </CardTitle>
             <CardDescription>
               {mode === 'password'
-                ? 'Use your registered email address or phone number.'
-                : 'Fast sign in for floor captains, cashiers, and kitchen team.'}
+                ? 'Sign in with your registered email or phone number.'
+                : 'Quick sign in for Cashiers, Waiters, and Kitchen staff.'}
             </CardDescription>
           </CardHeader>
 
@@ -241,6 +268,7 @@ export default function LoginPage() {
 
             {mode === 'password' ? (
               <form
+                method="post"
                 onSubmit={handlePasswordSubmit}
                 className="space-y-4"
                 noValidate
@@ -290,7 +318,13 @@ export default function LoginPage() {
                 </Button>
               </form>
             ) : (
-              <form onSubmit={handlePinSubmit} className="space-y-4" noValidate autoComplete="off">
+              <form
+                method="post"
+                onSubmit={handlePinSubmit}
+                className="space-y-4"
+                noValidate
+                autoComplete="off"
+              >
                 <div className="space-y-1.5">
                   <Label htmlFor="pin-outlet-id">Outlet ID</Label>
                   <Input
@@ -356,15 +390,6 @@ export default function LoginPage() {
               New restaurant on ORDINO?{' '}
               <Link href="/register" className="font-semibold text-primary hover:underline">
                 Register your restaurant
-              </Link>
-            </p>
-            <p className="text-center text-xs text-muted-foreground">
-              Platform Administrator?{' '}
-              <Link
-                href="/super-admin/login"
-                className="font-semibold text-slate-700 hover:text-primary hover:underline"
-              >
-                Super Admin Login
               </Link>
             </p>
           </CardContent>

@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -36,6 +37,7 @@ export class CreateCategoryDto {
   isActive?: boolean;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 }
 
@@ -63,6 +65,7 @@ export class UpdateCategoryDto {
   isActive?: boolean;
 
   @IsOptional()
+  @IsObject()
   translationsJson?: Record<string, any> | null;
 }
 

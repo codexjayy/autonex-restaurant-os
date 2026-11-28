@@ -49,6 +49,14 @@ export class MenusService {
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {}
 
+  private toJsonInput(
+    value: Record<string, unknown> | null | undefined,
+  ): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput | undefined {
+    if (value === undefined) return undefined;
+    if (value === null) return Prisma.JsonNull;
+    return value as Prisma.InputJsonValue;
+  }
+
   /**
    * Server-side integer paise and modifier cardinality validation.
    * Ensures base prices and any modifier adjustments never produce negative prices
@@ -224,7 +232,7 @@ export class MenusService {
             sortOrder: dto.sortOrder ?? 0,
             isActive: dto.isActive ?? true,
             ...(dto.translationsJson !== undefined
-              ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+              ? { translationsJson: this.toJsonInput(dto.translationsJson) }
               : {}),
           },
         });
@@ -267,6 +275,7 @@ export class MenusService {
     dto: UpdateCategoryDto,
   ) {
     const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
       const existing = await tx.category.findFirst({
@@ -280,7 +289,7 @@ export class MenusService {
       }
 
       try {
-        return await tx.category.update({
+        const updated = await tx.category.update({
           where: { id: existing.id },
           data: {
             ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
@@ -290,10 +299,33 @@ export class MenusService {
             ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
             ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
             ...(dto.translationsJson !== undefined
-              ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+              ? { translationsJson: this.toJsonInput(dto.translationsJson) }
               : {}),
           },
         });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId: ctx.tenantId,
+            actorUserId: ctx.userId,
+            actorRole: ctx.role,
+            action: 'CATEGORY_UPDATED',
+            entityType: 'Category',
+            entityId: updated.id,
+            beforeJson: { name: existing.name, isActive: existing.isActive },
+            afterJson: { name: updated.name, isActive: updated.isActive },
+            ipAddress,
+          },
+        });
+
+        this.realtimeEvents?.emit({
+          type: 'menu.updated',
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          payload: { action: 'category.updated', categoryId: updated.id },
+        });
+
+        return updated;
       } catch (err) {
         if ((err as { code?: string })?.code === 'P2002') {
           throw new ConflictException({
@@ -308,6 +340,7 @@ export class MenusService {
 
   async reorderCategories(principal: AuthenticatedPrincipal, categoryIds: string[]) {
     const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
       const uniqueIds = Array.from(new Set(categoryIds));
@@ -331,6 +364,26 @@ export class MenusService {
         ),
       );
 
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'CATEGORIES_REORDERED',
+          entityType: 'Category',
+          entityId: ctx.outletId,
+          afterJson: { categoryIds: uniqueIds },
+          ipAddress,
+        },
+      });
+
+      this.realtimeEvents?.emit({
+        type: 'menu.updated',
+        tenantId: ctx.tenantId,
+        outletId: ctx.outletId,
+        payload: { action: 'categories.reordered', categoryIds: uniqueIds },
+      });
+
       return tx.category.findMany({
         where: { outletId: ctx.outletId },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -340,6 +393,7 @@ export class MenusService {
 
   async deleteCategory(principal: AuthenticatedPrincipal, categoryId: string) {
     const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
       const existing = await tx.category.findFirst({
@@ -361,6 +415,27 @@ export class MenusService {
       }
 
       await tx.category.delete({ where: { id: existing.id } });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'CATEGORY_DELETED',
+          entityType: 'Category',
+          entityId: existing.id,
+          beforeJson: { name: existing.name },
+          ipAddress,
+        },
+      });
+
+      this.realtimeEvents?.emit({
+        type: 'menu.updated',
+        tenantId: ctx.tenantId,
+        outletId: ctx.outletId,
+        payload: { action: 'category.deleted', categoryId: existing.id },
+      });
+
       return { deleted: true, id: existing.id };
     }, ctx.tenantId);
   }
@@ -409,7 +484,7 @@ export class MenusService {
           isTodaySpecial: dto.isTodaySpecial ?? false,
           allergens: dto.allergens?.trim() || null,
           ...(dto.translationsJson !== undefined
-            ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+            ? { translationsJson: this.toJsonInput(dto.translationsJson) }
             : {}),
           ...(normalizedGroups.length > 0
             ? {
@@ -552,7 +627,7 @@ export class MenusService {
           ...(dto.isTodaySpecial !== undefined ? { isTodaySpecial: dto.isTodaySpecial } : {}),
           ...(dto.allergens !== undefined ? { allergens: dto.allergens?.trim() || null } : {}),
           ...(dto.translationsJson !== undefined
-            ? { translationsJson: dto.translationsJson as Prisma.InputJsonValue }
+            ? { translationsJson: this.toJsonInput(dto.translationsJson) }
             : {}),
           ...(dto.modifierGroups !== undefined && normalizedGroups.length > 0
             ? {
@@ -657,6 +732,7 @@ export class MenusService {
     inStock: boolean,
   ) {
     const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
       const option = await tx.modifierOption.findFirst({
@@ -664,6 +740,7 @@ export class MenusService {
           id: optionId,
           modifierGroup: { menuItem: { outletId: ctx.outletId } },
         },
+        include: { modifierGroup: { select: { menuItemId: true } } },
       });
       if (!option) {
         throw new NotFoundException({
@@ -672,10 +749,38 @@ export class MenusService {
         });
       }
 
-      return tx.modifierOption.update({
+      const updated = await tx.modifierOption.update({
         where: { id: option.id },
         data: { inStock },
       });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId: ctx.tenantId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'MODIFIER_OPTION_STOCK_TOGGLED',
+          entityType: 'ModifierOption',
+          entityId: updated.id,
+          beforeJson: { inStock: option.inStock },
+          afterJson: { inStock: updated.inStock },
+          ipAddress,
+        },
+      });
+
+      this.realtimeEvents?.emit({
+        type: 'menu.updated',
+        tenantId: ctx.tenantId,
+        outletId: ctx.outletId,
+        payload: {
+          action: 'modifierOption.updated',
+          itemId: option.modifierGroup?.menuItemId,
+          optionId: updated.id,
+          inStock: updated.inStock,
+        },
+      });
+
+      return updated;
     }, ctx.tenantId);
   }
 

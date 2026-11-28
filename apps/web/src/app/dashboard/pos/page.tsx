@@ -128,7 +128,7 @@ const DEFAULT_MENU_ITEMS: PosMenuItem[] = [
   },
 ];
 
-export default function PosPage() {
+function PosContent() {
   const searchParams = useSearchParams();
   const tableId = searchParams.get('tableId') ?? undefined;
   const tableNumber = searchParams.get('tableNumber') ?? undefined;
@@ -141,5 +141,19 @@ export default function PosPage() {
       tableId={tableId}
       tableNumber={tableNumber}
     />
+  );
+}
+
+export default function PosPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center p-6 text-sm text-muted-foreground">
+          Loading POS terminal...
+        </div>
+      }
+    >
+      <PosContent />
+    </React.Suspense>
   );
 }

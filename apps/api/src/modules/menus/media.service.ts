@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ErrorCode } from '@autonex/shared';
@@ -147,38 +146,38 @@ export class MediaService {
   }
 
   async createPresignedUploadUrl(tenantId: string, dto: PresignImageDto) {
-    const extMap: Record<PresignImageDto['contentType'], string> = {
-      'image/jpeg': 'jpg',
-      'image/png': 'png',
-      'image/webp': 'webp',
-    };
-    const key = `tenants/${tenantId}/menu/raw-${randomUUID()}.${extMap[dto.contentType]}`;
-
-    if (this.driver === 's3' && this.s3Client) {
-      const command = new PutObjectCommand({
-        Bucket: this.s3Bucket,
-        Key: key,
-        ContentType: dto.contentType,
-        ContentLength: dto.fileSizeBytes,
+    if (
+      !ALLOWED_IMAGE_MIME_TYPES.includes(
+        dto.contentType as (typeof ALLOWED_IMAGE_MIME_TYPES)[number],
+      )
+    ) {
+      throw new BadRequestException({
+        code: ErrorCode.INVALID_MEDIA,
+        message: 'Only JPEG, PNG, and WebP images are supported.',
       });
-      const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: 300 });
-      return {
-        driver: 's3' as const,
-        method: 'PUT' as const,
-        key,
-        uploadUrl,
-        imageUrl: `${this.cdnBaseUrl}/${key}`,
-        expiresInSec: 300,
-      };
+    }
+    if (dto.fileSizeBytes > MAX_UPLOAD_BYTES) {
+      throw new BadRequestException({
+        code: ErrorCode.INVALID_MEDIA,
+        message: 'Image size must not exceed 5 MB.',
+      });
     }
 
+    // All menu images must pass through POST /api/v1/menus/images/upload so sharp enforces
+    // magic-byte header verification, EXIF orientation, <=800x800 resizing, and WebP compression
+    // before persistence to local disk or S3/R2.
+    const key = `tenants/${tenantId}/menu/${randomUUID()}.webp`;
+
     return {
-      driver: 'local' as const,
+      driver: this.driver,
       method: 'POST_MULTIPART' as const,
       key,
       uploadUrl: null,
       imageUrl: null,
       endpoint: '/api/v1/menus/images/upload',
+      requiresServerProcessing: true,
+      maxFileSizeBytes: MAX_UPLOAD_BYTES,
+      outputContentType: 'image/webp' as const,
       expiresInSec: 300,
     };
   }

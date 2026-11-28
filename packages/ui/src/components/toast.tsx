@@ -1,3 +1,5 @@
+'use client';
+
 import * as React from 'react';
 import { AlertCircle, CheckCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { cn } from '../lib/utils';

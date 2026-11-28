@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DietaryType, OrderType, PaymentMethod, PaymentStatus } from '@autonex/shared';
 import { CounterTakeawayService } from '../src/modules/ordering/counter-takeaway.service';
 import { DailyTokenService } from '../src/modules/ordering/daily-token.service';
@@ -123,10 +123,17 @@ describe('Phase 1 Core POS — Counter & Takeaway Engine (with Daily Token Seque
         },
       };
 
-      const prismaMock = {
-        outlet: { findFirst: jest.fn().mockResolvedValue(mockOutlet) },
+      const fullTxMock = {
+        ...txMock,
+        outlet: {
+          findFirst: jest.fn().mockResolvedValue(mockOutlet),
+          update: jest.fn().mockResolvedValue({ ...mockOutlet, invoiceSeq: 11 }),
+        },
         menuItem: { findMany: jest.fn().mockResolvedValue([mockMenuItem]) },
-        $transaction: jest.fn().mockImplementation(async (callback) => callback(txMock)),
+      };
+
+      const prismaMock = {
+        runInTenantTx: jest.fn().mockImplementation(async (callback) => callback(fullTxMock)),
       } as any;
 
       const dailyTokenServiceMock = {
@@ -169,9 +176,12 @@ describe('Phase 1 Core POS — Counter & Takeaway Engine (with Daily Token Seque
     });
 
     it('rejects order with invalid or missing menu items', async () => {
-      const prismaMock = {
+      const txMock = {
         outlet: { findFirst: jest.fn().mockResolvedValue({ id: outletId }) },
         menuItem: { findMany: jest.fn().mockResolvedValue([]) }, // None found
+      };
+      const prismaMock = {
+        runInTenantTx: jest.fn().mockImplementation(async (callback) => callback(txMock)),
       } as any;
 
       const service = new CounterTakeawayService(prismaMock, {} as any, {} as any);
@@ -183,6 +193,88 @@ describe('Phase 1 Core POS — Counter & Takeaway Engine (with Daily Token Seque
           dto: {
             outletId,
             items: [{ menuItemId: 'non-existent', quantity: 1 }],
+          },
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects out-of-stock items and out-of-stock modifier options in counter orders', async () => {
+      const txMock = {
+        outlet: { findFirst: jest.fn().mockResolvedValue({ id: outletId }) },
+        menuItem: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'item-oos',
+              name: 'Paneer Pakora',
+              basePricePaise: 12000,
+              inStock: false,
+              modifierGroups: [],
+            },
+          ]),
+        },
+      };
+      const prismaMock = {
+        runInTenantTx: jest.fn().mockImplementation(async (callback) => callback(txMock)),
+      } as any;
+
+      const service = new CounterTakeawayService(prismaMock, {} as any, {} as any);
+
+      await expect(
+        service.createCounterOrder({
+          tenantId,
+          staffMembershipId,
+          dto: {
+            outletId,
+            items: [{ menuItemId: 'item-oos', quantity: 1 }],
+          },
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects underpaid instantPayment on counter orders', async () => {
+      const txMock = {
+        outlet: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: outletId,
+            invoiceSeq: 10,
+            gstRateBps: 500,
+            taxMode: 'EXCLUSIVE',
+            roundOffEnabled: false,
+          }),
+          update: jest.fn().mockResolvedValue({ kotSeq: 1, invoiceSeq: 10 }),
+        },
+        menuItem: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'item-1',
+              name: 'Masala Dosa',
+              basePricePaise: 10000,
+              inStock: true,
+              dietaryType: DietaryType.VEG,
+              kitchenStation: 'MAIN_KITCHEN',
+              modifierGroups: [],
+            },
+          ]),
+        },
+        diningSession: { create: jest.fn().mockResolvedValue({ id: 'sess-underpay' }) },
+        order: { create: jest.fn().mockResolvedValue({ id: 'ord-1', kotNumber: 1, items: [] }) },
+      };
+      const prismaMock = {
+        runInTenantTx: jest.fn().mockImplementation(async (callback) => callback(txMock)),
+      } as any;
+      const dailyTokenMock = {
+        getNextDailyToken: jest.fn().mockResolvedValue({ tokenNumber: 1, formattedToken: '#001' }),
+      } as any;
+
+      const service = new CounterTakeawayService(prismaMock, {} as any, dailyTokenMock);
+      await expect(
+        service.createCounterOrder({
+          tenantId,
+          staffMembershipId,
+          dto: {
+            outletId,
+            items: [{ menuItemId: 'item-1', quantity: 1 }],
+            instantPayment: { method: PaymentMethod.CASH, amountPaise: 5000 },
           },
         }),
       ).rejects.toThrow(BadRequestException);

@@ -371,5 +371,34 @@ describe('MenusService & MediaService (Phase 2)', () => {
       expect(result.imageUrl).toBe(`http://localhost:4000/uploads/${result.key}`);
       expect(existsSync(path.join(tempUploadDir, result.key))).toBe(true);
     });
+
+    it('enforces server-side WebP upload endpoint instead of raw S3 PUT bypass', async () => {
+      const s3Config = {
+        get: jest.fn((key: string) => {
+          const map: Record<string, string> = {
+            S3_STORAGE_DRIVER: 's3',
+            CDN_BASE_URL: 'https://cdn.ordino.test',
+            S3_BUCKET: 'ordino-media',
+            S3_REGION: 'ap-south-1',
+            S3_ACCESS_KEY_ID: 'test-key',
+            S3_SECRET_ACCESS_KEY: 'test-secret',
+          };
+          return map[key];
+        }),
+      } as unknown as ConfigService;
+      const media = new MediaService(s3Config);
+
+      const res = await media.createPresignedUploadUrl(principal.tenantId!, {
+        contentType: 'image/png',
+        fileSizeBytes: 1024 * 500,
+      });
+
+      expect(res.method).toBe('POST_MULTIPART');
+      expect(res.uploadUrl).toBeNull();
+      expect(res.imageUrl).toBeNull();
+      expect(res.endpoint).toBe('/api/v1/menus/images/upload');
+      expect(res.requiresServerProcessing).toBe(true);
+      expect(res.outputContentType).toBe('image/webp');
+    });
   });
 });

@@ -189,7 +189,7 @@ describe('SubscriptionsService, SupportCasesService & Read-Only Lock Lifecycle (
     expect(guard.canActivate(makeCtx('PATCH'))).toBe(true);
     metadataMap.clear();
     metadataMap.set(ALLOW_PENDING_TENANT_KEY, true);
-    expect(guard.canActivate(makeCtx('POST'))).toBe(true);
+    expect(() => guard.canActivate(makeCtx('POST'))).toThrow(ForbiddenException);
 
     // 2. OrderingService blocks new table opening, staff order, QR join & QR order when LOCKED
     const txOrderingMock = {

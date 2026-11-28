@@ -72,6 +72,7 @@ export class TenancyService {
         where: { id: existing.id },
         data: {
           ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          ...(dto.contactPhone !== undefined ? { contactPhone: dto.contactPhone.trim() } : {}),
           ...(dto.address !== undefined ? { address: dto.address.trim() } : {}),
           ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
           ...(dto.timezone !== undefined ? { timezone: dto.timezone.trim() } : {}),

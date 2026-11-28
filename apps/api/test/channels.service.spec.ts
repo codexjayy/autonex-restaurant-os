@@ -346,4 +346,39 @@ describe('Channels & Aggregator Integration Engine (Phase 4A)', () => {
     expect(directOrder.channelCommissionPaise).toBe(0);
     expect(directOrder.channelNetPayoutPaise).toBe(90000);
   });
+
+  it('rejects direct online checkout when menu item is out of stock or missing from outlet', async () => {
+    await expect(
+      channelsService.directOnlineCheckout({
+        outletId,
+        customerName: 'Rahul Verma',
+        customerPhone: '+919811223344',
+        orderType: 'TAKEAWAY',
+        items: [{ menuItemId: 'unknown-item-id', quantity: 1 }],
+      }),
+    ).rejects.toThrow();
+
+    const originalTx = mockPrisma.runInTenantTx;
+    mockPrisma.runInTenantTx = jest.fn(async (fn: any) =>
+      fn({
+        menuItem: {
+          findMany: jest.fn(async () => [
+            { id: 'mi-oos', name: 'Sold Out Curry', basePricePaise: 25000, inStock: false },
+          ]),
+        },
+      }),
+    );
+
+    await expect(
+      channelsService.directOnlineCheckout({
+        outletId,
+        customerName: 'Rahul Verma',
+        customerPhone: '+919811223344',
+        orderType: 'TAKEAWAY',
+        items: [{ menuItemId: 'mi-oos', quantity: 1 }],
+      }),
+    ).rejects.toThrow('Sold Out Curry');
+
+    mockPrisma.runInTenantTx = originalTx;
+  });
 });

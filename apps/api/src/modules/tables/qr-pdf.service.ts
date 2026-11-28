@@ -159,7 +159,7 @@ export class QrPdfService {
             .fillColor('#6B7280')
             .font('Helvetica')
             .fontSize(9)
-            .text(`${card.outletName} — Table QR Print Sheet`, margin, margin - 14, {
+            .text(`ORDINO — ${card.outletName} • Table QR Print Sheet`, margin, margin - 14, {
               width: usableWidth,
               align: 'right',
             });
@@ -224,11 +224,16 @@ export class QrPdfService {
         doc
           .fillColor('#6B7280')
           .font('Helvetica')
-          .fontSize(8)
-          .text(`QR v${card.qrVersion}`, x + 10, y + cardHeight - 18, {
-            width: cardWidth - 20,
-            align: 'center',
-          });
+          .fontSize(7.5)
+          .text(
+            `ORDINO — Powered by AutoNex Technologies • QR v${card.qrVersion}`,
+            x + 10,
+            y + cardHeight - 18,
+            {
+              width: cardWidth - 20,
+              align: 'center',
+            },
+          );
       });
     });
   }

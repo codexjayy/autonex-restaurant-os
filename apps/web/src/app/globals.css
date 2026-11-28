@@ -92,10 +92,10 @@
       'calt' 1,
       'tnum' 1;
     font-family:
-      var(--font-sans),
+      var(--font-sans, 'Inter'),
       'Inter',
-      'Noto Sans Devanagari',
-      'Noto Sans Gujarati',
+      var(--font-devanagari, 'Noto Sans Devanagari'),
+      var(--font-gujarati, 'Noto Sans Gujarati'),
       -apple-system,
       BlinkMacSystemFont,
       'Segoe UI',

@@ -630,12 +630,20 @@ export default function DashboardOverviewPage() {
                       Restaurant Onboarding Checklist — synced with live database telemetry.
                     </CardDescription>
                   </div>
-                  {checklist && (
-                    <Badge variant={checklist.goLiveReady ? 'success' : 'warning'}>
-                      {checklist.completedCount}/{checklist.totalCount} ({checklist.progressPercent}
-                      %)
-                    </Badge>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {checklist && (
+                      <Badge variant={checklist.goLiveReady ? 'success' : 'warning'}>
+                        {checklist.completedCount}/{checklist.totalCount} (
+                        {checklist.progressPercent}
+                        %)
+                      </Badge>
+                    )}
+                    <Link href="/dashboard/onboarding">
+                      <Button variant="outline" size="sm">
+                        Setup Wizard
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
                 {checklist && (
                   <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-secondary">

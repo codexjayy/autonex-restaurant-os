@@ -201,6 +201,49 @@ export class TablesService {
     }, ctx.tenantId);
   }
 
+  private async enforceTableQuotaTx(tx: Prisma.TransactionClient, tenantId: string): Promise<void> {
+    if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('table_quota:' || ${tenantId}))`;
+    }
+
+    if (
+      typeof tx.subscription?.findUnique !== 'function' ||
+      typeof tx.restaurantTable?.count !== 'function'
+    ) {
+      return;
+    }
+
+    const subscription = await tx.subscription.findUnique({
+      where: { tenantId },
+      include: { plan: { select: { maxTables: true, name: true } } },
+    });
+
+    const maxTables = subscription?.plan?.maxTables;
+    if (typeof maxTables !== 'number' || maxTables <= 0) {
+      return;
+    }
+
+    const activeCount = await tx.restaurantTable.count({
+      where: { tenantId, isActive: true },
+    });
+
+    if (activeCount >= maxTables) {
+      const planLabel = subscription?.plan?.name
+        ? `${subscription.plan.name} plan`
+        : 'current plan';
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: `Table limit reached: your ${planLabel} allows up to ${maxTables} active tables (${activeCount}/${maxTables} in use). Upgrade your plan or deactivate an unused table to add more.`,
+        details: {
+          quota: 'maxTables',
+          current: activeCount,
+          limit: maxTables,
+          planName: subscription?.plan?.name ?? null,
+        },
+      });
+    }
+  }
+
   async createTable(principal: AuthenticatedPrincipal, dto: CreateTableDto) {
     const ctx = requireOutletContext(principal);
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
@@ -233,6 +276,10 @@ export class TablesService {
           code: ErrorCode.CONFLICT,
           message: `Table "${normalizedTableNumber}" already exists in this outlet.`,
         });
+      }
+
+      if ((dto.isActive ?? true) === true) {
+        await this.enforceTableQuotaTx(tx, ctx.tenantId);
       }
 
       let table;
@@ -349,6 +396,27 @@ export class TablesService {
               message: `Table "${existing.tableNumber}" has a live dining session. Close or reset it before changing table status.`,
             });
           }
+        }
+      }
+
+      if (!existing.isActive && dto.isActive === true) {
+        await this.enforceTableQuotaTx(tx, ctx.tenantId);
+      }
+
+      if (dto.assignedWaiterId) {
+        const waiterFound = await tx.membership.findFirst({
+          where: {
+            id: dto.assignedWaiterId,
+            outletId: ctx.outletId,
+            isActive: true,
+          },
+          select: { id: true },
+        });
+        if (!waiterFound) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Waiter membership not found in this outlet.',
+          });
         }
       }
 

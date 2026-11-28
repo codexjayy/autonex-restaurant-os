@@ -847,20 +847,29 @@ export async function apiRequest<T>(
 }
 
 export async function downloadProtectedPdf(path: string, fallbackFilename: string): Promise<void> {
-  const session = getStoredSession();
+  const scope = resolveSessionScope(path);
+  const session = getStoredSession(scope);
+  const activeOutletId =
+    scope === 'tenant' ? session?.user?.outletId || session?.outlet?.id : undefined;
+
+  const buildPdfHeaders = (token?: string): HeadersInit => ({
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeOutletId ? { 'x-outlet-id': activeOutletId } : {}),
+  });
+
   let res = await fetch(`${API_BASE_URL}${path}`, {
     method: 'GET',
     credentials: 'include',
-    headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {},
+    headers: buildPdfHeaders(session?.accessToken),
   });
 
   if (res.status === 401) {
-    const nextToken = await tryRefreshAccessToken();
+    const nextToken = await tryRefreshAccessToken(scope);
     if (nextToken) {
       res = await fetch(`${API_BASE_URL}${path}`, {
         method: 'GET',
         credentials: 'include',
-        headers: { Authorization: `Bearer ${nextToken}` },
+        headers: buildPdfHeaders(nextToken),
       });
     }
   }
@@ -2810,4 +2819,151 @@ export function getReportExportUrl(params?: ReportQueryParams & { format?: 'csv'
   if (params?.format) search.set('format', params.format);
   const q = search.toString();
   return `${API_BASE_URL}/reports/export${q ? `?${q}` : ''}`;
+}
+
+// ============================================================================
+// Phase 2: Menu Management & Media Upload APIs
+// ============================================================================
+
+export interface CreateCategoryPayload {
+  name: string;
+  description?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface UpdateCategoryPayload {
+  name?: string;
+  description?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface ModifierOptionPayload {
+  id?: string;
+  name: string;
+  priceDeltaPaise: number;
+  inStock?: boolean;
+  isDefault?: boolean;
+  sortOrder?: number;
+}
+
+export interface ModifierGroupPayload {
+  id?: string;
+  name: string;
+  selectionType: SelectionType;
+  isRequired?: boolean;
+  minSelect?: number;
+  maxSelect?: number;
+  sortOrder?: number;
+  options: ModifierOptionPayload[];
+}
+
+export interface CreateMenuItemPayload {
+  categoryId: string;
+  name: string;
+  description?: string;
+  dietaryType?: DietaryType;
+  kitchenStation?: KitchenStation;
+  basePricePaise: number;
+  prepTimeMinutes?: number | null;
+  gstRateBps?: number | null;
+  taxMode?: TaxMode | null;
+  imageUrl?: string | null;
+  inStock?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+  modifierGroups?: ModifierGroupPayload[];
+}
+
+export type UpdateMenuItemPayload = Partial<CreateMenuItemPayload>;
+
+export interface MenuUploadResultDto {
+  key: string;
+  imageUrl: string;
+  width: number | null;
+  height: number | null;
+  sizeBytes: number;
+  contentType: 'image/webp';
+  driver: 'local' | 's3';
+}
+
+export function getFullMenu() {
+  return apiRequest<{ categories: MenuCategoryDto[] }>('/menus');
+}
+
+export function listMenuCategories() {
+  return apiRequest<Array<Omit<MenuCategoryDto, 'menuItems'> & { _count?: { menuItems: number } }>>(
+    '/menus/categories',
+  );
+}
+
+export function createMenuCategory(payload: CreateCategoryPayload) {
+  return apiRequest<MenuCategoryDto>('/menus/categories', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMenuCategory(categoryId: string, payload: UpdateCategoryPayload) {
+  return apiRequest<MenuCategoryDto>(`/menus/categories/${categoryId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function reorderMenuCategories(categoryIds: string[]) {
+  return apiRequest<MenuCategoryDto[]>('/menus/categories/reorder', {
+    method: 'PATCH',
+    body: JSON.stringify({ categoryIds }),
+  });
+}
+
+export function deleteMenuCategory(categoryId: string) {
+  return apiRequest<{ deleted: boolean; id: string }>(`/menus/categories/${categoryId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function createMenuItem(payload: CreateMenuItemPayload) {
+  return apiRequest<MenuItemDto>('/menus/items', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMenuItem(itemId: string, payload: UpdateMenuItemPayload) {
+  return apiRequest<MenuItemDto>(`/menus/items/${itemId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleMenuItemStock(itemId: string, inStock: boolean) {
+  return apiRequest<MenuItemDto>(`/menus/items/${itemId}/stock`, {
+    method: 'PATCH',
+    body: JSON.stringify({ inStock }),
+  });
+}
+
+export function toggleModifierOptionStock(optionId: string, inStock: boolean) {
+  return apiRequest<ModifierOptionDto>(`/menus/modifier-options/${optionId}/stock`, {
+    method: 'PATCH',
+    body: JSON.stringify({ inStock }),
+  });
+}
+
+export function deleteMenuItem(itemId: string) {
+  return apiRequest<{ deleted: boolean; archived: boolean; id: string }>(`/menus/items/${itemId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function uploadMenuItemImage(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<MenuUploadResultDto>('/menus/images/upload', {
+    method: 'POST',
+    body: formData,
+  });
 }

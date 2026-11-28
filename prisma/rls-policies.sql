@@ -133,7 +133,12 @@ DECLARE
     'communication_logs',
     'customer_consents',
     'reservations',
-    'waitlist_entries'
+    'waitlist_entries',
+    'central_kitchen_indents',
+    'central_kitchen_indent_items',
+    'production_batches',
+    'outlet_menu_overrides',
+    'franchise_settlements'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

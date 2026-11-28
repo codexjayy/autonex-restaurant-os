@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
 import {
@@ -18,6 +19,7 @@ import {
   CurrentUser,
   requireOutletContext,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CreateCategoryDto, ReorderCategoriesDto, UpdateCategoryDto } from './dto/category.dto';
 import { CreateMenuItemDto, UpdateMenuItemDto } from './dto/menu-item.dto';
@@ -35,24 +37,28 @@ export class MenusController {
   ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
+  @RequirePermissions(Permissions.MENU_READ)
   @Get()
   getFullMenu(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.menusService.getFullMenu(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
+  @RequirePermissions(Permissions.MENU_READ)
   @Get('categories')
   listCategories(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.menusService.listCategories(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Post('categories')
   createCategory(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateCategoryDto) {
     return this.menusService.createCategory(principal, dto);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Patch('categories/reorder')
   reorderCategories(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -62,6 +68,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Patch('categories/:id')
   updateCategory(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -72,6 +79,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Delete('categories/:id')
   deleteCategory(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -81,12 +89,14 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Post('items')
   createMenuItem(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateMenuItemDto) {
     return this.menusService.createMenuItem(principal, dto);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Patch('items/:id')
   updateMenuItem(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -97,6 +107,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Patch('items/:id/stock')
   toggleItemStock(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -107,6 +118,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.KITCHEN)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Patch('modifier-options/:id/stock')
   toggleModifierOptionStock(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -117,6 +129,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Delete('items/:id')
   deleteMenuItem(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -126,6 +139,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Post('images/presign')
   presignImage(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: PresignImageDto) {
     const ctx = requireOutletContext(principal);
@@ -133,6 +147,7 @@ export class MenusController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.MENU_WRITE)
   @Post('images/upload')
   @UseInterceptors(
     FileInterceptor('file', {

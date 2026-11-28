@@ -55,10 +55,10 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          'var(--font-sans)',
+          "var(--font-sans, 'Inter')",
           'Inter',
-          'Noto Sans Devanagari',
-          'Noto Sans Gujarati',
+          "var(--font-devanagari, 'Noto Sans Devanagari')",
+          "var(--font-gujarati, 'Noto Sans Gujarati')",
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
@@ -66,6 +66,7 @@ const config: Config = {
           'sans-serif',
         ],
         mono: [
+          "var(--font-mono, 'JetBrains Mono')",
           'JetBrains Mono',
           'ui-monospace',
           'SFMono-Regular',

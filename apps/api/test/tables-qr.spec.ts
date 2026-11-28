@@ -1,5 +1,12 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import { ErrorCode, StaffRole, TableStatus, TenantStatus } from '@autonex/shared';
 import { TenantContextService } from '../src/common/context/tenant-context.service';
 import { AuthenticatedPrincipal } from '../src/common/decorators/current-user.decorator';
@@ -10,6 +17,7 @@ import {
   generateQrToken,
   sha256Hex,
 } from '../src/common/security/crypto.util';
+import { AssignWaiterDto, UpdateTableDto } from '../src/modules/tables/dto/table.dto';
 import { QrPdfService } from '../src/modules/tables/qr-pdf.service';
 import { TablesService } from '../src/modules/tables/tables.service';
 
@@ -392,4 +400,199 @@ describe('Table QR Security, Resolution & Bulk PDF (Phase 2)', () => {
       }),
     ).rejects.toThrow(ConflictException);
   });
+
+  it('rejects cross-outlet assignedWaiterId in updateTable and validates UUID format in DTOs', async () => {
+    const { tablesService, mockTx } = createTablesHarness();
+    (mockTx as any).membership = {
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce({
+      id: 'table-live-2',
+      tableNumber: 'T2',
+      floorSection: 'Main',
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: true,
+    });
+
+    await expect(
+      tablesService.updateTable(principal, 'table-live-2', {
+        assignedWaiterId: '99999999-9999-4999-8999-999999999999',
+      }),
+    ).rejects.toThrow(NotFoundException);
+
+    const badUpdateDto = plainToInstance(UpdateTableDto, { assignedWaiterId: 'not-a-uuid' });
+    expect((await validate(badUpdateDto)).length).toBeGreaterThan(0);
+
+    const badAssignDto = plainToInstance(AssignWaiterDto, { waiterMembershipId: 'invalid-id' });
+    expect((await validate(badAssignDto)).length).toBeGreaterThan(0);
+  });
+
+  it('enforces Plan.maxTables quota on createTable & table reactivation with advisory lock', async () => {
+    const { tablesService, mockTx } = createTablesHarness();
+    const executeRaw = jest.fn(async () => 1);
+    const count = jest.fn(async () => 10);
+    const findSubscription = jest.fn(async () => ({
+      plan: { maxTables: 10, name: 'Starter' },
+    }));
+
+    (mockTx as Record<string, unknown>).$executeRaw = executeRaw;
+    (mockTx.restaurantTable as Record<string, unknown>).count = count;
+    (mockTx as Record<string, unknown>).subscription = { findUnique: findSubscription };
+
+    // 10/10 active tables used -> createTable (active by default) rejected with ForbiddenException
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      tablesService.createTable(principal, {
+        tableNumber: 'T11',
+        capacity: 4,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledWith({
+      where: { tenantId: principal.tenantId, isActive: true },
+    });
+    expect(mockTx.restaurantTable.create).not.toHaveBeenCalled();
+
+    // Creating an inactive table skips active quota check
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce(null);
+    mockTx.restaurantTable.create.mockResolvedValueOnce({
+      id: 'table-inactive-11',
+      tableNumber: 'T11',
+      label: null,
+      floorSection: null,
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const inactiveCreated = await tablesService.createTable(principal, {
+      tableNumber: 'T11',
+      capacity: 4,
+      isActive: false,
+    });
+    expect(inactiveCreated.isActive).toBe(false);
+
+    // Reactivating an inactive table at 10/10 active count is also rejected
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce({
+      id: 'table-inactive-11',
+      tableNumber: 'T11',
+      floorSection: null,
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: false,
+    });
+    await expect(
+      tablesService.updateTable(principal, 'table-inactive-11', {
+        isActive: true,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(executeRaw).toHaveBeenCalledTimes(2);
+
+    // When active count drops below limit, createTable succeeds cleanly
+    count.mockResolvedValueOnce(9);
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce(null);
+    mockTx.restaurantTable.create.mockResolvedValueOnce({
+      id: 'table-allowed-10',
+      tableNumber: 'T10',
+      label: null,
+      floorSection: null,
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const allowedCreated = await tablesService.createTable(principal, {
+      tableNumber: 'T10',
+      capacity: 4,
+    });
+    expect(allowedCreated.tableNumber).toBe('T10');
+    expect(allowedCreated.activeQr?.qrVersion).toBe(1);
+  });
+
+  it('revokes active QR tokens and recovers via rotateQrToken with incremented qrVersion', async () => {
+    const { tablesService, mockTx } = createTablesHarness();
+
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce({
+      id: 'table-rec-1',
+      tableNumber: 'T1',
+      label: 'Main',
+      floorSection: 'Hall',
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    mockTx.tableQrToken.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    const revoked = await tablesService.revokeQrToken(principal, 'table-rec-1');
+    expect(revoked).toEqual({
+      revoked: true,
+      tableId: 'table-rec-1',
+      revokedCount: 1,
+    });
+
+    mockTx.restaurantTable.findFirst.mockResolvedValueOnce({
+      id: 'table-rec-1',
+      tableNumber: 'T1',
+      label: 'Main',
+      floorSection: 'Hall',
+      capacity: 4,
+      status: TableStatus.AVAILABLE,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    mockTx.tableQrToken.aggregate.mockResolvedValueOnce({ _max: { qrVersion: 1 } });
+
+    const recovered = await tablesService.rotateQrToken(principal, 'table-rec-1');
+    expect(recovered.activeQr?.qrVersion).toBe(2);
+    expect(recovered.activeQr?.qrUrl).toContain(`${appUrl}/t/`);
+    expect(mockTx.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'TABLE_QR_ROTATED',
+          afterJson: expect.objectContaining({ qrVersion: 2 }),
+        }),
+      }),
+    );
+  });
+
+  it('embeds ORDINO branding and footer text inside bulk QR PDF output', async () => {
+    const { qrPdfService } = createTablesHarness();
+    const { default: PDFDocument } = await import('pdfkit');
+    const renderedTexts: string[] = [];
+    const originalText = PDFDocument.prototype.text;
+    const textSpy = jest.spyOn(PDFDocument.prototype, 'text').mockImplementation(function (
+      this: InstanceType<typeof PDFDocument>,
+      ...args: unknown[]
+    ) {
+      if (typeof args[0] === 'string') {
+        renderedTexts.push(args[0]);
+      }
+      return originalText.apply(this, args as Parameters<typeof originalText>);
+    });
+
+    try {
+      const pdfBuffer = await qrPdfService.buildBulkTableQrPdf([
+        {
+          outletName: 'Spice Garden',
+          tableNumber: 'T1',
+          label: 'Window',
+          qrVersion: 3,
+          qrUrl: `${appUrl}/t/${generateQrToken()}`,
+        },
+      ]);
+
+      expect(pdfBuffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+      expect(renderedTexts).toContain('ORDINO — Spice Garden • Table QR Print Sheet');
+      expect(renderedTexts).toContain('ORDINO — Powered by AutoNex Technologies • QR v3');
+    } finally {
+      textSpy.mockRestore();
+    }
+  }, 15000);
 });

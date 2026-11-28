@@ -1,15 +1,34 @@
-import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { GuestJoinStatus, StaffRole } from '@autonex/shared';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Headers,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
+import { ErrorCode, GuestJoinStatus, StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import {
   AuthenticatedPrincipal,
   CurrentUser,
+  requireOutletContext,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CounterTakeawayService } from './counter-takeaway.service';
 import { DirectDeliveryService } from './direct-delivery.service';
 import { OpenTableSessionDto } from './dto/join-session.dto';
 import { PlaceStaffOrderDto } from './dto/place-order.dto';
+import {
+  CreateCounterOrderDto,
+  CreateDirectDeliveryOrderDto,
+  HoldTicketDto,
+  UpdateDeliveryStatusDto,
+} from './dto/pos-ordering.dto';
 import { HoldRecallService } from './hold-recall.service';
 import { OrderingService } from './ordering.service';
 
@@ -22,14 +41,27 @@ export class OrderingController {
     private readonly holdRecallService: HoldRecallService,
   ) {}
 
+  private resolveTrustedOutlet(principal: AuthenticatedPrincipal, requestedOutletId?: string) {
+    const ctx = requireOutletContext(principal);
+    if (requestedOutletId && requestedOutletId !== ctx.outletId) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Requested outlet does not match the active authenticated outlet.',
+      });
+    }
+    return ctx;
+  }
+
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('sessions')
   listFloorSessions(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.orderingService.listFloorSessions(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('sessions/open')
   openTableSession(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -40,6 +72,7 @@ export class OrderingController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('sessions/:id/rotate-join-code')
   rotateJoinCode(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -50,6 +83,7 @@ export class OrderingController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('sessions/:id/guests/:guestId/approve')
   approveGuest(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -66,6 +100,7 @@ export class OrderingController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('sessions/:id/guests/:guestId/revoke')
   revokeGuest(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -82,6 +117,7 @@ export class OrderingController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER, StaffRole.KITCHEN)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('orders/sessions/:sessionId')
   getSessionOrders(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -91,6 +127,7 @@ export class OrderingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('orders/staff')
   placeStaffOrder(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -101,67 +138,93 @@ export class OrderingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('ordering/counter')
-  createCounterOrder(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+  createCounterOrder(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: CreateCounterOrderDto,
+  ) {
+    const ctx = this.resolveTrustedOutlet(principal, dto.outletId);
     return this.counterTakeawayService.createCounterOrder({
-      tenantId: principal.tenantId!,
-      staffMembershipId: principal.membershipId!,
-      dto: { ...dto, outletId: principal.outletId ?? dto.outletId },
-      orderType: dto.orderType,
+      tenantId: ctx.tenantId,
+      staffMembershipId: ctx.membershipId ?? ctx.userId,
+      dto: { ...dto, outletId: ctx.outletId },
+      orderType: dto.orderType as never,
     });
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('ordering/delivery')
-  createDeliveryOrder(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+  createDeliveryOrder(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: CreateDirectDeliveryOrderDto,
+  ) {
+    const ctx = this.resolveTrustedOutlet(principal, dto.outletId);
     return this.directDeliveryService.createDeliveryOrder({
-      tenantId: principal.tenantId!,
-      staffMembershipId: principal.membershipId!,
-      dto: { ...dto, outletId: principal.outletId ?? dto.outletId },
+      tenantId: ctx.tenantId,
+      staffMembershipId: ctx.membershipId ?? ctx.userId,
+      dto: { ...dto, outletId: ctx.outletId, deliveryChargePaise: dto.deliveryChargePaise ?? 0 },
     });
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('ordering/delivery')
   listDeliveryOrders(@CurrentUser() principal: AuthenticatedPrincipal) {
-    return this.directDeliveryService.listDeliveryOrders(principal.tenantId!, principal.outletId!);
+    const ctx = requireOutletContext(principal);
+    return this.directDeliveryService.listDeliveryOrders(ctx.tenantId, ctx.outletId);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Patch('ordering/delivery/:id/status')
   updateDeliveryStatus(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: any,
+    @Body() dto: UpdateDeliveryStatusDto,
   ) {
+    const ctx = requireOutletContext(principal);
     return this.directDeliveryService.updateDeliveryStatus({
-      tenantId: principal.tenantId!,
-      outletId: principal.outletId!,
+      tenantId: ctx.tenantId,
+      outletId: ctx.outletId,
       orderId: id,
-      staffMembershipId: principal.membershipId!,
-      dto,
+      staffMembershipId: ctx.membershipId ?? ctx.userId,
+      actorUserId: ctx.userId,
+      dto: dto as never,
     });
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('ordering/hold')
-  holdTicket(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: any) {
+  holdTicket(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: HoldTicketDto) {
+    const ctx = this.resolveTrustedOutlet(principal, dto.outletId);
     return this.holdRecallService.holdTicket({
-      tenantId: principal.tenantId!,
-      staffMembershipId: principal.membershipId!,
-      dto: { ...dto, outletId: principal.outletId ?? dto.outletId },
+      tenantId: ctx.tenantId,
+      staffMembershipId: ctx.membershipId ?? ctx.userId,
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      dto: { ...dto, outletId: ctx.outletId, orderType: (dto.orderType as never) ?? 'DINE_IN' },
     });
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('ordering/hold')
   listHeldTickets(@CurrentUser() principal: AuthenticatedPrincipal) {
-    return this.holdRecallService.listHeldTickets(principal.tenantId!, principal.outletId!);
+    const ctx = requireOutletContext(principal);
+    return this.holdRecallService.listHeldTickets(ctx.tenantId, ctx.outletId);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post('ordering/hold/:id/recall')
-  recallTicket(@CurrentUser() principal: AuthenticatedPrincipal, @Param('id') id: string) {
-    return this.holdRecallService.recallTicket(principal.tenantId!, principal.outletId!, id);
+  recallTicket(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const ctx = requireOutletContext(principal);
+    return this.holdRecallService.recallTicket(ctx.tenantId, ctx.outletId, id);
   }
 }

@@ -89,7 +89,7 @@ export class TenantStatusGuard implements CanActivate {
     if (user.tenantStatus === TenantStatus.LOCKED) {
       const method = (req.method ?? '').toUpperCase();
       const isReadOnlyRequest = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
-      if (!isReadOnlyRequest && !allowDuringLock && !allowPending) {
+      if (!isReadOnlyRequest && !allowDuringLock) {
         throw new ForbiddenException({
           code: ErrorCode.SUBSCRIPTION_LOCKED,
           message:

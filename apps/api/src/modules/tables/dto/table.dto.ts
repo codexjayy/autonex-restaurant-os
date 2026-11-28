@@ -1,15 +1,20 @@
 import { TableStatus } from '@autonex/shared';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateTableDto {
@@ -76,13 +81,51 @@ export class UpdateTableDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @IsOptional()
-  @IsString()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsUUID()
   assignedWaiterId?: string | null;
 }
 
 export class AssignWaiterDto {
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsUUID()
+  waiterMembershipId?: string | null;
+}
+
+export class TransferTableDto {
+  @IsUUID()
+  fromTableId!: string;
+
+  @IsUUID()
+  toTableId!: string;
+
   @IsOptional()
   @IsString()
-  waiterMembershipId?: string | null;
+  @MaxLength(200)
+  reason?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4,6}$/)
+  managerPin?: string;
+}
+
+export class MergeTablesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  sourceTableIds!: string[];
+
+  @IsUUID()
+  targetTableId!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4,6}$/)
+  managerPin?: string;
 }

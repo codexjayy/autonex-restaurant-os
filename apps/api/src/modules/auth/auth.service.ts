@@ -1754,15 +1754,41 @@ export class AuthService implements OnModuleInit {
           message: 'Managers cannot modify Owner accounts.',
         });
       }
+      if (
+        target.userId === principal.userId &&
+        target.role === PrismaStaffRole.OWNER &&
+        (dto.isActive === false || (dto.role && dto.role !== StaffRole.OWNER))
+      ) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Owners cannot disable or demote their own Owner account.',
+        });
+      }
+
+      const nextRoleRow = dto.role
+        ? await tx.role?.findFirst?.({
+            where: { tenantId: null, code: dto.role as unknown as PrismaStaffRole },
+          })
+        : null;
 
       const updated = await tx.membership.update({
         where: { id: target.id },
         data: {
-          ...(dto.role ? { role: dto.role as unknown as PrismaStaffRole } : {}),
+          ...(dto.role
+            ? {
+                role: dto.role as unknown as PrismaStaffRole,
+                ...(nextRoleRow ? { roleId: nextRoleRow.id } : {}),
+              }
+            : {}),
           ...(dto.pin
             ? { staffPinHash: hashSecret(dto.pin), failedAttempts: 0, lockedUntil: null }
             : {}),
-          ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+          ...(dto.isActive !== undefined
+            ? {
+                isActive: dto.isActive,
+                ...(dto.isActive ? { failedAttempts: 0, lockedUntil: null } : {}),
+              }
+            : {}),
         },
       });
 

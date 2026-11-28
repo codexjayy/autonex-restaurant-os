@@ -882,4 +882,114 @@ describe('AuthService & AdminService (Phase 1 Flows)', () => {
       );
     });
   });
+
+  describe('Phase 1 Staff & Role Management hardening (updateStaff)', () => {
+    it('syncs roleId and clears PIN lockout when updating staff role and PIN', async () => {
+      const updateCalls: Array<Record<string, unknown>> = [];
+      const txMock = {
+        membership: {
+          findFirst: jest.fn(async () => ({
+            id: 'mem-waiter-1',
+            tenantId: 'tenant-1',
+            outletId: 'outlet-1',
+            userId: 'user-waiter-1',
+            role: StaffRole.WAITER,
+            isActive: true,
+          })),
+          update: jest.fn(async (args: { data: Record<string, unknown> }) => {
+            updateCalls.push(args.data);
+            return {
+              id: 'mem-waiter-1',
+              role: args.data.role ?? StaffRole.WAITER,
+              isActive: args.data.isActive ?? true,
+            };
+          }),
+        },
+        role: {
+          findFirst: jest.fn(async () => ({ id: 'role-cashier-uuid', code: 'CASHIER' })),
+        },
+        auditLog: {
+          create: jest.fn(async () => ({})),
+        },
+      };
+
+      const prismaMock = {
+        runInTenantTx: jest.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
+
+      const res = await authService.updateStaff(
+        {
+          userId: 'owner-1',
+          tenantId: 'tenant-1',
+          outletId: 'outlet-1',
+          role: StaffRole.OWNER,
+          isSuperAdmin: false,
+        },
+        'mem-waiter-1',
+        { role: StaffRole.CASHIER, pin: '5678' },
+      );
+
+      expect(res.role).toBe(StaffRole.CASHIER);
+      expect(txMock.role.findFirst).toHaveBeenCalledWith({
+        where: { tenantId: null, code: StaffRole.CASHIER },
+      });
+      expect(updateCalls[0]).toEqual(
+        expect.objectContaining({
+          role: StaffRole.CASHIER,
+          roleId: 'role-cashier-uuid',
+          failedAttempts: 0,
+          lockedUntil: null,
+        }),
+      );
+    });
+
+    it('blocks Owners from disabling or demoting their own Owner membership', async () => {
+      const txMock = {
+        membership: {
+          findFirst: jest.fn(async () => ({
+            id: 'mem-owner-1',
+            tenantId: 'tenant-1',
+            outletId: 'outlet-1',
+            userId: 'owner-1',
+            role: StaffRole.OWNER,
+            isActive: true,
+          })),
+        },
+      };
+
+      const prismaMock = {
+        runInTenantTx: jest.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      } as unknown as PrismaService;
+
+      const authService = new AuthService(
+        prismaMock,
+        jwtService,
+        configService,
+        new TenantContextService(),
+      );
+
+      const ownerPrincipal = {
+        userId: 'owner-1',
+        tenantId: 'tenant-1',
+        outletId: 'outlet-1',
+        role: StaffRole.OWNER,
+        isSuperAdmin: false,
+      };
+
+      await expect(
+        authService.updateStaff(ownerPrincipal, 'mem-owner-1', { isActive: false }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      await expect(
+        authService.updateStaff(ownerPrincipal, 'mem-owner-1', { role: StaffRole.MANAGER }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
 });

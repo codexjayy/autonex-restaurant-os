@@ -1,3 +1,5 @@
+'use client';
+
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { AlertCircle, WifiOff, AlertTriangle, CheckCircle, Info, X } from 'lucide-react';

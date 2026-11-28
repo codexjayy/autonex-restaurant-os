@@ -98,6 +98,34 @@ describe('Cross-Tenant Isolation & Security Guards', () => {
     );
   });
 
+  it('rejects expired JWT access token in JwtAuthGuard', async () => {
+    const jwtSecret = 'test_access_secret_min_32_characters_long_001';
+    const jwt = new JwtService({ secret: jwtSecret });
+    const expiredToken = await jwt.signAsync(
+      {
+        sub: USER_A,
+        tenantId: TENANT_A,
+        outletId: OUTLET_A,
+        role: StaffRole.OWNER,
+        isSuperAdmin: false,
+        tenantStatus: TenantStatus.ACTIVE,
+      },
+      { expiresIn: -10 },
+    );
+
+    const reflector = { getAllAndOverride: () => false } as unknown as Reflector;
+    const config = { get: () => jwtSecret } as unknown as ConfigService;
+    const guard = new JwtAuthGuard(reflector, jwt, config, new TenantContextService());
+
+    await expect(
+      guard.canActivate(
+        mockExecutionContext({
+          headers: { authorization: `Bearer ${expiredToken}` },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('blocks PENDING_APPROVAL tenants on operational routes unless AllowPendingTenant is set', () => {
     const metadataMap = new Map<string, unknown>();
     const reflector = {
