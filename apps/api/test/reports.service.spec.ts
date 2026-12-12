@@ -1,13 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  StaffRole,
-  BillStatus,
-  BillLineType,
-  PaymentStatus,
-  PaymentMethod,
-  CashMovementType,
-} from '@autonex/shared';
+import { StaffRole, BillStatus, BillLineType, PaymentStatus, PaymentMethod } from '@autonex/shared';
 import { AuthenticatedPrincipal } from '../src/common/decorators/current-user.decorator';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { ReportsService } from '../src/modules/reports/reports.service';
@@ -46,7 +39,6 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
   let billLines: any[] = [];
   let payments: any[] = [];
   const refunds: any[] = [];
-  let drawerSessions: any[] = [];
   let orders: any[] = [];
   const menuItems: any[] = [];
   const couponRedemptions: any[] = [];
@@ -80,6 +72,29 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
                 if (where.tenantId && b.tenantId !== where.tenantId) return false;
                 if (where.outletId && b.outletId !== where.outletId) return false;
                 if (where.status && !where.status.in.includes(b.status)) return false;
+                if (Array.isArray(where.OR)) {
+                  const matched = where.OR.some((clause: any) => {
+                    if (clause.status && b.status !== clause.status) return false;
+                    if (clause.paidAt) {
+                      if (!b.paidAt) return false;
+                      const ts = new Date(b.paidAt).getTime();
+                      if (clause.paidAt.gte && ts < new Date(clause.paidAt.gte).getTime())
+                        return false;
+                      if (clause.paidAt.lte && ts > new Date(clause.paidAt.lte).getTime())
+                        return false;
+                    }
+                    if (clause.updatedAt) {
+                      if (!b.updatedAt) return false;
+                      const ts = new Date(b.updatedAt).getTime();
+                      if (clause.updatedAt.gte && ts < new Date(clause.updatedAt.gte).getTime())
+                        return false;
+                      if (clause.updatedAt.lte && ts > new Date(clause.updatedAt.lte).getTime())
+                        return false;
+                    }
+                    return true;
+                  });
+                  if (!matched) return false;
+                }
                 return true;
               }),
             );
@@ -117,8 +132,8 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
           }),
         },
         cashDrawerSession: {
-          findMany: jest.fn().mockImplementation(({ where }) => {
-            return Promise.resolve(drawerSessions.filter((s) => s.tenantId === where.tenantId));
+          findMany: jest.fn(() => {
+            throw new Error('ReportsService must not query cashDrawerSession after Step 7 removal');
           }),
         },
         order: {
@@ -217,24 +232,6 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
         amountPaise: 47250, // ₹472.50
         status: PaymentStatus.SUCCEEDED,
         completedAt: now,
-      },
-    ];
-
-    drawerSessions = [
-      {
-        id: 'drawer-1',
-        tenantId: mockTenantId,
-        outletId: mockOutletId,
-        openingFloatPaise: 200000, // ₹2,000 float
-        closingExpectedPaise: 250000,
-        closingActualPaise: 250000,
-        variancePaise: 0,
-        openedAt: now,
-        movements: [
-          { movementType: CashMovementType.SALE, amountPaise: 50000 },
-          { movementType: CashMovementType.ADDITION, amountPaise: 10000 },
-          { movementType: CashMovementType.EXPENSE, amountPaise: 10000 },
-        ],
       },
     ];
 
@@ -373,16 +370,13 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
     expect(res.quietHours.length).toBeLessThanOrEqual(3);
   });
 
-  // Test 8: Cash drawer reconciliation & physical cash separation
-  it('8. integrates drawer sessions and enforces physical cash separation rule', async () => {
-    const res = await service.getCashDrawerReport(ownerPrincipal, { preset: 'today' });
-    expect(res.sessionsCount).toBe(1);
-    expect(res.totalOpeningFloatPaise).toBe(200000);
-    expect(res.cashSalesPaise).toBe(50000);
-    expect(res.cashAdditionsPaise).toBe(10000);
-    expect(res.cashExpensesPaise).toBe(10000);
-    // Non-cash audit message is explicitly asserted
-    expect(res.nonCashAuditMessage).toContain('NEVER counted as physical cash in the drawer');
+  // Test 8: Payment method totals derive directly from PaymentAttempt without drawer tables
+  it('8. derives CASH, UPI, and CARD totals directly from PaymentAttempt without touching cashDrawerSession', async () => {
+    const overview = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
+    expect(overview.paymentBreakdown.cashPaise).toBe(50000);
+    expect(overview.paymentBreakdown.upiPaise).toBe(44500);
+    expect(overview.paymentBreakdown.cardPaise).toBe(47250);
+    expect(overview.paymentBreakdown.totalCollectedPaise).toBe(141750);
   });
 
   // Test 9: GST tax summary & rate-wise breakdown
@@ -447,5 +441,109 @@ describe('ReportsService (Phase 12 Owner Analytics & Business Reports)', () => {
     const res = await service.getOwnerOverview(foreignPrincipal, { preset: 'today' });
     expect(res.totalOrdersCount).toBe(0);
     expect(res.grossSalesPaise).toBe(0);
+  });
+
+  // Test 15: Daily sales and payment-method reports remain completely drawerless
+  it('15. reports accurate CASH, UPI, and CARD totals across overview and sales reports without drawer sessions', async () => {
+    const overview = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
+    expect(overview.paymentBreakdown.cashPaise).toBe(50000);
+    expect(overview.paymentBreakdown.upiPaise).toBe(44500);
+    expect(overview.paymentBreakdown.cardPaise).toBe(47250);
+    expect(overview.paymentBreakdown.totalCollectedPaise).toBe(50000 + 44500 + 47250);
+
+    const sales = await service.getSalesReport(ownerPrincipal, { preset: 'today' });
+    const cashMethodRow = sales.byPaymentMethod.find((r) => r.method === PaymentMethod.CASH);
+    const upiMethodRow = sales.byPaymentMethod.find((r) => r.method === PaymentMethod.UPI_GATEWAY);
+    const cardMethodRow = sales.byPaymentMethod.find((r) => r.method === PaymentMethod.CARD);
+    expect(cashMethodRow?.amountPaise).toBe(50000);
+    expect(upiMethodRow?.amountPaise).toBe(44500);
+    expect(cardMethodRow?.amountPaise).toBe(47250);
+  });
+
+  // Test 16: Reports do not query CouponRedemption table while preserving historical bill coupon snapshots
+  it('16. computes overview and discount reports from bill snapshots without querying couponRedemption table', async () => {
+    const couponRedemptionSpy = jest.fn(() => {
+      throw new Error('couponRedemption table must not be queried by decoupled V1 ReportsService');
+    });
+    const originalRun = mockPrisma.runInTenantTx;
+    mockPrisma.runInTenantTx = jest.fn().mockImplementation(async (callback: any, tid: string) =>
+      originalRun(
+        (tx: any) =>
+          callback({
+            ...tx,
+            couponRedemption: { findMany: couponRedemptionSpy },
+          }),
+        tid,
+      ),
+    );
+
+    try {
+      const overview = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
+      expect(couponRedemptionSpy).not.toHaveBeenCalled();
+      expect(overview.grossSalesPaise).toBe(150000);
+      expect(overview.paymentBreakdown.cashPaise).toBe(50000);
+
+      const discReport = await service.getDiscountsRefundsReport(ownerPrincipal, {
+        preset: 'today',
+      });
+      expect(couponRedemptionSpy).not.toHaveBeenCalled();
+      expect(discReport.totalDiscountsPaise).toBeGreaterThanOrEqual(0);
+      expect(discReport.manualDiscountsPaise).toBe(
+        Math.max(0, discReport.totalDiscountsPaise - discReport.couponDiscountsPaise),
+      );
+    } finally {
+      mockPrisma.runInTenantTx = originalRun;
+    }
+  });
+
+  // Test 17: Step 10 — PARTIALLY_PAID bills with paidAt = null are included in daily sales & pendingPaise
+  it('17. includes PARTIALLY_PAID bills (paidAt: null) using updatedAt and computes pendingPaise accurately', async () => {
+    const now = new Date();
+    bills.push({
+      id: 'bill-partial-1',
+      tenantId: mockTenantId,
+      outletId: mockOutletId,
+      billNumber: 'BILL-003',
+      status: BillStatus.PARTIALLY_PAID,
+      subtotalPaise: 40000,
+      discountPaise: 0,
+      refundedPaise: 0,
+      totalPaise: 42000,
+      paidPaise: 20000,
+      cgstPaise: 1000,
+      sgstPaise: 1000,
+      gstRateBps: 500,
+      taxMode: 'EXCLUSIVE',
+      paidAt: null,
+      updatedAt: now,
+      createdAt: now,
+      outlet: { id: mockOutletId, name: 'Main Branch' },
+    });
+
+    const overview = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
+    expect(overview.totalOrdersCount).toBe(3);
+    expect(overview.grossSalesPaise).toBe(150000 + 40000);
+    expect(overview.paymentBreakdown.pendingPaise).toBe(22000);
+  });
+
+  // Test 18: Step 10 — Empty day returns zeroes cleanly without NaN or errors
+  it('18. handles empty days cleanly with zero totals and empty topSellingItems', async () => {
+    bills = [];
+    billLines = [];
+    payments = [];
+
+    const overview = await service.getOwnerOverview(ownerPrincipal, { preset: 'today' });
+    expect(overview.grossSalesPaise).toBe(0);
+    expect(overview.netSalesPaise).toBe(0);
+    expect(overview.totalOrdersCount).toBe(0);
+    expect(overview.averageOrderValuePaise).toBe(0);
+    expect(overview.paymentBreakdown.cashPaise).toBe(0);
+    expect(overview.paymentBreakdown.upiPaise).toBe(0);
+    expect(overview.paymentBreakdown.cardPaise).toBe(0);
+    expect(overview.paymentBreakdown.pendingPaise).toBe(0);
+
+    const items = await service.getItemPerformanceReport(ownerPrincipal, { preset: 'today' });
+    expect(items.topSellingItems).toEqual([]);
+    expect(items.totalItemsSold).toBe(0);
   });
 });

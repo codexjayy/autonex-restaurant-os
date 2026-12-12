@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -29,6 +30,7 @@ import {
   KitchenStation as PrismaKitchenStation,
   KitchenStatus as PrismaKitchenStatus,
   OrderSource as PrismaOrderSource,
+  OrderType as PrismaOrderType,
   OutboxStatus as PrismaOutboxStatus,
   Prisma,
   TableStatus as PrismaTableStatus,
@@ -40,6 +42,7 @@ import {
   requireOutletContext,
 } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisHealthService } from '../../common/queue/redis-health.service';
 import { generateOpaqueToken, sha256Hex } from '../../common/security/crypto.util';
 import { TablesService } from '../tables/tables.service';
 import { JoinSessionDto } from './dto/join-session.dto';
@@ -55,12 +58,17 @@ interface OrderActorContext {
   actorId?: string;
 }
 
+const MAX_FAILED_JOIN_CODE_ATTEMPTS = 5;
+
 @Injectable()
 export class OrderingService {
+  private readonly failedJoinAttempts = new Map<string, { count: number; lockedUntil: number }>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly tablesService: TablesService,
+    @Optional() private readonly redisHealth?: RedisHealthService,
   ) {}
 
   private generateJoinCode(): string {
@@ -149,6 +157,7 @@ export class OrderingService {
     tableId: string;
     tableNumber: string;
     tableLabel?: string | null;
+    orderType?: PrismaOrderType;
     idempotencyKey: string;
     dto: PlaceCustomerOrderDto;
     actor: OrderActorContext;
@@ -161,6 +170,7 @@ export class OrderingService {
       tableId,
       tableNumber,
       tableLabel = null,
+      orderType = PrismaOrderType.DINE_IN,
       idempotencyKey,
       dto,
       actor,
@@ -364,6 +374,7 @@ export class OrderingService {
         roundNumber,
         kotNumber: updatedOutlet.kotSeq,
         isAddOn,
+        orderType,
         source: actor.source as PrismaOrderSource,
         kitchenStatus: PrismaKitchenStatus.NEW,
         idempotencyKey,
@@ -919,6 +930,76 @@ export class OrderingService {
     }, ctx.tenantId);
   }
 
+  private async resolveOrOpenTableSessionTx(params: {
+    tx: Prisma.TransactionClient;
+    tenantId: string;
+    outletId: string;
+    tableId: string;
+    membershipId?: string;
+    openIfAvailable?: boolean;
+  }) {
+    const { tx, tenantId, outletId, tableId, membershipId, openIfAvailable } = params;
+    const table = await tx.restaurantTable.findFirst({
+      where: { id: tableId, outletId, isActive: true },
+    });
+    if (!table) {
+      throw new NotFoundException({
+        code: ErrorCode.NOT_FOUND,
+        message: 'Active table not found.',
+      });
+    }
+
+    let session = await tx.diningSession.findFirst({
+      where: { tableId: table.id, outletId, status: { not: PrismaDiningSessionStatus.CLOSED } },
+    });
+
+    if (!session) {
+      if (openIfAvailable === false) {
+        throw new ConflictException({
+          code: ErrorCode.SESSION_NOT_ACTIVE,
+          message: 'No active dining session on this table.',
+        });
+      }
+
+      session = await tx.diningSession.create({
+        data: {
+          tenantId,
+          outletId,
+          tableId: table.id,
+          orderType: PrismaOrderType.DINE_IN,
+          status: PrismaDiningSessionStatus.ACTIVE,
+          joinCode: this.generateJoinCode(),
+          joinCodeExpiresAt: this.nextJoinCodeExpiry(),
+          openedByMembershipId: membershipId ?? null,
+        },
+      });
+
+      await tx.restaurantTable.update({
+        where: { id: table.id },
+        data: { status: PrismaTableStatus.OCCUPIED },
+      });
+
+      await this.emitSessionOutboxEvent(tx, {
+        tenantId,
+        outletId,
+        sessionId: session.id,
+        tableId: table.id,
+        status: session.status,
+        action: 'opened',
+      });
+    } else if (session.status !== PrismaDiningSessionStatus.ACTIVE) {
+      throw new ConflictException({
+        code: ErrorCode.SESSION_NOT_ACTIVE,
+        message:
+          session.status === PrismaDiningSessionStatus.SETTLED
+            ? 'Table session is settled and must be closed before accepting new orders.'
+            : 'Table session is locked for billing and cannot accept new orders.',
+      });
+    }
+
+    return { table, session };
+  }
+
   async placeStaffOrder(
     principal: AuthenticatedPrincipal,
     dto: PlaceStaffOrderDto,
@@ -931,62 +1012,14 @@ export class OrderingService {
       return await this.prisma.runInTenantTx(async (tx) => {
         await this.assertTenantOrderingActive(tx, ctx.tenantId);
 
-        const table = await tx.restaurantTable.findFirst({
-          where: { id: dto.tableId, outletId: ctx.outletId, isActive: true },
+        const { table, session } = await this.resolveOrOpenTableSessionTx({
+          tx,
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          tableId: dto.tableId,
+          membershipId: ctx.membershipId,
+          openIfAvailable: dto.openIfAvailable,
         });
-        if (!table) {
-          throw new NotFoundException({
-            code: ErrorCode.NOT_FOUND,
-            message: 'Active table not found.',
-          });
-        }
-
-        let session = await tx.diningSession.findFirst({
-          where: { tableId: table.id, status: { not: PrismaDiningSessionStatus.CLOSED } },
-        });
-
-        if (!session) {
-          if (dto.openIfAvailable === false) {
-            throw new ConflictException({
-              code: ErrorCode.SESSION_NOT_ACTIVE,
-              message: 'No active dining session on this table.',
-            });
-          }
-
-          session = await tx.diningSession.create({
-            data: {
-              tenantId: ctx.tenantId,
-              outletId: ctx.outletId,
-              tableId: table.id,
-              status: PrismaDiningSessionStatus.ACTIVE,
-              joinCode: this.generateJoinCode(),
-              joinCodeExpiresAt: this.nextJoinCodeExpiry(),
-              openedByMembershipId: ctx.membershipId ?? null,
-            },
-          });
-
-          await tx.restaurantTable.update({
-            where: { id: table.id },
-            data: { status: PrismaTableStatus.OCCUPIED },
-          });
-
-          await this.emitSessionOutboxEvent(tx, {
-            tenantId: ctx.tenantId,
-            outletId: ctx.outletId,
-            sessionId: session.id,
-            tableId: table.id,
-            status: session.status,
-            action: 'opened',
-          });
-        } else if (session.status !== PrismaDiningSessionStatus.ACTIVE) {
-          throw new ConflictException({
-            code: ErrorCode.SESSION_NOT_ACTIVE,
-            message:
-              session.status === PrismaDiningSessionStatus.SETTLED
-                ? 'Table session is settled and must be closed before accepting new orders.'
-                : 'Table session is locked for billing and cannot accept new orders.',
-          });
-        }
 
         return this.executePlaceOrderTx({
           tx,
@@ -1024,6 +1057,187 @@ export class OrderingService {
     }
   }
 
+  /**
+   * Replays an offline-queued staff order through authoritative server pricing,
+   * stock checks, outlet/session validation, KOT sequencing, and audit logging.
+   */
+  async placeOfflineStaffOrder(
+    principal: AuthenticatedPrincipal,
+    input: {
+      tableId?: string;
+      sessionId?: string;
+      orderType?: 'DINE_IN' | 'COUNTER' | 'TAKEAWAY';
+      openIfAvailable?: boolean;
+      dto: PlaceCustomerOrderDto;
+    },
+    rawIdempotencyKey: string,
+  ) {
+    const ctx = requireOutletContext(principal);
+    const idempotencyKey = this.assertIdempotencyKey(rawIdempotencyKey);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    try {
+      return await this.prisma.runInTenantTx(async (tx) => {
+        const preExisting = await tx.order.findFirst({
+          where: { idempotencyKey },
+          include: { items: { orderBy: { createdAt: 'asc' } } },
+        });
+        if (preExisting) {
+          if (preExisting.outletId !== ctx.outletId) {
+            throw new ConflictException({
+              code: ErrorCode.CONFLICT,
+              message: 'Idempotency-Key was already used in another outlet.',
+            });
+          }
+          return { order: preExisting, idempotentReplay: true };
+        }
+
+        await this.assertTenantOrderingActive(tx, ctx.tenantId);
+
+        let sessionId: string;
+        let tableId: string;
+        let tableNumber: string;
+        let tableLabel: string | null = null;
+        let resolvedOrderType: PrismaOrderType = PrismaOrderType.DINE_IN;
+
+        if (input.sessionId) {
+          const existingSession = await tx.diningSession.findFirst({
+            where: {
+              id: input.sessionId,
+              tenantId: ctx.tenantId,
+              outletId: ctx.outletId,
+            },
+            include: {
+              table: { select: { id: true, tableNumber: true, label: true } },
+            },
+          });
+          if (!existingSession) {
+            throw new NotFoundException({
+              code: ErrorCode.NOT_FOUND,
+              message: 'Target dining session not found in authorized outlet.',
+            });
+          }
+          if (input.tableId && existingSession.tableId !== input.tableId) {
+            throw new ConflictException({
+              code: ErrorCode.CONFLICT,
+              message: 'Session does not belong to the specified table.',
+            });
+          }
+          if (existingSession.status !== PrismaDiningSessionStatus.ACTIVE) {
+            throw new ConflictException({
+              code: ErrorCode.SESSION_NOT_ACTIVE,
+              message:
+                existingSession.status === PrismaDiningSessionStatus.SETTLED
+                  ? 'Dining session is settled and cannot accept new orders.'
+                  : 'Dining session is no longer active on server.',
+            });
+          }
+          sessionId = existingSession.id;
+          resolvedOrderType = existingSession.orderType;
+          tableId = existingSession.table?.id ?? existingSession.id;
+          tableNumber = existingSession.table?.tableNumber ?? 'Counter';
+          tableLabel = existingSession.table?.label ?? null;
+        } else if (input.tableId) {
+          const resolved = await this.resolveOrOpenTableSessionTx({
+            tx,
+            tenantId: ctx.tenantId,
+            outletId: ctx.outletId,
+            tableId: input.tableId,
+            membershipId: ctx.membershipId,
+            openIfAvailable: input.openIfAvailable,
+          });
+          sessionId = resolved.session.id;
+          tableId = resolved.table.id;
+          tableNumber = resolved.table.tableNumber;
+          tableLabel = resolved.table.label;
+        } else if (input.orderType === 'COUNTER' || input.orderType === 'TAKEAWAY') {
+          resolvedOrderType =
+            input.orderType === 'TAKEAWAY' ? PrismaOrderType.TAKEAWAY : PrismaOrderType.COUNTER;
+          const virtualSession = await tx.diningSession.create({
+            data: {
+              tenantId: ctx.tenantId,
+              outletId: ctx.outletId,
+              tableId: null,
+              orderType: resolvedOrderType,
+              status: PrismaDiningSessionStatus.ACTIVE,
+              openedByMembershipId: ctx.membershipId ?? null,
+            },
+          });
+          sessionId = virtualSession.id;
+          tableId = virtualSession.id;
+          tableNumber = resolvedOrderType === PrismaOrderType.TAKEAWAY ? 'Takeaway' : 'Counter';
+        } else {
+          throw new BadRequestException({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'Offline order requires a valid sessionId, tableId, or COUNTER/TAKEAWAY type.',
+          });
+        }
+
+        const result = await this.executePlaceOrderTx({
+          tx,
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          sessionId,
+          tableId,
+          tableNumber,
+          tableLabel,
+          orderType: resolvedOrderType,
+          idempotencyKey,
+          dto: input.dto,
+          actor: {
+            source: OrderSource.STAFF_POS,
+            placedByMembershipId: ctx.membershipId,
+            actorType: 'STAFF',
+            actorId: ctx.userId,
+          },
+        });
+
+        if (!result.idempotentReplay) {
+          await tx.auditLog.create({
+            data: {
+              tenantId: ctx.tenantId,
+              actorUserId: ctx.userId,
+              actorRole: ctx.role,
+              action: 'OFFLINE_ORDER_SYNCED',
+              entityType: 'Order',
+              entityId: result.order.id,
+              afterJson: {
+                outletId: ctx.outletId,
+                sessionId,
+                orderType: resolvedOrderType,
+                kotNumber: result.order.kotNumber,
+                subtotalPaise: result.order.subtotalPaise,
+                idempotencyKey,
+              },
+              ipAddress,
+            },
+          });
+        }
+
+        return result;
+      }, ctx.tenantId);
+    } catch (err) {
+      if ((err as { code?: string })?.code === 'P2002') {
+        const replayed = await this.prisma.runInTenantTx(
+          (tx) =>
+            tx.order.findFirst({
+              where: { idempotencyKey, outletId: ctx.outletId },
+              include: { items: { orderBy: { createdAt: 'asc' } } },
+            }),
+          ctx.tenantId,
+        );
+        if (replayed) {
+          return { order: replayed, idempotentReplay: true };
+        }
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Idempotency-Key conflict across outlets or concurrent replay.',
+        });
+      }
+      throw err;
+    }
+  }
+
   // ============================================================================
   // CUSTOMER QR ENTRY, SESSION JOIN, ORDER PLACEMENT & STATUS POLLING
   // ============================================================================
@@ -1032,7 +1246,7 @@ export class OrderingService {
     const resolved = await this.tablesService.verifyQrTokenAndGetTable(rawToken);
     this.assertResolvedQrOrderingAllowed(resolved.tenant_status);
 
-    return this.prisma.runInTenantTx(async (tx) => {
+    const txResult = await this.prisma.runInTenantTx(async (tx) => {
       const session = await tx.diningSession.findFirst({
         where: {
           tableId: resolved.table_id,
@@ -1055,18 +1269,72 @@ export class OrderingService {
       let guestStatus: PrismaGuestJoinStatus = PrismaGuestJoinStatus.PENDING_APPROVAL;
 
       if (dto.joinCode) {
+        const redisJoinKey = `ordino:lock:join:${session.id}`;
+        const redisLookup = this.redisHealth
+          ? await this.redisHealth.getLockoutState(redisJoinKey)
+          : { handledByRedis: false, state: null };
+        const joinLock = redisLookup.handledByRedis
+          ? redisLookup.state
+          : this.failedJoinAttempts.get(session.id);
+        if (joinLock && joinLock.lockedUntil > Date.now()) {
+          throw new ForbiddenException({
+            code: ErrorCode.INVALID_JOIN_CODE,
+            message:
+              'Too many invalid join code attempts. Please ask your waiter for a fresh code.',
+          });
+        }
         const isRevoked = !session.joinCode;
         const isExpired = Boolean(
           session.joinCodeExpiresAt && session.joinCodeExpiresAt <= new Date(),
         );
         if (isRevoked || isExpired || !this.verifyJoinCodeMatches(dto.joinCode, session.joinCode)) {
+          const priorCount =
+            joinLock && (joinLock.lockedUntil === 0 || joinLock.lockedUntil > Date.now())
+              ? joinLock.count
+              : 0;
+          const nextCount = priorCount + 1;
+          const lockExceeded = nextCount >= MAX_FAILED_JOIN_CODE_ATTEMPTS;
+          const nextLockedUntil = lockExceeded ? Date.now() + JOIN_CODE_TTL_MS : 0;
+          if (redisLookup.handledByRedis && this.redisHealth) {
+            await this.redisHealth.setLockoutState(
+              redisJoinKey,
+              nextCount,
+              nextLockedUntil,
+              JOIN_CODE_TTL_MS,
+            );
+          } else {
+            this.failedJoinAttempts.set(session.id, {
+              count: nextCount,
+              lockedUntil: nextLockedUntil,
+            });
+          }
+          const message = lockExceeded
+            ? 'Too many invalid join code attempts. This code has been revoked; ask your waiter for a new code.'
+            : isRevoked || isExpired
+              ? 'This table join code has expired or been revoked. Please ask your waiter for a fresh code.'
+              : 'Invalid table join code. Please check the 4-digit code with your waiter.';
+          if (lockExceeded && session.joinCode) {
+            // Commit join-code revocation outside an exception rollback so brute-force lock persists in PostgreSQL.
+            await tx.diningSession.update({
+              where: { id: session.id },
+              data: { joinCode: null, joinCodeExpiresAt: null },
+            });
+            return {
+              __joinError: {
+                code: ErrorCode.INVALID_JOIN_CODE,
+                message,
+              },
+            };
+          }
           throw new ForbiddenException({
             code: ErrorCode.INVALID_JOIN_CODE,
-            message:
-              isRevoked || isExpired
-                ? 'This table join code has expired or been revoked. Please ask your waiter for a fresh code.'
-                : 'Invalid table join code. Please check the 4-digit code with your waiter.',
+            message,
           });
+        }
+        if (redisLookup.handledByRedis && this.redisHealth) {
+          await this.redisHealth.clearLockoutState(redisJoinKey);
+        } else {
+          this.failedJoinAttempts.delete(session.id);
         }
         guestStatus = PrismaGuestJoinStatus.APPROVED;
       } else if (resolved.require_waiter_approval === false) {
@@ -1114,6 +1382,11 @@ export class OrderingService {
         tableNumber: resolved.table_number,
       };
     }, resolved.tenant_id);
+
+    if ('__joinError' in txResult) {
+      throw new ForbiddenException(txResult.__joinError);
+    }
+    return txResult;
   }
 
   async getCustomerSessionState(rawToken: string, rawGuestToken?: string) {

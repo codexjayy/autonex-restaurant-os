@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
@@ -7,6 +18,7 @@ import {
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   AddSupportNoteDto,
@@ -27,24 +39,28 @@ export class SubscriptionsController {
   ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('current')
   getCurrentSubscription(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.subscriptionsService.getOwnerCurrentSubscription(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.USER_READ)
   @Get('plans')
   listAvailablePlans() {
     return this.subscriptionsService.listPlans(false);
   }
 
-  @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @Roles(StaffRole.OWNER)
+  @RequirePermissions(Permissions.TENANT_UPDATE)
   @Post('change-plan')
   changePlan(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ChangePlanDto) {
     return this.subscriptionsService.ownerChangePlan(principal, dto);
   }
 
   @Roles(StaffRole.OWNER)
+  @RequirePermissions(Permissions.TENANT_UPDATE)
   @Post('cancel')
   cancelSubscription(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -54,12 +70,14 @@ export class SubscriptionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('invoices')
   listInvoices(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.subscriptionsService.listOwnerInvoices(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('invoices/:id/receipt')
   getInvoiceReceipt(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -78,6 +96,13 @@ export class SubscriptionsController {
     @Req() req: { rawBody?: Buffer | string },
   ) {
     const signature = razorpaySig || genericSig || '';
+    const isProd =
+      String(process.env.NODE_ENV ?? '')
+        .trim()
+        .toLowerCase() === 'production';
+    if (isProd && !req.rawBody) {
+      throw new BadRequestException('Raw webhook request body is required in production.');
+    }
     const rawBody = req.rawBody ?? JSON.stringify(payload);
     return this.subscriptionsService.processSubscriptionWebhook(
       provider,
@@ -88,18 +113,21 @@ export class SubscriptionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('daily-summary')
   getDailySummary(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.subscriptionsService.getOwnerDailySummary(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('support-cases')
   listTenantSupportCases(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.supportCasesService.listTenantSupportCases(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Get('support-cases/:id')
   getTenantSupportCase(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -109,6 +137,7 @@ export class SubscriptionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Post('support-cases')
   createTenantSupportCase(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -118,6 +147,7 @@ export class SubscriptionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.TENANT_READ)
   @Post('support-cases/:id/notes')
   addTenantSupportNote(
     @CurrentUser() principal: AuthenticatedPrincipal,

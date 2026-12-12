@@ -19,6 +19,7 @@ export interface CartLineItem {
   prepNotes: string;
   outOfStock?: boolean;
   priceChanged?: boolean;
+  previousUnitPricePaise?: number;
 }
 
 export interface StoredGuestAuth {
@@ -227,6 +228,9 @@ export function reconcileCartWithLiveMenu(
       unitPricePaise: newUnitPrice,
       outOfStock: false,
       priceChanged: Boolean(line.priceChanged || priceChanged),
+      previousUnitPricePaise: priceChanged
+        ? (line.previousUnitPricePaise ?? line.unitPricePaise)
+        : line.previousUnitPricePaise,
     };
   });
 }

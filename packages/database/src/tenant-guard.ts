@@ -46,22 +46,11 @@ export const TENANT_SCOPED_MODELS = new Set([
   'SubscriptionInvoice',
   'SupportCase',
   'SupportCaseNote',
-  // Cash Drawer & Z-Report
+  // Cash Drawer & Z-Report (historical data preserved)
   'CashDrawerSession',
   'CashMovement',
   'ZReport',
-  // Phase 8: Inventory, Stock & Recipes
-  'InventoryCategory',
-  'InventoryItem',
-  'OutletStock',
-  'StockMovement',
-  'StockTransfer',
-  'StockTransferItem',
-  'Recipe',
-  'RecipeItem',
-  'RecipeHistory',
-  'OrderStockDeduction',
-  // QR Digital Menu & Service Requests
+  // QR Digital Menu & Service Requests (historical data preserved)
   'ServiceRequest',
   // Customer Management, Loyalty & Feedback
   'Customer',
@@ -76,21 +65,6 @@ export const TENANT_SCOPED_MODELS = new Set([
   'FoodWasteLog',
   // Phase 3 Hardware & Printers
   'PrinterDevice',
-  // Phase 4 Channels & Aggregators
-  'ChannelIntegration',
-  // Phase 4B Customer Communication & WhatsApp
-  'CommunicationConfig',
-  'CommunicationLog',
-  'CustomerConsent',
-  // Phase 4C Table Reservations & Waitlist
-  'Reservation',
-  'WaitlistEntry',
-  // Phase 6 Multi-Store, Central Kitchen & Franchise
-  'CentralKitchenIndent',
-  'CentralKitchenIndentItem',
-  'ProductionBatch',
-  'OutletMenuOverride',
-  'FranchiseSettlement',
 ]);
 
 export type IsolationErrorFactory = (code: string, message: string) => Error;

@@ -217,6 +217,9 @@ export default function SuperAdminDashboardPage() {
   const [suspendTarget, setSuspendTarget] = useState<AdminRestaurantRow | null>(null);
   const [suspendReason, setSuspendReason] = useState('');
 
+  const [offboardTarget, setOffboardTarget] = useState<AdminRestaurantRow | null>(null);
+  const [offboardReason, setOffboardReason] = useState('');
+
   const [subTargetTenant, setSubTargetTenant] = useState<AdminRestaurantRow | null>(null);
   const [assignPlanId, setAssignPlanId] = useState('');
   const [assignStatus, setAssignStatus] = useState<SubscriptionStatus>(SubscriptionStatus.ACTIVE);
@@ -2171,14 +2174,8 @@ export default function SuperAdminDashboardPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                          const reason = window.prompt(
-                            `Enter offboarding reason for ${selectedDetail.name}:`,
-                          );
-                          if (reason && reason.trim().length >= 5) {
-                            void runAction(`Offboarded "${selectedDetail.name}".`, () =>
-                              offboardAdminRestaurant(selectedDetail.id, reason.trim()),
-                            );
-                          }
+                          setOffboardTarget(selectedDetail);
+                          setOffboardReason('');
                         }}
                       >
                         Offboard
@@ -2276,6 +2273,58 @@ export default function SuperAdminDashboardPage() {
                   </Button>
                 </div>
               </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* OFFBOARD RESTAURANT MODAL */}
+      {offboardTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <Card className="w-full max-w-md border-border bg-card shadow-2xl">
+            <CardHeader>
+              <CardTitle>Offboard {offboardTarget.name}?</CardTitle>
+              <CardDescription>
+                Provide a reason (minimum 5 characters) to permanently offboard this restaurant
+                workspace.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="offboard-reason">Offboarding Reason</Label>
+                <Input
+                  id="offboard-reason"
+                  value={offboardReason}
+                  onChange={(e) => setOffboardReason(e.target.value)}
+                  placeholder="e.g. Merchant requested account closure"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busyAction}
+                  onClick={() => setOffboardTarget(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busyAction || offboardReason.trim().length < 5}
+                  onClick={async () => {
+                    const target = offboardTarget;
+                    const reason = offboardReason.trim();
+                    if (!target || reason.length < 5) return;
+                    await runAction(`Offboarded "${target.name}".`, () =>
+                      offboardAdminRestaurant(target.id, reason),
+                    );
+                    setOffboardTarget(null);
+                  }}
+                >
+                  {busyAction ? 'Offboarding...' : 'Confirm Offboard'}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>

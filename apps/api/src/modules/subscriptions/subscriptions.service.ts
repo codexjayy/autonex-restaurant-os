@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -33,6 +34,7 @@ import {
   SubscriptionBillingCycle as PrismaSubscriptionBillingCycle,
   SubscriptionInvoiceStatus as PrismaSubscriptionInvoiceStatus,
   SubscriptionStatus as PrismaSubscriptionStatus,
+  WebhookStatus as PrismaWebhookStatus,
   TenantStatus as PrismaTenantStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../../common/context/tenant-context.service';
@@ -430,6 +432,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       tx.bill.aggregate({
         where: {
           tenantId,
+          parentBillId: null,
           status: { in: [PrismaBillStatus.PAID, PrismaBillStatus.PARTIALLY_PAID] },
           createdAt: { gte: thirtyDaysAgo },
         },
@@ -438,6 +441,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       tx.bill.aggregate({
         where: {
           tenantId,
+          parentBillId: null,
           status: { in: [PrismaBillStatus.PAID, PrismaBillStatus.PARTIALLY_PAID] },
           createdAt: { gte: todayStart },
         },
@@ -676,7 +680,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
           where: { tenantId: ctx.tenantId, openedAt: { gte: todayStart } },
         }),
         tx.bill.findMany({
-          where: { tenantId: ctx.tenantId, createdAt: { gte: todayStart } },
+          where: { tenantId: ctx.tenantId, parentBillId: null, createdAt: { gte: todayStart } },
           select: {
             billNumber: true,
             status: true,
@@ -1467,6 +1471,41 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
           },
         });
 
+        if (
+          existing.status !== PrismaSubscriptionInvoiceStatus.PAID &&
+          tx.subscription?.findUnique
+        ) {
+          const [sub, plan] = await Promise.all([
+            tx.subscription.findUnique({ where: { id: existing.subscriptionId } }),
+            tx.plan?.findUnique
+              ? tx.plan.findUnique({ where: { id: existing.planId } })
+              : Promise.resolve(null),
+          ]);
+          if (sub) {
+            const graceDays = plan?.graceDays ?? 3;
+            const graceEndsAt = new Date(
+              existing.periodEnd.getTime() + graceDays * 24 * 60 * 60 * 1000,
+            );
+            await tx.subscription.update({
+              where: { id: sub.id },
+              data: {
+                planId: existing.planId,
+                billingCycle: existing.billingCycle,
+                status: PrismaSubscriptionStatus.ACTIVE,
+                currentPeriodStart: existing.periodStart,
+                currentPeriodEnd: existing.periodEnd,
+                graceEndsAt,
+              },
+            });
+            await this.evaluateAndSyncTenantSubscription(
+              tx,
+              existing.tenantId,
+              { userId: principal.userId, role: principal.role },
+              now,
+            );
+          }
+        }
+
         const dto = this.toInvoiceDto(updated);
         this.realtimeEvents?.emit({
           type: 'subscription.updated',
@@ -1558,8 +1597,11 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         };
       }
 
-      // For paid subscription upgrade/downgrade:
-      const invoiceCountBefore = await tx.subscriptionInvoice.count();
+      // For paid subscription upgrade/downgrade: use global invoice count to avoid cross-tenant SUB-* collisions under RLS
+      const invoiceCountBefore =
+        typeof this.prisma.runAsSystemAdmin === 'function'
+          ? await this.prisma.runAsSystemAdmin((db) => db.subscriptionInvoice.count())
+          : await tx.subscriptionInvoice.count();
       const basePaise =
         billingCycle === PrismaSubscriptionBillingCycle.YEARLY
           ? targetPlan.yearlyPricePaise
@@ -1839,8 +1881,49 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       payload,
     );
 
-    if (result.handled && result.tenantId && result.status === 'ACTIVE') {
-      await this.prisma.runAsSystemAdmin(async (db) => {
+    const payloadObj =
+      payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {};
+    const providerKey = `sub_${providerName.trim().toLowerCase()}`.slice(0, 30);
+    const derivedEventId =
+      (typeof payloadObj.id === 'string' && payloadObj.id.trim()) ||
+      (result.paymentRef
+        ? `${result.eventType}:${result.paymentRef}`
+        : `hash_${createHash('sha256')
+            .update(typeof rawBody === 'string' ? rawBody : rawBody)
+            .digest('hex')
+            .slice(0, 48)}`);
+
+    const isDuplicate = await this.prisma.runAsSystemAdmin(async (db) => {
+      if (db.webhookEvent?.findFirst) {
+        const existing = await db.webhookEvent.findFirst({
+          where: { provider: providerKey, providerEventId: derivedEventId },
+        });
+        if (existing) {
+          return true;
+        }
+      }
+
+      try {
+        await db.webhookEvent?.create?.({
+          data: {
+            tenantId: result.tenantId ?? null,
+            provider: providerKey,
+            providerEventId: derivedEventId.slice(0, 120),
+            eventType: String(result.eventType ?? 'unknown').slice(0, 60),
+            payloadJson: payloadObj as Prisma.InputJsonValue,
+            signatureValid: true,
+            status: PrismaWebhookStatus.PROCESSED,
+            processedAt: new Date(),
+          },
+        });
+      } catch (err) {
+        if ((err as { code?: string })?.code === 'P2002') {
+          return true;
+        }
+        throw err;
+      }
+
+      if (result.handled && result.tenantId && result.status === 'ACTIVE') {
         const sub = await db.subscription.findUnique({
           where: { tenantId: result.tenantId! },
         });
@@ -1857,7 +1940,17 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
             },
           });
         }
-      });
+      }
+      return false;
+    });
+
+    if (isDuplicate) {
+      return {
+        received: true,
+        event: result.eventType,
+        handled: result.handled,
+        duplicate: true,
+      };
     }
 
     return { received: true, event: result.eventType, handled: result.handled };

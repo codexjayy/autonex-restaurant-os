@@ -1,5 +1,12 @@
+import 'reflect-metadata';
 import { createHmac } from 'node:crypto';
-import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
   BillStatus,
   DiningSessionStatus,
@@ -13,9 +20,16 @@ import {
   TenantStatus,
   WebhookStatus,
 } from '@autonex/shared';
+import { PermissionsGuard } from '../src/common/guards/permissions.guard';
+import { RolesGuard } from '../src/common/guards/roles.guard';
+import { ManagerApprovalService } from '../src/modules/auth/manager-approval.service';
+import { hashSecret } from '../src/common/security/crypto.util';
+import { BillingController } from '../src/modules/billing/billing.controller';
+import { PaymentsController } from '../src/modules/payments/payments.controller';
 import { PaymentsService } from '../src/modules/payments/payments.service';
 import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
 import { ReconciliationService } from '../src/modules/payments/reconciliation.service';
+import { ReportsController } from '../src/modules/reports/reports.controller';
 
 describe('PaymentsService, RazorpayClientService & ReconciliationService — Phase 6 Payments, Webhooks, Refunds & Reconcile', () => {
   const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -38,6 +52,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
   });
 
   const cashierPrincipal = makePrincipal(StaffRole.CASHIER, 'u-cashier', 'm-cashier');
+  const managerPin = '2468';
 
   function signWebhookRaw(rawBody: Buffer, secret = webhookSecret): string {
     return createHmac('sha256', secret).update(rawBody).digest('hex');
@@ -145,11 +160,28 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
 
     const dbClient = {
       bill: {
-        findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-          if (where.id && where.id !== state.bill.id) return null;
-          if (where.outletId && where.outletId !== state.bill.outletId) return null;
-          return hydrateBill();
-        }),
+        findFirst: jest.fn(
+          async ({
+            where,
+            include,
+          }: {
+            where: Record<string, unknown>;
+            include?: { refunds?: { where?: { status?: unknown } } };
+          }) => {
+            if (where.id && where.id !== state.bill.id) return null;
+            if (where.outletId && where.outletId !== state.bill.outletId) return null;
+            const hydrated = hydrateBill();
+            if (include?.refunds?.where?.status !== undefined) {
+              return {
+                ...hydrated,
+                refunds: hydrated.refunds.filter(
+                  (r) => r.status === include.refunds?.where?.status,
+                ),
+              };
+            }
+            return hydrated;
+          },
+        ),
         update: jest.fn(
           async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
             if (where.id !== state.bill.id) throw new Error('Bill not found');
@@ -240,7 +272,9 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
         findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
           return (
             state.refunds.find(
-              (r) => !where.gatewayRefundId || r.gatewayRefundId === where.gatewayRefundId,
+              (r) =>
+                (!where.gatewayRefundId || r.gatewayRefundId === where.gatewayRefundId) &&
+                (!where.idempotencyKey || r.idempotencyKey === where.idempotencyKey),
             ) ?? null
           );
         }),
@@ -294,6 +328,40 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
           return data;
         }),
       },
+      cashDrawerSession: {
+        findFirst: jest.fn(async () => {
+          throw new Error('PaymentsService must not query cashDrawerSession');
+        }),
+        findUnique: jest.fn(async () => {
+          throw new Error('PaymentsService must not query cashDrawerSession');
+        }),
+      },
+      membership: {
+        findMany: jest.fn(async () => [
+          {
+            id: 'm-manager',
+            tenantId,
+            outletId,
+            isActive: true,
+            role: StaffRole.MANAGER,
+            staffPinHash: hashSecret(managerPin),
+            lockedUntil: null,
+            user: { id: 'u-manager', name: 'Outlet Manager' },
+          },
+        ]),
+      },
+      managerApproval: {
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+          id: nextUuid(),
+          createdAt: new Date(),
+          ...data,
+        })),
+      },
+      cashMovement: {
+        upsert: jest.fn(async () => {
+          throw new Error('PaymentsService must not write cashMovement');
+        }),
+      },
     };
 
     const prismaService = {
@@ -322,6 +390,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     const billingService = {
       getBill: jest.fn(async () => hydrateBill()),
     };
+    const managerApprovalService = new ManagerApprovalService(prismaService as never);
 
     const paymentsService = new PaymentsService(
       prismaService as never,
@@ -329,6 +398,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
       tablesService as never,
       billingService as never,
       razorpayClient,
+      managerApprovalService,
     );
 
     const reconciliationService = new ReconciliationService(
@@ -340,6 +410,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
 
     return {
       state,
+      prisma: prismaService,
       razorpayClient,
       paymentsService,
       reconciliationService,
@@ -544,21 +615,57 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     expect(state.bill.status).toBe(BillStatus.PAID);
     expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
 
-    // Exceeding paid amount throws BadRequestException (REFUND_EXCEEDS_PAID)
+    // Missing Idempotency-Key throws BadRequestException
     await expect(
       paymentsService.issueRefund(cashierPrincipal, billId, {
         paymentAttemptId: attemptId,
-        amountPaise: 35000,
-        reason: 'Too much refund',
+        amountPaise: 10000,
+        reason: 'Missing idempotency key',
+        managerPin,
       }),
     ).rejects.toThrow(BadRequestException);
 
-    // Partial refund ₹100 -> Bill reverts to PARTIALLY_PAID & session reopens to BILL_REQUESTED
-    const refundRes = await paymentsService.issueRefund(cashierPrincipal, billId, {
-      paymentAttemptId: attemptId,
-      amountPaise: 10000,
-      reason: 'Spilled drink complimentary refund',
-    });
+    // Cashier refund without manager PIN throws ForbiddenException
+    await expect(
+      paymentsService.issueRefund(
+        cashierPrincipal,
+        billId,
+        {
+          paymentAttemptId: attemptId,
+          amountPaise: 10000,
+          reason: 'Missing manager PIN',
+        },
+        'idem-refund-nopin-1',
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Exceeding paid amount throws BadRequestException (REFUND_EXCEEDS_PAID)
+    await expect(
+      paymentsService.issueRefund(
+        cashierPrincipal,
+        billId,
+        {
+          paymentAttemptId: attemptId,
+          amountPaise: 35000,
+          reason: 'Too much refund',
+          managerPin,
+        },
+        'idem-refund-exceed-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    // Partial refund ₹100 with manager PIN + Idempotency-Key -> Bill reverts to PARTIALLY_PAID & session reopens to BILL_REQUESTED
+    const refundRes = await paymentsService.issueRefund(
+      cashierPrincipal,
+      billId,
+      {
+        paymentAttemptId: attemptId,
+        amountPaise: 10000,
+        reason: 'Spilled drink complimentary refund',
+        managerPin,
+      },
+      'idem-refund-partial-1',
+    );
 
     expect(refundRes.refund.status).toBe(RefundStatus.SUCCEEDED);
     expect(state.bill.refundedPaise).toBe(10000);
@@ -624,5 +731,241 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     expect(state.bill.status).toBe(BillStatus.PAID);
     expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
     expect(state.paymentAttempts[1]!.status).toBe(PaymentStatus.FAILED);
+  });
+
+  it('records full CASH payment, settles session, and resets table WITHOUT any open CashDrawerSession or CashMovement writes', async () => {
+    const { state, paymentsService } = createPaymentsHarness(45000);
+
+    const res = await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.CASH, amountPaise: 45000, receiptRef: 'CASH-NO-DRAWER' },
+      'idem-cash-no-drawer-01',
+    );
+
+    expect(res.idempotentReplay).toBe(false);
+    expect(res.attempt?.method).toBe(PaymentMethod.CASH);
+    expect(res.attempt?.status).toBe(PaymentStatus.SUCCEEDED);
+    expect(res.attempt?.tenantId).toBe(tenantId);
+    expect(res.attempt?.outletId).toBe(outletId);
+    expect((res.attempt as Record<string, unknown> | null)?.drawerSessionId).toBeNull();
+    expect(state.bill.paidPaise).toBe(45000);
+    expect(state.bill.status).toBe(BillStatus.PAID);
+    expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
+    expect(state.table.status).toBe('AVAILABLE');
+    expect(state.paymentAllocations).toHaveLength(1);
+    expect(state.auditLogs.some((a) => a.action === 'PAYMENT_ALLOCATED_SUCCEEDED')).toBe(true);
+    expect(state.outboxEvents.some((e) => e.topic === 'session.updated')).toBe(true);
+    expect(state.outboxEvents.some((e) => e.topic === 'payment.succeeded')).toBe(true);
+  });
+
+  it('settles mixed CASH + UPI_MANUAL + CARD tenders without drawer sessions and isolates outlets', async () => {
+    const { state, paymentsService } = createPaymentsHarness(60000);
+    const foreignOutletPrincipal = {
+      ...cashierPrincipal,
+      outletId: '99999999-9999-4999-8999-999999999999',
+    };
+
+    await expect(
+      paymentsService.recordManualPayment(
+        foreignOutletPrincipal,
+        billId,
+        { method: PaymentMethod.CASH, amountPaise: 10000 },
+        'idem-wrong-outlet-1',
+      ),
+    ).rejects.toThrow(NotFoundException);
+
+    await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.CASH, amountPaise: 20000 },
+      'idem-mix-cash-1',
+    );
+    await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.UPI_MANUAL, amountPaise: 20000, receiptRef: 'UTR-MIX-1' },
+      'idem-mix-upi-1',
+    );
+    await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.CARD, amountPaise: 20000, receiptRef: 'CARD-MIX-1' },
+      'idem-mix-card-1',
+    );
+
+    expect(state.paymentAttempts.map((a) => a.method)).toEqual([
+      PaymentMethod.CASH,
+      PaymentMethod.UPI_MANUAL,
+      PaymentMethod.CARD,
+    ]);
+    expect(state.bill.paidPaise).toBe(60000);
+    expect(state.bill.status).toBe(BillStatus.PAID);
+    expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
+    expect(state.table.status).toBe('AVAILABLE');
+  });
+
+  it('enforces @Roles and @RequirePermissions on PaymentsController, ReportsController, and privileged BillingController routes', () => {
+    const reflector = new Reflector();
+    const rolesGuard = new RolesGuard(reflector);
+    const permissionsGuard = new PermissionsGuard(reflector);
+
+    const makeCtx = (cls: object, handler: object, role: StaffRole) =>
+      ({
+        getClass: () => cls,
+        getHandler: () => handler,
+        switchToHttp: () => ({
+          getRequest: () => ({ user: makePrincipal(role, `u-${role}`, `m-${role}`) }),
+        }),
+      }) as never;
+
+    // PaymentsController requires PAYMENT_MANAGE (CASHIER/MANAGER/OWNER allowed, WAITER/KITCHEN blocked)
+    expect(
+      rolesGuard.canActivate(
+        makeCtx(
+          PaymentsController,
+          PaymentsController.prototype.recordManualPayment,
+          StaffRole.CASHIER,
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      permissionsGuard.canActivate(
+        makeCtx(
+          PaymentsController,
+          PaymentsController.prototype.recordManualPayment,
+          StaffRole.CASHIER,
+        ),
+      ),
+    ).toBe(true);
+    expect(() =>
+      rolesGuard.canActivate(
+        makeCtx(
+          PaymentsController,
+          PaymentsController.prototype.recordManualPayment,
+          StaffRole.WAITER,
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      permissionsGuard.canActivate(
+        makeCtx(
+          PaymentsController,
+          PaymentsController.prototype.recordManualPayment,
+          StaffRole.WAITER,
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+
+    // ReportsController requires REPORTS_READ / REPORTS_EXPORT (OWNER/MANAGER allowed, CASHIER blocked)
+    expect(
+      permissionsGuard.canActivate(
+        makeCtx(ReportsController, ReportsController.prototype.getOwnerOverview, StaffRole.OWNER),
+      ),
+    ).toBe(true);
+    expect(
+      permissionsGuard.canActivate(
+        makeCtx(ReportsController, ReportsController.prototype.exportReport, StaffRole.MANAGER),
+      ),
+    ).toBe(true);
+    expect(() =>
+      permissionsGuard.canActivate(
+        makeCtx(ReportsController, ReportsController.prototype.getOwnerOverview, StaffRole.CASHIER),
+      ),
+    ).toThrow(ForbiddenException);
+
+    // Privileged BillingController mutation requires BILLING_MANAGE while WAITER keeps generateOrRefreshBill access
+    expect(
+      permissionsGuard.canActivate(
+        makeCtx(
+          BillingController,
+          BillingController.prototype.applyAuditedDiscount,
+          StaffRole.CASHIER,
+        ),
+      ),
+    ).toBe(true);
+    expect(() =>
+      permissionsGuard.canActivate(
+        makeCtx(
+          BillingController,
+          BillingController.prototype.applyAuditedDiscount,
+          StaffRole.WAITER,
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      permissionsGuard.canActivate(
+        makeCtx(
+          BillingController,
+          BillingController.prototype.generateOrRefreshBill,
+          StaffRole.WAITER,
+        ),
+      ),
+    ).toThrow(ForbiddenException);
+    expect(
+      permissionsGuard.canActivate(
+        makeCtx(
+          BillingController,
+          BillingController.prototype.generateOrRefreshBill,
+          StaffRole.CASHIER,
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('completes split-tender settlement and refunds without CustomersService or CRM/coupon/loyalty table calls', async () => {
+    const { state, paymentsService, prisma } = createPaymentsHarness(40000);
+    const crmTrap = jest.fn(() => {
+      throw new Error('CRM/Coupon/Loyalty table must not be queried by V1 PaymentsService');
+    });
+    const originalRun = prisma.runInTenantTx.getMockImplementation()!;
+    prisma.runInTenantTx.mockImplementation(async (cb) =>
+      originalRun((tx) =>
+        cb({
+          ...tx,
+          customer: { findUnique: crmTrap, update: crmTrap },
+          coupon: { findUnique: crmTrap, update: crmTrap },
+          couponRedemption: { create: crmTrap, findMany: crmTrap },
+          loyaltyProgramConfig: { findUnique: crmTrap },
+          customerLoyaltyLedger: { create: crmTrap, findMany: crmTrap },
+        } as typeof tx),
+      ),
+    );
+
+    const p1 = await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.UPI_MANUAL, amountPaise: 15000, receiptRef: 'UTR-STEP6-01' },
+      'idem-step6-upi-01',
+    );
+    expect(p1.bill.status).toBe(BillStatus.PARTIALLY_PAID);
+    expect(state.bill.paidPaise).toBe(15000);
+
+    const p2 = await paymentsService.recordManualPayment(
+      cashierPrincipal,
+      billId,
+      { method: PaymentMethod.CASH, amountPaise: 25000 },
+      'idem-step6-cash-02',
+    );
+    expect(p2.bill.status).toBe(BillStatus.PAID);
+    expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
+    expect(state.table.status).toBe('AVAILABLE');
+
+    const cashAttemptId = state.paymentAttempts.find((a) => a.method === PaymentMethod.CASH)
+      ?.id as string;
+    const refundRes = await paymentsService.issueRefund(
+      cashierPrincipal,
+      billId,
+      {
+        paymentAttemptId: cashAttemptId,
+        amountPaise: 5000,
+        reason: 'Post-decoupling partial refund',
+        managerPin,
+      },
+      'idem-refund-step6-1',
+    );
+    expect(refundRes.refund.status).toBe(RefundStatus.SUCCEEDED);
+    expect(state.bill.status).toBe(BillStatus.PARTIALLY_PAID);
+    expect(crmTrap).not.toHaveBeenCalled();
   });
 });

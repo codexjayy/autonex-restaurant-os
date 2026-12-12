@@ -1,15 +1,34 @@
-import { StaffRole } from '@autonex/types';
+import { ManagerApprovalAction, StaffRole } from '@autonex/types';
 import { PIN_REGEX, PHONE_REGEX } from '@autonex/validation';
 import {
   IsEmail,
   IsEnum,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+export class ManagerApproveDto {
+  @IsEnum(ManagerApprovalAction)
+  actionType!: ManagerApprovalAction;
+
+  @IsString()
+  @Length(4, 12)
+  managerPin!: string;
+
+  @IsString()
+  @Length(3, 200)
+  reason!: string;
+
+  @IsOptional()
+  @IsObject()
+  metadata?: Record<string, unknown>;
+}
 
 export class SwitchOutletDto {
   @IsUUID()

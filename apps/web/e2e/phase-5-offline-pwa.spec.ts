@@ -39,7 +39,6 @@ test.describe('Phase 5: Offline POS & Progressive Web App (PWA)', () => {
     expect(text).toContain('/dashboard/pos');
     expect(text).toContain('/dashboard/kds');
     expect(text).toContain('/dashboard/billing');
-    expect(text).toContain('/dashboard/reservations');
     expect(text).toContain('/offline.html');
   });
 

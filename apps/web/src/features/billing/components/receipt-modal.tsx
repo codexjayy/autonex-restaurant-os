@@ -1,63 +1,71 @@
+'use client';
+
 import * as React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, Button, Money } from '@autonex/ui';
-import { Printer, Share2, CheckCircle } from 'lucide-react';
-import { generateThermalReceiptEscPos } from '@autonex/shared';
-import { BillDetail } from '../types/billing.types';
+import { BillLineType, BillStatus, generateThermalReceiptEscPos } from '@autonex/shared';
+import { CheckCircle2, FileDown, Printer } from 'lucide-react';
+import type { BillSummaryDto } from '../../../lib/api-client';
+import {
+  formatGstRateLabel,
+  getEscPosPaymentMode,
+  getPrimaryPaymentModeLabel,
+} from '../lib/billing-helpers';
 
 export interface ReceiptModalProps {
   open: boolean;
-  bill: BillDetail | null;
+  bill: BillSummaryDto | null;
+  receiptFooter?: string | null;
+  downloadingPdf?: boolean;
+  onDownloadPdf?: () => void;
   onClose: () => void;
-  restaurantName?: string;
-  restaurantAddress?: string;
-  gstin?: string;
 }
 
 export function ReceiptModal({
   open,
   bill,
+  receiptFooter,
+  downloadingPdf = false,
+  onDownloadPdf,
   onClose,
-  restaurantName = 'ORDINO RESTAURANT',
-  restaurantAddress = 'Connaught Place, New Delhi',
-  gstin = '07AAAAA0000A1Z5',
 }: ReceiptModalProps) {
   if (!bill) return null;
+
+  const outletName = bill.outletNameSnapshot;
+  const outletAddress = bill.outletAddressSnapshot;
+  const gstin = bill.gstinSnapshot;
+  const footerText = receiptFooter || bill.receiptFooter || 'Thank you for dining with us!';
+  const halfGstLabel = formatGstRateLabel(bill.gstRateBps, true);
+  const paymentModeLabel = getPrimaryPaymentModeLabel(bill);
+  const itemLines = bill.lines.filter((l) => l.lineType === BillLineType.ITEM);
 
   const handlePrint = () => {
     try {
       generateThermalReceiptEscPos({
-        restaurantName,
-        addressLines: [restaurantAddress],
-        gstin,
+        restaurantName: outletName,
+        addressLines: outletAddress ? [outletAddress] : [],
+        gstin: gstin || '',
         invoiceNumber: bill.billNumber,
-        dateTime: bill.createdAt,
+        dateTime: bill.paidAt || bill.finalizedAt || bill.createdAt,
         tableNumber: bill.tableNumber,
-        orderType: 'DINE_IN',
-        lines: bill.lines.map((l) => ({
-          name: l.name,
+        orderType: bill.orderType ?? 'DINE_IN',
+        lines: itemLines.map((l) => ({
+          name: l.description,
           quantity: l.quantity,
-          ratePaise: l.unitPricePaise,
-          amountPaise: l.totalPricePaise,
+          ratePaise: l.unitAmountPaise,
+          amountPaise: l.lineAmountPaise,
         })),
         subtotalPaise: bill.subtotalPaise,
         discountPaise: bill.discountPaise,
         cgstPaise: bill.cgstPaise,
         sgstPaise: bill.sgstPaise,
         totalPaise: bill.totalPaise,
-        paymentMode: 'UPI',
-        footerMessage: 'Thank you for dining with us!',
+        paymentMode: getEscPosPaymentMode(bill),
+        footerMessage: footerText,
       });
-    } catch (e) {
-      console.warn('ESC/POS receipt generation:', e);
+    } catch {
+      // Browser print fallback remains active even if ESC/POS string fails on sparse fields
     }
     window.print();
-  };
-
-  const handleWhatsAppShare = () => {
-    const text = encodeURIComponent(
-      `*${restaurantName}*\nBill #${bill.billNumber}\nTotal: Rs ${(bill.totalPaise / 100).toFixed(2)}\nThank you for dining with us!`,
-    );
-    window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
   return (
@@ -65,81 +73,112 @@ export function ReceiptModal({
       <DialogContent onClose={onClose} className="max-w-md">
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-emerald-500" />
-            Bill Settled — Receipt
+            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+            {bill.status === BillStatus.PAID ? 'Paid Tax Receipt' : 'Bill Receipt Preview'}
           </DialogTitle>
         </DialogHeader>
 
-        {/* 80mm Thermal Receipt Simulation */}
-        <div className="receipt-print-area font-mono text-xs border border-dashed border-border bg-card p-4 rounded-xl space-y-2 select-text">
+        {/* 80mm Thermal Receipt Preview */}
+        <div
+          data-testid="receipt-modal-preview"
+          className="receipt-print-area font-mono text-xs border border-dashed border-border bg-card p-4 rounded-xl space-y-2 select-text"
+        >
           <div className="text-center space-y-0.5">
-            <div className="font-bold text-sm tracking-wider uppercase">{restaurantName}</div>
-            <div className="text-[11px] text-muted-foreground">{restaurantAddress}</div>
-            <div className="text-[11px] text-muted-foreground">GSTIN: {gstin}</div>
+            <div className="font-bold text-sm tracking-wider uppercase">{outletName}</div>
+            {outletAddress && (
+              <div className="text-[11px] text-muted-foreground">{outletAddress}</div>
+            )}
+            {gstin && <div className="text-[11px] text-muted-foreground">GSTIN: {gstin}</div>}
           </div>
 
           <div className="border-t border-dashed border-border pt-1.5 flex justify-between text-[11px]">
             <span>Bill: {bill.billNumber}</span>
-            <span>{new Date(bill.createdAt).toLocaleDateString()}</span>
+            <span>{new Date(bill.finalizedAt || bill.createdAt).toLocaleDateString('en-IN')}</span>
           </div>
-          {bill.tableNumber && <div className="text-[11px]">Table: {bill.tableNumber}</div>}
+          <div className="flex justify-between text-[11px]">
+            <span>Table: {bill.tableNumber}</span>
+            <span>Mode: {paymentModeLabel}</span>
+          </div>
 
           <div className="border-t border-dashed border-border pt-1.5 space-y-1">
-            {bill.lines.map((l) => (
-              <div key={l.id} className="flex justify-between">
-                <span>
-                  {l.name} x {l.quantity}
+            {itemLines.map((l) => (
+              <div key={l.id} className="flex justify-between gap-2">
+                <span className="truncate">
+                  {l.description} × {l.quantity}
                 </span>
-                <Money amountPaise={l.totalPricePaise} />
+                <Money amountPaise={l.lineAmountPaise} className="shrink-0 tabular-nums" />
               </div>
             ))}
           </div>
 
           <div className="border-t border-dashed border-border pt-1.5 space-y-0.5">
             <div className="flex justify-between">
-              <span>Subtotal:</span>
+              <span>Subtotal</span>
               <Money amountPaise={bill.subtotalPaise} />
             </div>
             {bill.discountPaise > 0 && (
               <div className="flex justify-between">
-                <span>Discount:</span>
+                <span>Discount</span>
                 <Money amountPaise={-bill.discountPaise} />
               </div>
             )}
-            <div className="flex justify-between">
-              <span>CGST (2.5%):</span>
-              <Money amountPaise={bill.cgstPaise} />
-            </div>
-            <div className="flex justify-between">
-              <span>SGST (2.5%):</span>
-              <Money amountPaise={bill.sgstPaise} />
-            </div>
+            {(bill.cgstPaise > 0 || bill.sgstPaise > 0) && (
+              <>
+                <div className="flex justify-between">
+                  <span>CGST ({halfGstLabel})</span>
+                  <Money amountPaise={bill.cgstPaise} />
+                </div>
+                <div className="flex justify-between">
+                  <span>SGST ({halfGstLabel})</span>
+                  <Money amountPaise={bill.sgstPaise} />
+                </div>
+              </>
+            )}
+            {bill.roundOffPaise !== 0 && (
+              <div className="flex justify-between">
+                <span>Round Off</span>
+                <Money amountPaise={bill.roundOffPaise} signDisplay="always" />
+              </div>
+            )}
             <div className="flex justify-between font-bold text-sm border-t border-dashed border-border pt-1">
-              <span>TOTAL PAID:</span>
+              <span>TOTAL</span>
               <Money amountPaise={bill.totalPaise} />
             </div>
+            {bill.netPaidPaise > 0 && (
+              <div className="flex justify-between text-[11px]">
+                <span>Collected</span>
+                <Money amountPaise={bill.netPaidPaise} />
+              </div>
+            )}
+            {bill.duePaise > 0 && (
+              <div className="flex justify-between text-[11px] font-bold">
+                <span>Balance Due</span>
+                <Money amountPaise={bill.duePaise} />
+              </div>
+            )}
           </div>
 
-          <div className="text-center text-[10px] text-muted-foreground pt-2">
-            *** Powered by AutoNex Technologies ***
-          </div>
+          <div className="text-center text-[10px] text-muted-foreground pt-2">{footerText}</div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="grid grid-cols-3 gap-2 mt-4">
-          <Button onClick={handlePrint} variant="outline" className="h-10 text-xs font-bold">
-            <Printer className="h-4 w-4 mr-1" />
+        {/* Actions */}
+        <div className="flex flex-wrap gap-2 mt-4">
+          <Button onClick={handlePrint} variant="outline" className="flex-1 h-10 text-xs font-bold">
+            <Printer className="h-4 w-4 mr-1.5" />
             Print
           </Button>
-          <Button
-            onClick={handleWhatsAppShare}
-            variant="outline"
-            className="h-10 text-xs font-bold text-emerald-600"
-          >
-            <Share2 className="h-4 w-4 mr-1" />
-            WhatsApp
-          </Button>
-          <Button onClick={onClose} className="h-10 text-xs font-bold bg-primary text-white">
+          {onDownloadPdf && (
+            <Button
+              onClick={onDownloadPdf}
+              disabled={downloadingPdf}
+              variant="outline"
+              className="flex-1 h-10 text-xs font-bold"
+            >
+              <FileDown className="h-4 w-4 mr-1.5" />
+              {downloadingPdf ? 'Downloading...' : 'PDF Receipt'}
+            </Button>
+          )}
+          <Button onClick={onClose} className="h-10 px-5 text-xs font-bold">
             Done
           </Button>
         </div>

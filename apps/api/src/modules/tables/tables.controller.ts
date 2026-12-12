@@ -48,6 +48,14 @@ export class TablesController {
   @AllowPendingTenant()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
   @RequirePermissions(Permissions.TABLE_WRITE)
+  @Post('initialize-defaults')
+  initializeDefaultTables(@CurrentUser() principal: AuthenticatedPrincipal) {
+    return this.tablesService.initializeDefaultTables(principal);
+  }
+
+  @AllowPendingTenant()
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.TABLE_WRITE)
   @Post()
   createTable(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateTableDto) {
     return this.tablesService.createTable(principal, dto);

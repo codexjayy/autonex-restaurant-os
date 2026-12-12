@@ -1,3 +1,4 @@
+import { formatTableDisplayName } from '@autonex/shared';
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
@@ -73,7 +74,7 @@ export class QrPdfService {
         .fillColor('#EA580C')
         .font('Helvetica-Bold')
         .fontSize(26)
-        .text(`Table ${card.tableNumber}`, cardX + 20, cardY + 60, {
+        .text(formatTableDisplayName(card.tableNumber), cardX + 20, cardY + 60, {
           width: cardWidth - 40,
           align: 'center',
         });
@@ -190,7 +191,7 @@ export class QrPdfService {
           .fillColor('#EA580C')
           .font('Helvetica-Bold')
           .fontSize(16)
-          .text(`Table ${card.tableNumber}`, x + 10, y + 30, {
+          .text(formatTableDisplayName(card.tableNumber), x + 10, y + 30, {
             width: cardWidth - 20,
             align: 'center',
           });

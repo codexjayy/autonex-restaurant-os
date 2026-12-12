@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -18,6 +19,7 @@ import {
 } from '@autonex/ui';
 import { loginSchema, staffPinLoginSchema } from '@autonex/validation';
 import { ApiError, apiRequest, setStoredSession } from '@/lib/api-client';
+import { resolvePostLoginRedirect } from '@/lib/role-routing';
 import { BrandLogo } from '@/components/brand-logo';
 
 interface PasswordLoginResponse {
@@ -53,6 +55,7 @@ export default function LoginPage() {
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [outletId, setOutletId] = useState('');
   const [phone, setPhone] = useState('');
@@ -113,6 +116,11 @@ export default function LoginPage() {
         body: JSON.stringify(parsed.data),
       });
 
+      const params =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const requestedReturnUrl =
+        params?.get('next') ?? params?.get('returnUrl') ?? params?.get('redirect') ?? null;
+
       if (res.user.isSuperAdmin || res.user.role === 'SUPER_ADMIN') {
         setStoredSession(
           {
@@ -121,7 +129,13 @@ export default function LoginPage() {
           },
           'super-admin',
         );
-        router.push('/super-admin/dashboard');
+        router.push(
+          resolvePostLoginRedirect({
+            role: res.user.role,
+            isSuperAdmin: true,
+            returnUrl: requestedReturnUrl,
+          }),
+        );
       } else {
         setStoredSession(
           {
@@ -130,7 +144,12 @@ export default function LoginPage() {
           },
           'tenant',
         );
-        router.push('/dashboard');
+        router.push(
+          resolvePostLoginRedirect({
+            role: res.user.role,
+            returnUrl: requestedReturnUrl,
+          }),
+        );
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to sign in');
@@ -175,7 +194,16 @@ export default function LoginPage() {
           outletId: res.membership.outletId,
         },
       });
-      router.push('/dashboard');
+      const params =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const requestedReturnUrl =
+        params?.get('next') ?? params?.get('returnUrl') ?? params?.get('redirect') ?? null;
+      router.push(
+        resolvePostLoginRedirect({
+          role: res.membership.role,
+          returnUrl: requestedReturnUrl,
+        }),
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to sign in with PIN');
     } finally {
@@ -293,16 +321,27 @@ export default function LoginPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="login-password">Password</Label>
-                  <Input
-                    id="login-password"
-                    name="password"
-                    data-testid="login-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="login-password"
+                      name="password"
+                      data-testid="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {fieldErrors.password && (
                     <p className="text-xs text-destructive">{fieldErrors.password}</p>
                   )}

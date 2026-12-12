@@ -6,6 +6,7 @@ export interface AuthenticatedPrincipal {
   tenantId?: string;
   outletId?: string;
   membershipId?: string;
+  familyId?: string;
   role: ActorRole;
   isSuperAdmin: boolean;
   tenantStatus?: TenantStatus;

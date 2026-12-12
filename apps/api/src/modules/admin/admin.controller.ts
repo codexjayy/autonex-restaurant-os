@@ -1,9 +1,11 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
 import { SYSTEM_ROLE_SUPER_ADMIN } from '@autonex/shared';
 import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   AddSupportNoteDto,
@@ -33,6 +35,7 @@ import {
 import { ApproveTenantDto, RejectTenantDto, SuspendTenantDto } from './dto/approve-tenant.dto';
 
 @Roles(SYSTEM_ROLE_SUPER_ADMIN)
+@RequirePermissions(Permissions.ADMIN_PLATFORM)
 @Controller('admin')
 export class AdminController {
   constructor(

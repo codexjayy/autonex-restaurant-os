@@ -470,6 +470,9 @@ export function MenuItemDialog({
                   src={imageUrl}
                   alt={name || 'Dish preview'}
                   data-testid="dish-image-preview"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
                   className="h-14 w-14 rounded-lg border border-border object-cover"
                 />
                 <div className="min-w-0 flex-1">

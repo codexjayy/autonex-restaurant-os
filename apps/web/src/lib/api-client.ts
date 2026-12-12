@@ -2,17 +2,12 @@ import {
   BillAuditEntryDto,
   BillItemGstDto,
   BillLineDto,
+  BillLineType,
   BillStatus,
   BillSummaryDto,
   BillingAnalyticsDto,
   BillingPeriodBucketDto,
-  calculateDrawerExpectedCash,
-  calculateDrawerVariance,
   formatInrFromPaise,
-  CashDrawerSessionSummaryDto,
-  CashDrawerStatus,
-  CashMovementSummaryDto,
-  CashMovementType,
   DietaryType,
   DiningSessionStatus,
   GuestJoinStatus,
@@ -23,6 +18,7 @@ import {
   OrderSource,
   PaymentAttemptDto,
   PaymentMethod,
+  PaymentProvider,
   PaymentStatus,
   PlanDto,
   PlatformOverviewDto,
@@ -31,6 +27,7 @@ import {
   SelectionType,
   SessionBalanceSummary,
   SessionLifecycleStage,
+  SplitType,
   SubscriptionBillingCycle,
   SubscriptionInvoiceDto,
   SubscriptionInvoiceStatus,
@@ -43,23 +40,12 @@ import {
   SupportCaseStatus,
   TaxMode,
   TenantStatus,
-  ZReportSummaryDto,
-  InventoryUnit,
-  StockMovementType,
-  StockTransferStatus,
-  StockDeductionStatus,
   LoyaltyTransactionType,
   CouponDiscountType,
   CouponApplicableType,
   maskIndianPhone,
   normalizeIndianPhone,
-  ServiceRequestType,
-  ServiceRequestStatus,
-  SERVICE_REQUEST_CATALOG,
-  SERVICE_REQUEST_STATUS_CONFIG,
-  getServiceRequestTypeLabel,
   mapKitchenStatusToCustomerLabel,
-  mapServiceRequestStatusToCustomerLabel,
   I18N_TRANSLATIONS,
   getTranslation,
   resolveLocalizedText,
@@ -70,26 +56,6 @@ import {
 } from '@autonex/shared';
 import type { SupportedLanguage, TranslationDictionary } from '@autonex/shared';
 import type {
-  ServiceRequestDto,
-  CreateServiceRequestDto,
-  UpdateServiceRequestStatusDto,
-} from '@autonex/types';
-import type {
-  InventoryCategoryDto,
-  InventoryItemDto,
-  OutletStockSummaryDto,
-  StockMovementSummaryDto,
-  StockTransferSummaryDto,
-  StockTransferItemSummaryDto,
-  InventoryDashboardOverviewDto,
-  RecipeDto,
-  RecipeSummaryDto,
-  RecipeItemDto,
-  RecipeHistoryDto,
-  OrderConsumptionPreviewItemDto,
-  OrderConsumptionPreviewDto,
-  OrderStockDeductionSummaryDto,
-  RecipeDashboardOverviewDto,
   CustomerProfileDto,
   CustomerLoyaltyLedgerDto,
   LoyaltyProgramConfigDto,
@@ -107,7 +73,6 @@ import type {
   CategorySalesRowDto,
   HourlyReportDto,
   HourlyBucketDto,
-  CashDrawerReconciliationReportDto,
   GstTaxReportDto,
   GstRateWiseSummaryDto,
   DiscountsRefundsReportDto,
@@ -133,7 +98,6 @@ export type {
   CategorySalesRowDto,
   HourlyReportDto,
   HourlyBucketDto,
-  CashDrawerReconciliationReportDto,
   GstTaxReportDto,
   GstRateWiseSummaryDto,
   DiscountsRefundsReportDto,
@@ -143,11 +107,7 @@ export type {
 
 export {
   BillStatus,
-  calculateDrawerExpectedCash,
-  calculateDrawerVariance,
   formatInrFromPaise,
-  CashDrawerStatus,
-  CashMovementType,
   PaymentMethod,
   PaymentStatus,
   SubscriptionBillingCycle,
@@ -158,22 +118,12 @@ export {
   SupportCaseStatus,
   TaxMode,
   TenantStatus,
-  InventoryUnit,
-  StockMovementType,
-  StockTransferStatus,
-  StockDeductionStatus,
   LoyaltyTransactionType,
   CouponDiscountType,
   CouponApplicableType,
   maskIndianPhone,
   normalizeIndianPhone,
-  ServiceRequestType,
-  ServiceRequestStatus,
-  SERVICE_REQUEST_CATALOG,
-  SERVICE_REQUEST_STATUS_CONFIG,
-  getServiceRequestTypeLabel,
   mapKitchenStatusToCustomerLabel,
-  mapServiceRequestStatusToCustomerLabel,
   I18N_TRANSLATIONS,
   getTranslation,
   resolveLocalizedText,
@@ -183,44 +133,26 @@ export {
   calculateAverageOrderValuePaise,
 };
 export type {
-  ServiceRequestDto,
-  CreateServiceRequestDto,
-  UpdateServiceRequestStatusDto,
   SupportedLanguage,
   TranslationDictionary,
   BillAuditEntryDto,
   BillItemGstDto,
   BillLineDto,
+  BillLineType,
   BillSummaryDto,
   BillingAnalyticsDto,
   BillingPeriodBucketDto,
-  CashDrawerSessionSummaryDto,
-  CashMovementSummaryDto,
   PaymentAttemptDto,
+  PaymentProvider,
   PlanDto,
   PlatformOverviewDto,
   RefundDto,
+  SplitType,
   RestaurantUsageTelemetryDto,
   SubscriptionInvoiceDto,
   SubscriptionSummaryDto,
   SupportCaseDto,
   SupportCaseNoteDto,
-  ZReportSummaryDto,
-  InventoryCategoryDto,
-  InventoryItemDto,
-  OutletStockSummaryDto,
-  StockMovementSummaryDto,
-  StockTransferSummaryDto,
-  StockTransferItemSummaryDto,
-  InventoryDashboardOverviewDto,
-  RecipeDto,
-  RecipeSummaryDto,
-  RecipeItemDto,
-  RecipeHistoryDto,
-  OrderConsumptionPreviewItemDto,
-  OrderConsumptionPreviewDto,
-  OrderStockDeductionSummaryDto,
-  RecipeDashboardOverviewDto,
 };
 
 export const API_BASE_URL =
@@ -544,6 +476,9 @@ export interface RequestBillResponse {
 export interface PlaceOrderResponse {
   order: OrderDto;
   idempotentReplay: boolean;
+  guestToken?: string;
+  guestId?: string;
+  sessionId?: string;
 }
 
 export type KdsBoardResponse = KdsBoardPayload;
@@ -922,6 +857,8 @@ export interface OutletSettingsRecord {
   roundOffEnabled: boolean;
   requireWaiterApproval: boolean;
   tablePinEnabled: boolean;
+  maxCashierDiscountPercent?: number;
+  maxManagerDiscountPercent?: number;
   kdsLanguage: string;
   receiptFooter: string | null;
   qrOrderingEnabled?: boolean;
@@ -1306,11 +1243,169 @@ export function applyBillDiscount(
     discountPaise?: number;
     discountPercentBps?: number;
     reason: string;
+    managerPin?: string;
   },
 ) {
   return apiRequest<BillSummaryDto>(`/billing/bills/${billId}/discount`, {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export type ManualPaymentMethod = 'CASH' | 'UPI_MANUAL' | 'CARD';
+
+export interface SplitBillChildSummaryDto {
+  id: string;
+  billNumber: string;
+  splitShareIndex: number;
+  splitTotalShares: number;
+  subtotalPaise: number;
+  discountPaise: number;
+  serviceChargePaise: number;
+  cgstPaise: number;
+  sgstPaise: number;
+  roundOffPaise: number;
+  totalPaise: number;
+  duePaise: number;
+  status: BillStatus;
+}
+
+export interface SplitBillResponseDto {
+  parentBillId: string;
+  splitType: SplitType;
+  childBills: SplitBillChildSummaryDto[];
+}
+
+export interface ManualPaymentResponse {
+  attempt: PaymentAttemptDto | null;
+  bill: BillSummaryDto;
+  idempotentReplay: boolean;
+}
+
+export interface BillRefundResponse {
+  refund: RefundDto;
+  bill: BillSummaryDto;
+}
+
+export function listBills(params?: { status?: BillStatus; limit?: number }) {
+  const query = new URLSearchParams();
+  if (params?.status) query.set('status', params.status);
+  if (params?.limit !== undefined) query.set('limit', String(params.limit));
+  const qs = query.toString();
+  return apiRequest<BillSummaryDto[]>(`/billing/bills${qs ? `?${qs}` : ''}`);
+}
+
+export function getBillById(billId: string) {
+  return apiRequest<BillSummaryDto>(`/billing/bills/${billId}`);
+}
+
+export function getSessionBill(sessionId: string) {
+  return apiRequest<BillSummaryDto>(`/billing/sessions/${sessionId}/bill`);
+}
+
+export function voidBill(billId: string, reason: string, managerPin?: string) {
+  return apiRequest<BillSummaryDto>(`/billing/bills/${billId}/void`, {
+    method: 'POST',
+    body: JSON.stringify(managerPin ? { reason, managerPin } : { reason }),
+  });
+}
+
+export function downloadBillReceiptPdf(billId: string, billNumber?: string) {
+  const safeName = (billNumber || 'bill').replace(/[^a-zA-Z0-9_-]/g, '-');
+  return downloadProtectedPdf(`/billing/bills/${billId}/receipt.pdf`, `${safeName}-receipt.pdf`);
+}
+
+export function equalSplitBill(billId: string, splitCount: number) {
+  return apiRequest<SplitBillResponseDto>(`/billing/bills/${billId}/split/equal`, {
+    method: 'POST',
+    body: JSON.stringify({ splitCount }),
+  });
+}
+
+export function itemSplitBill(
+  billId: string,
+  payload: {
+    splitCount: number;
+    assignments: Array<{ billIndex: number; orderItemId: string; quantity: number }>;
+  },
+) {
+  return apiRequest<SplitBillResponseDto>(`/billing/bills/${billId}/split/item`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function recordManualPayment(
+  billId: string,
+  payload: {
+    method: ManualPaymentMethod;
+    amountPaise?: number;
+    receiptRef?: string;
+  },
+  idempotencyKey: string,
+) {
+  return apiRequest<ManualPaymentResponse>(`/payments/bills/${billId}/manual`, {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createBillRefund(
+  billId: string,
+  payload: {
+    paymentAttemptId: string;
+    amountPaise?: number;
+    reason: string;
+    managerPin?: string;
+  },
+  idempotencyKey?: string,
+) {
+  const key =
+    idempotencyKey ??
+    (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `refund_${crypto.randomUUID()}`
+      : `refund_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+  return apiRequest<BillRefundResponse>(`/payments/bills/${billId}/refunds`, {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': key,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchFloorSessionTables() {
+  return apiRequest<FloorSessionTableDto[]>('/sessions');
+}
+
+export function openFloorSession(tableId: string) {
+  return apiRequest<{
+    id: string;
+    tableId: string;
+    status: DiningSessionStatus;
+    joinCode?: string | null;
+  }>('/sessions/open', {
+    method: 'POST',
+    body: JSON.stringify({ tableId }),
+  });
+}
+
+export function requestDiningSessionBill(sessionId: string) {
+  return apiRequest<{ id: string; status: DiningSessionStatus }>(
+    `/sessions/${sessionId}/request-bill`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+export function closeDiningSession(sessionId: string, reason?: string) {
+  return apiRequest<{ id: string; status: DiningSessionStatus }>(`/sessions/${sessionId}/close`, {
+    method: 'POST',
+    body: JSON.stringify(reason ? { reason } : {}),
   });
 }
 
@@ -1843,13 +1938,17 @@ export type PlatformRealtimeEventType =
   | 'menu.updated'
   | 'order.created'
   | 'order.updated'
+  | 'session.updated'
+  | 'session.closed'
   | 'payment.updated';
 
 export interface PlatformRealtimeEvent {
   id: string;
+  seq?: number;
   type: PlatformRealtimeEventType;
   tenantId: string;
   outletId?: string | null;
+  entityId?: string | null;
   timestamp: string;
   payload: Record<string, unknown>;
 }
@@ -1866,12 +1965,22 @@ const REALTIME_EVENT_TYPES: PlatformRealtimeEventType[] = [
   'menu.updated',
   'order.created',
   'order.updated',
+  'session.updated',
+  'session.closed',
   'payment.updated',
 ];
+
+export type RealtimeConnectionState = 'connecting' | 'connected' | 'reconnecting';
+
+export interface RealtimeStreamOptions {
+  onStatusChange?: (status: RealtimeConnectionState) => void;
+  onResyncRequired?: () => void;
+}
 
 export function subscribeRealtimeStream(
   scope: SessionScope,
   onEvent: (event: PlatformRealtimeEvent) => void,
+  options?: RealtimeStreamOptions,
 ): () => void {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
     return () => {};
@@ -1880,9 +1989,37 @@ export function subscribeRealtimeStream(
   let closed = false;
   let source: EventSource | null = null;
   let retryTimer: number | null = null;
+  let retryAttempt = 0;
+  let lastEventId = '';
+  let hasConnectedOnce = false;
+  const seenIds = new Set<string>();
+
+  const claimEventId = (id: string): boolean => {
+    if (!id) return true;
+    if (seenIds.has(id)) return false;
+    if (seenIds.size >= 500) {
+      const oldest = seenIds.values().next().value;
+      if (oldest) seenIds.delete(oldest);
+    }
+    seenIds.add(id);
+    return true;
+  };
+
+  const scheduleReconnect = () => {
+    if (closed || retryTimer !== null) return;
+    options?.onStatusChange?.('reconnecting');
+    const delayMs = Math.min(15_000, 1_500 * 2 ** Math.min(retryAttempt, 4));
+    retryAttempt += 1;
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+      void connect(true);
+    }, delayMs);
+  };
 
   const connect = async (refreshFirst = false) => {
     if (closed) return;
+    options?.onStatusChange?.(hasConnectedOnce ? 'reconnecting' : 'connecting');
+
     const token = refreshFirst
       ? await ensureFreshAccessToken(scope)
       : (getStoredSession(scope)?.accessToken ?? (await ensureFreshAccessToken(scope)));
@@ -1891,14 +2028,37 @@ export function subscribeRealtimeStream(
 
     try {
       source?.close();
-      const url = `${API_BASE_URL}/events/stream?token=${encodeURIComponent(token)}`;
+      const params = new URLSearchParams({ token });
+      if (lastEventId) params.set('lastEventId', lastEventId);
+      const url = `${API_BASE_URL}/events/stream?${params.toString()}`;
       const es = new EventSource(url, { withCredentials: true });
       source = es;
+
+      es.addEventListener('connected', (evt) => {
+        retryAttempt = 0;
+        options?.onStatusChange?.('connected');
+        let resyncRequired = false;
+        try {
+          const parsed = JSON.parse((evt as MessageEvent<string>).data) as {
+            resyncRequired?: boolean;
+          };
+          resyncRequired = Boolean(parsed?.resyncRequired);
+        } catch {
+          // ignore
+        }
+        if (hasConnectedOnce || resyncRequired) {
+          options?.onResyncRequired?.();
+          window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
+        }
+        hasConnectedOnce = true;
+      });
 
       for (const eventType of REALTIME_EVENT_TYPES) {
         es.addEventListener(eventType, (evt) => {
           try {
             const parsed = JSON.parse((evt as MessageEvent<string>).data) as PlatformRealtimeEvent;
+            if (parsed.id) lastEventId = parsed.id;
+            if (!claimEventId(parsed.id)) return;
             onEvent(parsed);
             window.dispatchEvent(new CustomEvent('autonex:realtime', { detail: parsed }));
           } catch {
@@ -1910,27 +2070,37 @@ export function subscribeRealtimeStream(
       es.onerror = () => {
         es.close();
         source = null;
-        if (!closed && retryTimer === null) {
-          retryTimer = window.setTimeout(() => {
-            retryTimer = null;
-            void connect(true);
-          }, 5000);
-        }
+        scheduleReconnect();
       };
     } catch {
-      if (!closed && retryTimer === null) {
-        retryTimer = window.setTimeout(() => {
-          retryTimer = null;
-          void connect(true);
-        }, 5000);
-      }
+      scheduleReconnect();
     }
   };
+
+  const handleOnlineOrVisible = () => {
+    if (closed) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (!source || source.readyState === EventSource.CLOSED) {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      retryAttempt = 0;
+      void connect(true);
+    } else {
+      window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
+    }
+  };
+
+  window.addEventListener('online', handleOnlineOrVisible);
+  document.addEventListener('visibilitychange', handleOnlineOrVisible);
 
   void connect(false);
 
   return () => {
     closed = true;
+    window.removeEventListener('online', handleOnlineOrVisible);
+    document.removeEventListener('visibilitychange', handleOnlineOrVisible);
     if (retryTimer !== null) {
       window.clearTimeout(retryTimer);
       retryTimer = null;
@@ -1940,502 +2110,132 @@ export function subscribeRealtimeStream(
   };
 }
 
-export async function getCurrentDrawerSession(): Promise<{
-  active: boolean;
-  session: CashDrawerSessionSummaryDto | null;
-}> {
-  return apiRequest<{ active: boolean; session: CashDrawerSessionSummaryDto | null }>(
-    '/drawer/current',
-  );
+export interface GuestRealtimeEvent {
+  id: string;
+  type:
+    | 'menu.updated'
+    | 'order.created'
+    | 'order.updated'
+    | 'session.updated'
+    | 'session.closed'
+    | 'payment.updated';
+  timestamp: string;
+  payload: Record<string, unknown>;
 }
 
-export async function openDrawerSession(params: {
-  openingFloatPaise: number;
-  notes?: string;
-}): Promise<CashDrawerSessionSummaryDto> {
-  return apiRequest<CashDrawerSessionSummaryDto>('/drawer/open', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
+const GUEST_EVENT_TYPES: GuestRealtimeEvent['type'][] = [
+  'menu.updated',
+  'order.created',
+  'order.updated',
+  'session.updated',
+  'session.closed',
+  'payment.updated',
+];
 
-export async function recordCashMovement(params: {
-  movementType: 'ADDITION' | 'EXPENSE' | 'VENDOR_PAYOUT' | 'WITHDRAWAL';
-  amountPaise: number;
-  reason: string;
-}): Promise<{
-  movement: CashMovementSummaryDto;
-  expectedCashPaise: number;
-}> {
-  return apiRequest<{ movement: CashMovementSummaryDto; expectedCashPaise: number }>(
-    '/drawer/movement',
-    {
-      method: 'POST',
-      body: JSON.stringify(params),
-    },
-  );
-}
-
-export async function closeDrawerSession(params: {
-  closingActualPaise: number;
-  notes?: string;
-}): Promise<{
-  session: CashDrawerSessionSummaryDto;
-  zReport: ZReportSummaryDto;
-}> {
-  return apiRequest<{ session: CashDrawerSessionSummaryDto; zReport: ZReportSummaryDto }>(
-    '/drawer/close',
-    {
-      method: 'POST',
-      body: JSON.stringify(params),
-    },
-  );
-}
-
-export async function listZReports(params?: {
-  businessDate?: string;
-  limit?: number;
-  offset?: number;
-}): Promise<{ items: ZReportSummaryDto[]; total: number }> {
-  const q = new URLSearchParams();
-  if (params?.businessDate) q.set('businessDate', params.businessDate);
-  if (params?.limit) q.set('limit', String(params.limit));
-  if (params?.offset) q.set('offset', String(params.offset));
-  const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<{ items: ZReportSummaryDto[]; total: number }>(`/drawer/z-reports${queryStr}`);
-}
-
-export async function getZReport(id: string): Promise<ZReportSummaryDto> {
-  return apiRequest<ZReportSummaryDto>(`/drawer/z-reports/${id}`);
-}
-
-export async function listDrawerSessions(params?: {
-  limit?: number;
-  offset?: number;
-}): Promise<{ items: CashDrawerSessionSummaryDto[]; total: number }> {
-  const q = new URLSearchParams();
-  if (params?.limit) q.set('limit', String(params.limit));
-  if (params?.offset) q.set('offset', String(params.offset));
-  const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<{ items: CashDrawerSessionSummaryDto[]; total: number }>(
-    `/drawer/sessions${queryStr}`,
-  );
-}
-
-export function getZReportPdfUrl(id: string): string {
-  return `${API_BASE_URL}/drawer/z-reports/${id}/pdf`;
-}
-
-// ============================================================================
-// INVENTORY & STOCK MANAGEMENT API (PHASE 8)
-// ============================================================================
-
-export async function getInventoryDashboard(): Promise<InventoryDashboardOverviewDto> {
-  return apiRequest<InventoryDashboardOverviewDto>('/inventory/dashboard');
-}
-
-export async function listInventoryCategories(): Promise<InventoryCategoryDto[]> {
-  return apiRequest<InventoryCategoryDto[]>('/inventory/categories');
-}
-
-export async function createInventoryCategory(params: {
-  name: string;
-  description?: string;
-  displayOrder?: number;
-}): Promise<InventoryCategoryDto> {
-  return apiRequest<InventoryCategoryDto>('/inventory/categories', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function updateInventoryCategory(
-  id: string,
-  params: {
-    name?: string;
-    description?: string;
-    displayOrder?: number;
-  },
-): Promise<InventoryCategoryDto> {
-  return apiRequest<InventoryCategoryDto>(`/inventory/categories/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function deleteInventoryCategory(id: string): Promise<{ success: boolean }> {
-  return apiRequest<{ success: boolean }>(`/inventory/categories/${id}`, {
-    method: 'DELETE',
-  });
-}
-
-export async function listInventoryItems(params?: {
-  categoryId?: string;
-  search?: string;
-  status?: string;
-  isActive?: boolean;
-}): Promise<InventoryItemDto[]> {
-  const q = new URLSearchParams();
-  if (params?.categoryId) q.set('categoryId', params.categoryId);
-  if (params?.search) q.set('search', params.search);
-  if (params?.status) q.set('status', params.status);
-  if (params?.isActive !== undefined) q.set('isActive', String(params.isActive));
-  const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<InventoryItemDto[]>(`/inventory/items${queryStr}`);
-}
-
-export async function getInventoryItem(id: string): Promise<InventoryItemDto> {
-  return apiRequest<InventoryItemDto>(`/inventory/items/${id}`);
-}
-
-export async function createInventoryItem(params: {
-  name: string;
-  categoryId?: string;
-  sku?: string;
-  barcode?: string;
-  description?: string;
-  unit: InventoryUnit;
-  storageUnit?: InventoryUnit;
-  conversionFactor?: number;
-  defaultCostPaise?: number;
-  minStockLevel?: number;
-  reorderQuantity?: number;
-  initialStock?: number;
-  initialCostPaise?: number;
-}): Promise<InventoryItemDto> {
-  return apiRequest<InventoryItemDto>('/inventory/items', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function updateInventoryItem(
-  id: string,
-  params: {
-    name?: string;
-    categoryId?: string;
-    sku?: string;
-    barcode?: string;
-    description?: string;
-    unit?: InventoryUnit;
-    storageUnit?: InventoryUnit;
-    conversionFactor?: number;
-    defaultCostPaise?: number;
-    minStockLevel?: number;
-    reorderQuantity?: number;
-    isActive?: boolean;
-  },
-): Promise<InventoryItemDto> {
-  return apiRequest<InventoryItemDto>(`/inventory/items/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function deleteInventoryItem(id: string): Promise<{ success: boolean }> {
-  return apiRequest<{ success: boolean }>(`/inventory/items/${id}`, {
-    method: 'DELETE',
-  });
-}
-
-export async function receiveStock(params: {
-  inventoryItemId: string;
-  quantity: number;
-  unit?: InventoryUnit;
-  totalCostPaise: number;
-  supplierInvoiceNumber?: string;
-  batchNumber?: string;
-  expiryDate?: string;
-  notes?: string;
-}): Promise<OutletStockSummaryDto> {
-  return apiRequest<OutletStockSummaryDto>('/inventory/receive', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function adjustStock(params: {
-  inventoryItemId: string;
-  actualQuantity: number;
-  reason: string;
-  notes?: string;
-}): Promise<OutletStockSummaryDto> {
-  return apiRequest<OutletStockSummaryDto>('/inventory/adjust', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function recordWastage(params: {
-  inventoryItemId: string;
-  quantity: number;
-  unit?: InventoryUnit;
-  reason: string;
-  notes?: string;
-}): Promise<OutletStockSummaryDto> {
-  return apiRequest<OutletStockSummaryDto>('/inventory/wastage', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function listStockTransfers(): Promise<StockTransferSummaryDto[]> {
-  return apiRequest<StockTransferSummaryDto[]>('/inventory/transfers');
-}
-
-export async function createStockTransfer(params: {
-  targetOutletId: string;
-  notes?: string;
-  items: Array<{
-    inventoryItemId: string;
-    quantity: number;
-    unit?: InventoryUnit;
-  }>;
-}): Promise<StockTransferSummaryDto> {
-  return apiRequest<StockTransferSummaryDto>('/inventory/transfers', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function completeStockTransfer(
-  id: string,
-  params?: {
-    receivedItems?: Array<{
-      transferItemId: string;
-      receivedQuantity: number;
-    }>;
-    notes?: string;
-  },
-): Promise<StockTransferSummaryDto> {
-  return apiRequest<StockTransferSummaryDto>(`/inventory/transfers/${id}/complete`, {
-    method: 'POST',
-    body: JSON.stringify(params || {}),
-  });
-}
-
-export async function cancelStockTransfer(
-  id: string,
-  params?: { reason?: string },
-): Promise<StockTransferSummaryDto> {
-  return apiRequest<StockTransferSummaryDto>(`/inventory/transfers/${id}/cancel`, {
-    method: 'POST',
-    body: JSON.stringify(params || {}),
-  });
-}
-
-export async function listStockMovements(params?: {
-  inventoryItemId?: string;
-  movementType?: StockMovementType;
-  limit?: number;
-  offset?: number;
-}): Promise<{ items: StockMovementSummaryDto[]; total: number }> {
-  const q = new URLSearchParams();
-  if (params?.inventoryItemId) q.set('inventoryItemId', params.inventoryItemId);
-  if (params?.movementType) q.set('movementType', params.movementType);
-  if (params?.limit) q.set('limit', String(params.limit));
-  if (params?.offset) q.set('offset', String(params.offset));
-  const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<{ items: StockMovementSummaryDto[]; total: number }>(
-    `/inventory/movements${queryStr}`,
-  );
-}
-
-// ============================================================================
-// RECIPES & FOOD COSTING API (PHASE 9)
-// ============================================================================
-
-export async function getRecipeDashboard(): Promise<RecipeDashboardOverviewDto> {
-  return apiRequest<RecipeDashboardOverviewDto>('/recipes/dashboard');
-}
-
-export async function listRecipes(params?: {
-  search?: string;
-  categoryId?: string;
-  isSubRecipe?: boolean;
-  isActive?: boolean;
-  filter?: 'all' | 'low_margin' | 'high_cost';
-}): Promise<RecipeSummaryDto[]> {
-  const q = new URLSearchParams();
-  if (params?.search) q.set('search', params.search);
-  if (params?.categoryId) q.set('categoryId', params.categoryId);
-  if (params?.isSubRecipe !== undefined) q.set('isSubRecipe', String(params.isSubRecipe));
-  if (params?.isActive !== undefined) q.set('isActive', String(params.isActive));
-  if (params?.filter) q.set('filter', params.filter);
-  const queryStr = q.toString() ? `?${q.toString()}` : '';
-  return apiRequest<RecipeSummaryDto[]>(`/recipes${queryStr}`);
-}
-
-export async function getRecipeById(id: string): Promise<RecipeDto> {
-  return apiRequest<RecipeDto>(`/recipes/${id}`);
-}
-
-export async function getRecipeByMenuItem(menuItemId: string): Promise<RecipeDto | null> {
-  return apiRequest<RecipeDto | null>(`/recipes/by-menu-item/${menuItemId}`);
-}
-
-export async function createRecipe(params: {
-  menuItemId?: string;
-  name?: string;
-  description?: string;
-  servingSize?: string;
-  yieldServings?: number;
-  prepInstructions?: string;
-  isSubRecipe?: boolean;
-  isActive?: boolean;
-  items: Array<{
-    inventoryItemId?: string;
-    subRecipeId?: string;
-    quantity: number;
-    unit: InventoryUnit;
-    wastePercentage?: number;
-    notes?: string;
-  }>;
-}): Promise<RecipeDto> {
-  return apiRequest<RecipeDto>('/recipes', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function updateRecipe(
-  id: string,
-  params: {
-    name?: string;
-    description?: string;
-    servingSize?: string;
-    yieldServings?: number;
-    prepInstructions?: string;
-    isActive?: boolean;
-    changeReason?: string;
-    items?: Array<{
-      inventoryItemId?: string;
-      subRecipeId?: string;
-      quantity: number;
-      unit: InventoryUnit;
-      wastePercentage?: number;
-      notes?: string;
-    }>;
-  },
-): Promise<RecipeDto> {
-  return apiRequest<RecipeDto>(`/recipes/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function deleteRecipe(id: string): Promise<{ ok: boolean; deletedId: string }> {
-  return apiRequest<{ ok: boolean; deletedId: string }>(`/recipes/${id}`, {
-    method: 'DELETE',
-  });
-}
-
-export async function getRecipeHistory(id: string): Promise<RecipeHistoryDto[]> {
-  return apiRequest<RecipeHistoryDto[]>(`/recipes/${id}/history`);
-}
-
-export async function previewOrderConsumption(
-  orderId: string,
-): Promise<OrderConsumptionPreviewDto> {
-  return apiRequest<OrderConsumptionPreviewDto>(`/recipes/consumption/preview/${orderId}`);
-}
-
-export async function deductOrderStock(params: {
-  orderId: string;
-}): Promise<OrderStockDeductionSummaryDto> {
-  return apiRequest<OrderStockDeductionSummaryDto>('/recipes/consumption/deduct', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-export async function reverseOrderStockDeduction(params: {
-  orderId: string;
-  reason: string;
-}): Promise<OrderStockDeductionSummaryDto> {
-  return apiRequest<OrderStockDeductionSummaryDto>('/recipes/consumption/reverse', {
-    method: 'POST',
-    body: JSON.stringify(params),
-  });
-}
-
-// ============================================================================
-// SERVICE REQUESTS & CALL WAITER CLIENT METHODS
-// ============================================================================
-
-export async function createPublicServiceRequest(
-  token: string,
-  dto: { type: ServiceRequestType; customMessage?: string },
-  guestToken?: string,
-): Promise<{ request: ServiceRequestDto; duplicateSuppressed: boolean; message: string }> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (guestToken) {
-    headers['X-Guest-Token'] = guestToken;
+export function subscribeGuestRealtimeStream(
+  qrToken: string,
+  onEvent: (event: GuestRealtimeEvent) => void,
+  options?: RealtimeStreamOptions,
+): () => void {
+  if (typeof window === 'undefined' || typeof EventSource === 'undefined' || !qrToken) {
+    return () => {};
   }
-  const res = await fetch(
-    `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`,
-    {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(dto),
-    },
-  );
-  if (!res.ok) {
-    const errorBody = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new Error(errorBody.message || 'Failed to submit service request');
-  }
-  return res.json();
-}
 
-export async function getPublicTableServiceRequests(token: string): Promise<
-  Array<{
-    id: string;
-    type: ServiceRequestType;
-    status: ServiceRequestStatus;
-    customMessage?: string | null;
-    assignedStaffName?: string | null;
-    acceptedAt?: string | null;
-    createdAt: string;
-  }>
-> {
-  const res = await fetch(
-    `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/service-requests`,
-  );
-  if (!res.ok) {
-    return [];
-  }
-  return res.json();
-}
+  let closed = false;
+  let source: EventSource | null = null;
+  let retryTimer: number | null = null;
+  let retryAttempt = 0;
+  let hasConnectedOnce = false;
+  const seenIds = new Set<string>();
 
-export async function listStaffServiceRequests(query?: {
-  status?: ServiceRequestStatus;
-  tableId?: string;
-  limit?: number;
-  offset?: number;
-}): Promise<{ total: number; items: ServiceRequestDto[] }> {
-  const sp = new URLSearchParams();
-  if (query?.status) sp.set('status', query.status);
-  if (query?.tableId) sp.set('tableId', query.tableId);
-  if (query?.limit) sp.set('limit', String(query.limit));
-  if (query?.offset) sp.set('offset', String(query.offset));
-  const qs = sp.toString() ? `?${sp.toString()}` : '';
-  return apiRequest<{ total: number; items: ServiceRequestDto[] }>(`/service-requests${qs}`);
-}
+  const scheduleReconnect = () => {
+    if (closed || retryTimer !== null) return;
+    options?.onStatusChange?.('reconnecting');
+    const delayMs = Math.min(15_000, 2_000 * 2 ** Math.min(retryAttempt, 3));
+    retryAttempt += 1;
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+      connect();
+    }, delayMs);
+  };
 
-export async function acceptStaffServiceRequest(requestId: string): Promise<ServiceRequestDto> {
-  return apiRequest<ServiceRequestDto>(`/service-requests/${requestId}/accept`, {
-    method: 'POST',
-  });
-}
+  const connect = () => {
+    if (closed) return;
+    options?.onStatusChange?.(hasConnectedOnce ? 'reconnecting' : 'connecting');
+    try {
+      source?.close();
+      const url = `${API_BASE_URL}/events/guest/${encodeURIComponent(qrToken)}`;
+      const es = new EventSource(url);
+      source = es;
 
-export async function updateStaffServiceRequestStatus(
-  requestId: string,
-  status: ServiceRequestStatus,
-): Promise<ServiceRequestDto> {
-  return apiRequest<ServiceRequestDto>(`/service-requests/${requestId}/status`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  });
+      es.addEventListener('connected', () => {
+        retryAttempt = 0;
+        options?.onStatusChange?.('connected');
+        if (hasConnectedOnce) {
+          options?.onResyncRequired?.();
+        }
+        hasConnectedOnce = true;
+      });
+
+      for (const eventType of GUEST_EVENT_TYPES) {
+        es.addEventListener(eventType, (evt) => {
+          try {
+            const parsed = JSON.parse((evt as MessageEvent<string>).data) as GuestRealtimeEvent;
+            if (parsed.id && seenIds.has(parsed.id)) return;
+            if (parsed.id) {
+              if (seenIds.size >= 300) {
+                const oldest = seenIds.values().next().value;
+                if (oldest) seenIds.delete(oldest);
+              }
+              seenIds.add(parsed.id);
+            }
+            onEvent(parsed);
+          } catch {
+            // ignore malformed payload
+          }
+        });
+      }
+
+      es.onerror = () => {
+        es.close();
+        source = null;
+        scheduleReconnect();
+      };
+    } catch {
+      scheduleReconnect();
+    }
+  };
+
+  const handleWake = () => {
+    if (closed) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (!source || source.readyState === EventSource.CLOSED) {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      retryAttempt = 0;
+      connect();
+    } else {
+      options?.onResyncRequired?.();
+    }
+  };
+
+  window.addEventListener('online', handleWake);
+  document.addEventListener('visibilitychange', handleWake);
+  connect();
+
+  return () => {
+    closed = true;
+    window.removeEventListener('online', handleWake);
+    document.removeEventListener('visibilitychange', handleWake);
+    if (retryTimer !== null) {
+      window.clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    source?.close();
+    source = null;
+  };
 }
 
 export interface StaffMemberRecordDto {
@@ -2460,6 +2260,20 @@ export async function assignTableWaiter(
   return apiRequest<TableDto>(`/tables/${tableId}/assign-waiter`, {
     method: 'PATCH',
     body: JSON.stringify({ waiterMembershipId: waiterMembershipId ?? null }),
+  });
+}
+
+export interface InitializeDefaultTablesResponse {
+  createdCount: number;
+  existingCount: number;
+  totalCount: number;
+  status: 'INITIALIZED' | 'ALREADY_COMPLETE' | 'EXCEEDS_DEFAULT' | 'QUOTA_LIMITED';
+  tables: TableDto[];
+}
+
+export async function initializeDefaultTables(): Promise<InitializeDefaultTablesResponse> {
+  return apiRequest<InitializeDefaultTablesResponse>('/tables/initialize-defaults', {
+    method: 'POST',
   });
 }
 
@@ -2794,12 +2608,6 @@ export function getHourlyTrendReport(params?: ReportQueryParams) {
   return apiRequest<HourlyReportDto>(`/reports/hourly${buildReportQueryString(params)}`);
 }
 
-export function getCashDrawerReport(params?: ReportQueryParams) {
-  return apiRequest<CashDrawerReconciliationReportDto>(
-    `/reports/cash-drawer${buildReportQueryString(params)}`,
-  );
-}
-
 export function getGstTaxReport(params?: ReportQueryParams) {
   return apiRequest<GstTaxReportDto>(`/reports/tax${buildReportQueryString(params)}`);
 }
@@ -2819,6 +2627,52 @@ export function getReportExportUrl(params?: ReportQueryParams & { format?: 'csv'
   if (params?.format) search.set('format', params.format);
   const q = search.toString();
   return `${API_BASE_URL}/reports/export${q ? `?${q}` : ''}`;
+}
+
+export async function downloadReportExport(
+  params: ReportQueryParams & { format: 'csv' | 'pdf' },
+): Promise<{ filename: string; contentType: string; size: number }> {
+  const url = getReportExportUrl(params);
+  const session = getStoredSession('tenant');
+  const headers: Record<string, string> = {};
+  if (session?.accessToken) {
+    headers['Authorization'] = `Bearer ${session.accessToken}`;
+  }
+  const outletId = params.outletId || session?.outlet?.id || session?.user?.outletId;
+  if (outletId) {
+    headers['x-outlet-id'] = outletId;
+  }
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    let message = `Failed to export ${params.format.toUpperCase()} report (HTTP ${res.status})`;
+    try {
+      const errJson = (await res.json()) as { message?: string };
+      if (errJson?.message) message = errJson.message;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(message, res.status);
+  }
+
+  const blob = await res.blob();
+  const disposition = res.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] ?? `ordino-report-${params.preset ?? 'custom'}.${params.format}`;
+  const contentType = res.headers.get('content-type') ?? blob.type;
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+
+  return { filename, contentType, size: blob.size };
 }
 
 // ============================================================================
@@ -2965,5 +2819,31 @@ export function uploadMenuItemImage(file: File) {
   return apiRequest<MenuUploadResultDto>('/menus/images/upload', {
     method: 'POST',
     body: formData,
+  });
+}
+
+export function fetchKdsBoard(params?: {
+  since?: string;
+  includeServed?: boolean;
+  station?: KitchenStation | 'ALL';
+}) {
+  const query = new URLSearchParams();
+  if (params?.since) query.set('since', params.since);
+  if (params?.includeServed) query.set('includeServed', 'true');
+  if (params?.station && params.station !== 'ALL') query.set('station', params.station);
+  const qs = query.toString();
+  return apiRequest<KdsBoardResponse>(`/kds/orders${qs ? `?${qs}` : ''}`);
+}
+
+export function acknowledgeKdsOrder(orderId: string) {
+  return apiRequest<KdsAcknowledgeResponse>(`/kds/orders/${orderId}/acknowledge`, {
+    method: 'POST',
+  });
+}
+
+export function transitionKdsOrderStatus(orderId: string, status: KitchenStatus, reason?: string) {
+  return apiRequest<KdsTransitionResponse>(`/kds/orders/${orderId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify(reason ? { status, reason } : { status }),
   });
 }

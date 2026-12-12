@@ -417,13 +417,23 @@ export default function SettingsPage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="edit-outlet-gst">GST (bps)</Label>
-                        <Input
+                        <Label htmlFor="edit-outlet-gst">GST Rate</Label>
+                        <Select
                           id="edit-outlet-gst"
-                          type="number"
                           value={gstRateBps}
                           onChange={(e) => setGstRateBps(e.target.value)}
-                        />
+                        >
+                          <option value="0">0% (No GST)</option>
+                          <option value="500">5% (2.5% CGST + 2.5% SGST)</option>
+                          <option value="1200">12% (6% CGST + 6% SGST)</option>
+                          <option value="1800">18% (9% CGST + 9% SGST)</option>
+                          {!['0', '500', '1200', '1800'].includes(gstRateBps) && (
+                            <option value={gstRateBps}>
+                              {(Number(gstRateBps || 0) / 100).toFixed(2).replace(/\.00$/, '')}%
+                              (Custom)
+                            </option>
+                          )}
+                        </Select>
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="edit-outlet-tax">Tax Mode</Label>
@@ -508,7 +518,10 @@ export default function SettingsPage() {
                         {s.isActive ? 'ACTIVE' : 'REVOKED'}
                       </Badge>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p
+                      className="mt-0.5 truncate max-w-md text-xs text-muted-foreground sm:max-w-xl"
+                      title={s.userAgent ?? 'Browser / API client'}
+                    >
                       {s.userAgent ?? 'Browser / API client'} • Started{' '}
                       {new Date(s.createdAt).toLocaleString()}
                     </p>

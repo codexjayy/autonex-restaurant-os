@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -16,12 +17,11 @@ import {
   BillSummaryDto,
   BillingOutboxTopic,
   calculateBillTotalsPaise,
-  calculateCouponDiscount,
-  calculateLoyaltyPointsRedemption,
   computeBillPaymentProgress,
   computeItemWiseGstBreakdown,
   ErrorCode,
   formatSequentialBillNumber,
+  ManagerApprovalAction,
   PaymentMethod,
   PaymentProvider,
   PaymentStatus,
@@ -50,6 +50,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { sha256Hex } from '../../common/security/crypto.util';
+import { ManagerApprovalService } from '../auth/manager-approval.service';
 import { TablesService } from '../tables/tables.service';
 import {
   ApplyDiscountDto,
@@ -58,7 +59,6 @@ import {
   VoidBillDto,
 } from './dto/billing.dto';
 import { ReceiptPdfService } from './receipt-pdf.service';
-import { CustomersService } from '../customers/customers.service';
 
 const FINANCIAL_STAFF_ROLES = new Set<string>([
   StaffRole.OWNER,
@@ -188,8 +188,46 @@ export class BillingService {
     private readonly tenantContext: TenantContextService,
     private readonly tablesService: TablesService,
     private readonly receiptPdfService: ReceiptPdfService,
-    private readonly customersService?: CustomersService,
+    @Optional() private readonly managerApproval?: ManagerApprovalService,
   ) {}
+
+  private async verifyDiscountLimitOrThrow(params: {
+    tenantId: string;
+    outletId: string;
+    actorRole: string;
+    requestedByMembershipId?: string;
+    subtotalPaise: number;
+    discountPaise: number;
+    managerPin?: string;
+  }): Promise<void> {
+    if (params.discountPaise <= 0) {
+      return;
+    }
+    const discountPercent =
+      params.subtotalPaise > 0
+        ? Number(((params.discountPaise / params.subtotalPaise) * 100).toFixed(4))
+        : 0;
+    if (discountPercent <= 0) {
+      return;
+    }
+    if (!this.managerApproval) {
+      if (params.actorRole !== StaffRole.OWNER) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Manager approval service is unavailable for discount validation.',
+        });
+      }
+      return;
+    }
+    await this.managerApproval.enforceDiscountLimit({
+      tenantId: params.tenantId,
+      outletId: params.outletId,
+      actorRole: params.actorRole,
+      discountPercent,
+      managerPin: params.managerPin,
+      requestedByMembershipId: params.requestedByMembershipId,
+    });
+  }
 
   private async emitBillingOutbox(
     tx: Prisma.TransactionClient,
@@ -316,15 +354,16 @@ export class BillingService {
       tenantId: string;
       outletId: string;
       sessionId: string;
-      actorUserId: string;
+      actorUserId: string | null;
       actorRole: string;
+      requestedByMembershipId?: string;
+      actorGuestId?: string | null;
+      actorGuestName?: string | null;
       discountPaise?: number;
       discountPercentBps?: number;
       discountReason?: string;
-      customerId?: string;
-      couponCode?: string;
-      redeemLoyaltyPoints?: number;
       refresh?: boolean;
+      managerPin?: string;
       ipAddress: string | null;
     },
   ): Promise<{ bill: BillSummaryDto; alreadyExisted: boolean }> {
@@ -354,7 +393,7 @@ export class BillingService {
     }
 
     const existingBill = await tx.bill.findFirst({
-      where: { sessionId: session.id, status: { not: PrismaBillStatus.VOID } },
+      where: { sessionId: session.id, status: { not: PrismaBillStatus.VOID }, parentBillId: null },
       include: BILL_INCLUDE,
     });
 
@@ -399,6 +438,21 @@ export class BillingService {
         throw new BadRequestException({
           code: ErrorCode.VALIDATION_ERROR,
           message: 'Discount cannot exceed the updated item subtotal.',
+        });
+      }
+
+      if (
+        nextDiscountPaise > 0 &&
+        (params.discountPaise !== undefined || params.discountPercentBps !== undefined)
+      ) {
+        await this.verifyDiscountLimitOrThrow({
+          tenantId: params.tenantId,
+          outletId: params.outletId,
+          actorRole: params.actorRole,
+          requestedByMembershipId: params.requestedByMembershipId,
+          subtotalPaise: itemsSubtotalPaise,
+          discountPaise: nextDiscountPaise,
+          managerPin: params.managerPin,
         });
       }
 
@@ -470,6 +524,13 @@ export class BillingService {
             subtotalPaise: calc.itemsSubtotalPaise,
             totalPaise: calc.totalPaise,
             itemCount: activeItems.length,
+            ...(params.actorGuestId
+              ? {
+                  guestId: params.actorGuestId,
+                  guestName: params.actorGuestName ?? null,
+                  actorType: 'CUSTOMER_QR',
+                }
+              : {}),
           },
           ipAddress: params.ipAddress,
         },
@@ -534,103 +595,25 @@ export class BillingService {
           message: 'Discount cannot exceed the item subtotal.',
         });
       }
-    }
 
-    const customerId = params.customerId ?? session.customerId ?? null;
-    if (params.customerId && session.customerId !== params.customerId) {
-      await tx.diningSession.update({
-        where: { id: session.id },
-        data: { customerId: params.customerId },
-      });
-    }
-
-    let couponId: string | null = null;
-    let couponDiscountPaise = 0;
-    let couponTitle = '';
-    if (params.couponCode) {
-      const coupon = await tx.coupon.findUnique({
-        where: {
-          tenantId_code: {
-            tenantId: params.tenantId,
-            code: params.couponCode.trim().toUpperCase(),
-          },
-        },
-      });
-      if (coupon && coupon.isActive) {
-        let customerVisits = 0;
-        if (customerId) {
-          const cust = await tx.customer.findUnique({ where: { id: customerId } });
-          if (cust) customerVisits = cust.totalVisits;
-        }
-        try {
-          const res = calculateCouponDiscount({
-            coupon,
-            subtotalPaise: itemsSubtotalPaise,
-            customerId,
-            customerTotalVisits: customerVisits,
-          });
-          couponId = coupon.id;
-          couponDiscountPaise = res.discountPaise;
-          couponTitle = `Coupon ${coupon.code}`;
-        } catch (err) {
-          throw new BadRequestException({
-            code: ErrorCode.VALIDATION_ERROR,
-            message: (err as Error).message || 'Invalid coupon',
-          });
-        }
-      } else {
-        throw new NotFoundException({
-          code: ErrorCode.COUPON_NOT_FOUND,
-          message: `Coupon '${params.couponCode.trim().toUpperCase()}' not found or inactive`,
-        });
-      }
-    }
-
-    let loyaltyPointsRedeemed = 0;
-    let loyaltyDiscountPaise = 0;
-    if (params.redeemLoyaltyPoints && params.redeemLoyaltyPoints > 0) {
-      if (!customerId) {
-        throw new BadRequestException({
-          code: ErrorCode.VALIDATION_ERROR,
-          message: 'Customer profile required to redeem loyalty points',
-        });
-      }
-      const config = await tx.loyaltyProgramConfig.findUnique({
-        where: { tenantId: params.tenantId },
-      });
-      const cust = await tx.customer.findUnique({ where: { id: customerId } });
-      if (!cust) {
-        throw new NotFoundException({
-          code: ErrorCode.CUSTOMER_NOT_FOUND,
-          message: 'Customer not found',
-        });
-      }
-      const res = calculateLoyaltyPointsRedemption({
-        pointsToRedeem: params.redeemLoyaltyPoints,
-        availablePoints: cust.loyaltyPointsBalance,
+      await this.verifyDiscountLimitOrThrow({
+        tenantId: params.tenantId,
+        outletId: params.outletId,
+        actorRole: params.actorRole,
+        requestedByMembershipId: params.requestedByMembershipId,
         subtotalPaise: itemsSubtotalPaise,
-        config,
+        discountPaise,
+        managerPin: params.managerPin,
       });
-      loyaltyPointsRedeemed = res.pointsRedeemed;
-      loyaltyDiscountPaise = res.discountPaise;
     }
 
-    const totalDiscountPaise = Math.min(
-      itemsSubtotalPaise,
-      discountPaise + couponDiscountPaise + loyaltyDiscountPaise,
-    );
-
-    const discountReasons: string[] = [];
-    if (discountPaise > 0 && params.discountReason)
-      discountReasons.push(params.discountReason.trim());
-    if (couponDiscountPaise > 0) discountReasons.push(couponTitle || 'Coupon Discount');
-    if (loyaltyDiscountPaise > 0)
-      discountReasons.push(`Loyalty Points (${loyaltyPointsRedeemed} pts)`);
-    const combinedDiscountReason = discountReasons.length > 0 ? discountReasons.join(' + ') : null;
+    const customerId = session.customerId ?? null;
+    const combinedDiscountReason =
+      discountPaise > 0 && params.discountReason ? params.discountReason.trim() : null;
 
     const calc = calculateBillTotalsPaise({
       itemsSubtotalPaise,
-      discountPaise: totalDiscountPaise,
+      discountPaise,
       gstRateBps: session.outlet.gstRateBps,
       taxMode: session.outlet.taxMode as unknown as TaxMode,
       roundOffEnabled: session.outlet.roundOffEnabled,
@@ -663,11 +646,11 @@ export class BillingService {
         outletId: params.outletId,
         sessionId: session.id,
         customerId,
-        couponId,
+        couponId: null,
         loyaltyPointsEarned: 0,
-        loyaltyPointsRedeemed,
-        loyaltyDiscountPaise,
-        couponDiscountPaise,
+        loyaltyPointsRedeemed: 0,
+        loyaltyDiscountPaise: 0,
+        couponDiscountPaise: 0,
         billNumber,
         status: billStatus,
         subtotalPaise: calc.itemsSubtotalPaise,
@@ -731,6 +714,13 @@ export class BillingService {
           sgstPaise: calc.sgstPaise,
           totalPaise: calc.totalPaise,
           taxMode: calc.taxMode,
+          ...(params.actorGuestId
+            ? {
+                guestId: params.actorGuestId,
+                guestName: params.actorGuestName ?? null,
+                actorType: 'CUSTOMER_QR',
+              }
+            : {}),
         },
         ipAddress: params.ipAddress,
       },
@@ -771,13 +761,12 @@ export class BillingService {
             sessionId,
             actorUserId: ctx.userId,
             actorRole: ctx.role,
+            requestedByMembershipId: ctx.membershipId,
             discountPaise: dto.discountPaise,
             discountPercentBps: dto.discountPercentBps,
             discountReason: dto.discountReason,
-            customerId: dto.customerId,
-            couponCode: dto.couponCode,
-            redeemLoyaltyPoints: dto.redeemLoyaltyPoints,
             refresh: dto.refresh,
+            managerPin: dto.managerPin,
             ipAddress,
           }),
         ctx.tenantId,
@@ -837,8 +826,10 @@ export class BillingService {
         tenantId: resolved.tenant_id,
         outletId: resolved.outlet_id,
         sessionId: session.id,
-        actorUserId: guest.id,
+        actorUserId: null,
         actorRole: 'GUEST',
+        actorGuestId: guest.id,
+        actorGuestName: guest.displayLabel,
         ipAddress: null,
       });
     }, resolved.tenant_id);
@@ -872,7 +863,11 @@ export class BillingService {
       }
 
       const bill = await tx.bill.findFirst({
-        where: { sessionId: session.id, status: { not: PrismaBillStatus.VOID } },
+        where: {
+          sessionId: session.id,
+          status: { not: PrismaBillStatus.VOID },
+          parentBillId: null,
+        },
         include: BILL_INCLUDE,
       });
       return { bill: bill ? serializeBillSummary(bill) : null };
@@ -882,6 +877,11 @@ export class BillingService {
   async getBill(principal: AuthenticatedPrincipal, billId: string): Promise<BillSummaryDto> {
     const ctx = requireOutletContext(principal);
     return this.prisma.runInTenantTx(async (tx) => {
+      // Step 16A: Serialize concurrent discount, payment, and refund mutations on the bill row.
+      if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM bills WHERE id = ${billId}::uuid FOR UPDATE`);
+      }
+
       const bill = await tx.bill.findFirst({
         where: { id: billId, outletId: ctx.outletId },
         include: BILL_INCLUDE,
@@ -903,7 +903,12 @@ export class BillingService {
     const ctx = requireOutletContext(principal);
     return this.prisma.runInTenantTx(async (tx) => {
       const bill = await tx.bill.findFirst({
-        where: { sessionId, outletId: ctx.outletId, status: { not: PrismaBillStatus.VOID } },
+        where: {
+          sessionId,
+          outletId: ctx.outletId,
+          status: { not: PrismaBillStatus.VOID },
+          parentBillId: null,
+        },
         include: BILL_INCLUDE,
       });
       if (!bill) {
@@ -947,6 +952,11 @@ export class BillingService {
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
+      // Step 16A: Serialize concurrent discount, payment, and refund mutations on the bill row.
+      if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM bills WHERE id = ${billId}::uuid FOR UPDATE`);
+      }
+
       const bill = await tx.bill.findFirst({
         where: { id: billId, outletId: ctx.outletId },
         include: BILL_INCLUDE,
@@ -970,6 +980,35 @@ export class BillingService {
         });
       }
 
+      const activeSplitChild = await tx.bill.findFirst({
+        where: {
+          parentBillId: bill.id,
+          status: { not: PrismaBillStatus.VOID },
+        },
+        select: { id: true, parentBillId: true },
+      });
+      if (activeSplitChild && activeSplitChild.parentBillId === bill.id) {
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Cannot modify discount on a split parent bill that has active child bills.',
+        });
+      }
+
+      const pendingRefund =
+        typeof (tx as unknown as { refund?: { findFirst?: unknown } }).refund?.findFirst ===
+        'function'
+          ? await tx.refund.findFirst({
+              where: { billId: bill.id, status: PrismaRefundStatus.PENDING },
+              select: { id: true },
+            })
+          : null;
+      if (pendingRefund) {
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Cannot modify discount while a refund is pending reconciliation.',
+        });
+      }
+
       if (dto.discountPaise === undefined && dto.discountPercentBps === undefined) {
         throw new BadRequestException({
           code: ErrorCode.VALIDATION_ERROR,
@@ -988,6 +1027,16 @@ export class BillingService {
           message: 'Discount cannot exceed subtotal.',
         });
       }
+
+      await this.verifyDiscountLimitOrThrow({
+        tenantId: ctx.tenantId,
+        outletId: ctx.outletId,
+        actorRole: ctx.role,
+        requestedByMembershipId: ctx.membershipId,
+        subtotalPaise: bill.subtotalPaise,
+        discountPaise: resolvedDiscountPaise,
+        managerPin: dto.managerPin,
+      });
 
       const outlet = await tx.outlet.findFirst({
         where: { id: bill.outletId },
@@ -1147,6 +1196,11 @@ export class BillingService {
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
+      // Step 16A: Serialize concurrent discount, payment, and refund mutations on the bill row.
+      if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === 'function') {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM bills WHERE id = ${billId}::uuid FOR UPDATE`);
+      }
+
       const bill = await tx.bill.findFirst({
         where: { id: billId, outletId: ctx.outletId },
         include: BILL_INCLUDE,
@@ -1169,6 +1223,30 @@ export class BillingService {
         });
       }
 
+      if (ctx.role === StaffRole.CASHIER) {
+        if (!dto.managerPin) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Manager approval PIN is required for cashiers to void a bill.',
+          });
+        }
+        if (!this.managerApproval) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Manager approval service is unavailable.',
+          });
+        }
+        await this.managerApproval.authorizeAction({
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          actionType: ManagerApprovalAction.VOID_AFTER_KOT,
+          managerPin: dto.managerPin,
+          reason: dto.reason.trim(),
+          requestedByMembershipId: ctx.membershipId,
+          metadata: { billId: bill.id, billNumber: bill.billNumber, totalPaise: bill.totalPaise },
+        });
+      }
+
       const now = new Date();
       await tx.bill.update({
         where: { id: bill.id },
@@ -1179,10 +1257,6 @@ export class BillingService {
           voidedAt: now,
         },
       });
-
-      if (this.customersService) {
-        await this.customersService.processBillLoyaltyReversal(tx, ctx.tenantId, bill.id);
-      }
 
       await tx.auditLog.create({
         data: {

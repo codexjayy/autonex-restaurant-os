@@ -1071,7 +1071,7 @@ export default function OwnerPlanAndSupportPage() {
               </button>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-6 text-xs text-slate-600">
+            <div className="mt-6 grid grid-cols-1 gap-4 text-xs text-slate-600 sm:grid-cols-2 sm:gap-6">
               <div>
                 <p className="font-bold uppercase tracking-wider text-slate-400">Issued By</p>
                 <p className="mt-1 font-bold text-slate-900">{receiptData.issuer.company}</p>
@@ -1092,8 +1092,8 @@ export default function OwnerPlanAndSupportPage() {
               </div>
             </div>
 
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <table className="w-full text-left text-xs">
+            <div className="mt-6 overflow-x-auto border-t border-slate-100 pt-4">
+              <table className="w-full min-w-[440px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="py-2 pr-4 font-semibold">Description</th>

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
 import type { Response } from 'express';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
@@ -6,10 +7,13 @@ import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   ApplyDiscountDto,
+  EqualSplitBillDto,
   GenerateBillDto,
+  ItemSplitBillDto,
   ListBillsQueryDto,
   VoidBillDto,
 } from './dto/billing.dto';
@@ -25,6 +29,7 @@ export class BillingController {
   ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('bills')
   listOutletBills(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -34,12 +39,14 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Get('analytics')
   getBillingAnalytics(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.billingService.getBillingAnalytics(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('bills/:id')
   getBill(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -49,6 +56,7 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Get('bills/:id/audit')
   getBillAuditLogs(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -58,6 +66,7 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('sessions/:sessionId/bill')
   getBillBySession(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -66,7 +75,8 @@ export class BillingController {
     return this.billingService.getBillBySession(principal, sessionId);
   }
 
-  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post('sessions/:sessionId/bill')
   generateOrRefreshBill(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -77,6 +87,7 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post('bills/:id/discount')
   applyAuditedDiscount(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -87,6 +98,7 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post('bills/:id/void')
   voidBill(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -97,6 +109,7 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get('bills/:id/receipt.pdf')
   async downloadReceiptPdf(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -110,11 +123,12 @@ export class BillingController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post('bills/:id/split/equal')
   equalSplitBill(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('id', ParseUUIDPipe) billId: string,
-    @Body() dto: { splitCount: number },
+    @Body() dto: EqualSplitBillDto,
   ) {
     return this.splitBillService.equalSplitBill({
       tenantId: principal.tenantId!,
@@ -122,15 +136,18 @@ export class BillingController {
       billId,
       splitCount: dto.splitCount,
       staffMembershipId: principal.membershipId!,
+      actorUserId: principal.userId,
+      actorRole: principal.role,
     });
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post('bills/:id/split/item')
   itemSplitBill(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('id', ParseUUIDPipe) billId: string,
-    @Body() dto: { splitCount: number; assignments: any[] },
+    @Body() dto: ItemSplitBillDto,
   ) {
     return this.splitBillService.itemSplitBill({
       tenantId: principal.tenantId!,
@@ -139,6 +156,8 @@ export class BillingController {
       splitCount: dto.splitCount,
       assignments: dto.assignments,
       staffMembershipId: principal.membershipId!,
+      actorUserId: principal.userId,
+      actorRole: principal.role,
     });
   }
 }

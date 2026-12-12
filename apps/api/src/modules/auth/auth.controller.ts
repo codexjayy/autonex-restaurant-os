@@ -37,6 +37,7 @@ import { LoginDto } from './dto/login.dto';
 import {
   AcceptInvitationDto,
   CreateInvitationDto,
+  ManagerApproveDto,
   SwitchOutletDto,
 } from './dto/milestone1-auth.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -395,18 +396,17 @@ export class AuthController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('manager-approve')
-  managerApprove(
-    @CurrentUser() principal: AuthenticatedPrincipal,
-    @Body() dto: { actionType: any; managerPin: string; reason: string; metadata?: any },
-  ) {
+  managerApprove(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ManagerApproveDto) {
     if (!this.managerApprovalService) {
       throw new Error('ManagerApprovalService not available');
     }
     return this.managerApprovalService.authorizeAction({
       tenantId: principal.tenantId!,
-      outletId: principal.outletId ?? dto.metadata?.outletId,
-      actionType: dto.actionType,
+      outletId: principal.outletId ?? (dto.metadata?.outletId as string),
+      actionType: dto.actionType as never,
       managerPin: dto.managerPin,
       reason: dto.reason,
       requestedByMembershipId: principal.membershipId,

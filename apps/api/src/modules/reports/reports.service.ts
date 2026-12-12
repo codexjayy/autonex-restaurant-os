@@ -2,7 +2,6 @@ import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import {
   BillLineType,
   BillStatus,
-  CashMovementType,
   ErrorCode,
   PaymentMethod,
   PaymentStatus,
@@ -17,7 +16,6 @@ import {
   FINANCIAL_DEFINITIONS,
 } from '@autonex/shared';
 import {
-  CashDrawerReconciliationReportDto,
   DailySalesRowDto,
   DiscountsRefundsReportDto,
   GstTaxReportDto,
@@ -79,24 +77,37 @@ export class ReportsService {
       targetOutletId = principal.outletId;
     }
 
-    // Fetch tenant and outlet details for metadata & timezone
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { name: true },
-    });
+    // Fetch tenant and outlet details within tenant transaction context (FORCE RLS safe)
+    const { tenant, outlet } = await this.prisma.runInTenantTx(async (tx) => {
+      const t = await (tx.tenant?.findUnique
+        ? tx.tenant.findUnique({
+            where: { id: tenantId },
+            select: { name: true },
+          })
+        : this.prisma.tenant?.findUnique?.({
+            where: { id: tenantId },
+            select: { name: true },
+          }));
+      const o = targetOutletId
+        ? await (tx.outlet?.findFirst
+            ? tx.outlet.findFirst({
+                where: { id: targetOutletId, tenantId },
+                select: { name: true, timezone: true },
+              })
+            : this.prisma.outlet?.findFirst?.({
+                where: { id: targetOutletId, tenantId },
+                select: { name: true, timezone: true },
+              }))
+        : null;
+      return { tenant: t, outlet: o };
+    }, tenantId);
 
     let outletName = 'All Outlets';
     let timezone = 'Asia/Kolkata';
 
-    if (targetOutletId) {
-      const outlet = await this.prisma.outlet.findFirst({
-        where: { id: targetOutletId, tenantId },
-        select: { name: true, timezone: true },
-      });
-      if (outlet) {
-        outletName = outlet.name;
-        timezone = outlet.timezone || 'Asia/Kolkata';
-      }
+    if (outlet) {
+      outletName = outlet.name;
+      timezone = outlet.timezone || 'Asia/Kolkata';
     }
 
     const dateRange = getBusinessDateRange(
@@ -136,14 +147,27 @@ export class ReportsService {
     const ctx = await this.resolveReportContext(principal, query);
 
     return this.prisma.runInTenantTx(async (tx) => {
-      // Find all paid/settled bills in date range
+      // Find all paid or partially paid bills in date range
+      // Note: PARTIALLY_PAID bills have paidAt = null until fully settled, so match by updatedAt.
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
-        status: { in: [BillStatus.PAID, BillStatus.PARTIALLY_PAID] },
-        paidAt: {
-          gte: ctx.dateRange.from,
-          lte: ctx.dateRange.to,
-        },
+        parentBillId: null,
+        OR: [
+          {
+            status: BillStatus.PAID,
+            paidAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+          {
+            status: BillStatus.PARTIALLY_PAID,
+            updatedAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+        ],
       };
       if (ctx.outletId) {
         billWhere.outletId = ctx.outletId;
@@ -158,7 +182,7 @@ export class ReportsService {
           refundedPaise: true,
           totalPaise: true,
           paidPaise: true,
-          couponId: true,
+          couponDiscountPaise: true,
           cgstPaise: true,
           sgstPaise: true,
           taxMode: true,
@@ -186,24 +210,9 @@ export class ReportsService {
         },
       });
 
-      // Coupon redemptions in range
-      const couponRedemptions = await tx.couponRedemption.findMany({
-        where: {
-          tenantId: ctx.tenantId,
-          redeemedAt: {
-            gte: ctx.dateRange.from,
-            lte: ctx.dateRange.to,
-          },
-        },
-        select: { discountPaise: true },
-      });
-
       const grossSalesPaise = calculateGrossSalesPaise(bills);
       const discountsPaise = bills.reduce((acc, b) => acc + (b.discountPaise || 0), 0);
-      const couponDiscountsPaise = couponRedemptions.reduce(
-        (acc, c) => acc + (c.discountPaise || 0),
-        0,
-      );
+      const couponDiscountsPaise = bills.reduce((acc, b) => acc + (b.couponDiscountPaise || 0), 0);
       const refundsPaise = bills.reduce((acc, b) => acc + (b.refundedPaise || 0), 0);
       const netSalesPaise = calculateNetSalesPaise(grossSalesPaise, discountsPaise, refundsPaise);
       const totalOrdersCount = bills.length;
@@ -301,11 +310,23 @@ export class ReportsService {
     return this.prisma.runInTenantTx(async (tx) => {
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
-        status: { in: [BillStatus.PAID, BillStatus.PARTIALLY_PAID] },
-        paidAt: {
-          gte: ctx.dateRange.from,
-          lte: ctx.dateRange.to,
-        },
+        parentBillId: null,
+        OR: [
+          {
+            status: BillStatus.PAID,
+            paidAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+          {
+            status: BillStatus.PARTIALLY_PAID,
+            updatedAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+        ],
       };
       if (ctx.outletId) {
         billWhere.outletId = ctx.outletId;
@@ -530,14 +551,25 @@ export class ReportsService {
     const ctx = await this.resolveReportContext(principal, query);
 
     return this.prisma.runInTenantTx(async (tx) => {
-      // Find bill lines for paid bills in range
+      // Find bill lines for paid or partially paid bills in range
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
-        status: { in: [BillStatus.PAID, BillStatus.PARTIALLY_PAID] },
-        paidAt: {
-          gte: ctx.dateRange.from,
-          lte: ctx.dateRange.to,
-        },
+        OR: [
+          {
+            status: BillStatus.PAID,
+            paidAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+          {
+            status: BillStatus.PARTIALLY_PAID,
+            updatedAt: {
+              gte: ctx.dateRange.from,
+              lte: ctx.dateRange.to,
+            },
+          },
+        ],
       };
       if (ctx.outletId) {
         billWhere.outletId = ctx.outletId;
@@ -686,6 +718,7 @@ export class ReportsService {
     return this.prisma.runInTenantTx(async (tx) => {
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
+        parentBillId: null,
         status: { in: [BillStatus.PAID, BillStatus.PARTIALLY_PAID] },
         paidAt: {
           gte: ctx.dateRange.from,
@@ -789,114 +822,7 @@ export class ReportsService {
   }
 
   // ==========================================================================
-  // 5. PAYMENT & CASH REPORTS (Cash Drawer Integration)
-  // ==========================================================================
-
-  async getCashDrawerReport(
-    principal: AuthenticatedPrincipal,
-    query: ReportQueryDto,
-  ): Promise<CashDrawerReconciliationReportDto> {
-    const ctx = await this.resolveReportContext(principal, query);
-
-    return this.prisma.runInTenantTx(async (tx) => {
-      const sessionWhere: Record<string, unknown> = {
-        tenantId: ctx.tenantId,
-        openedAt: {
-          gte: ctx.dateRange.from,
-          lte: ctx.dateRange.to,
-        },
-      };
-      if (ctx.outletId) {
-        sessionWhere.outletId = ctx.outletId;
-      }
-
-      const sessions = await tx.cashDrawerSession.findMany({
-        where: sessionWhere as any,
-        include: {
-          movements: true,
-        },
-      });
-
-      let totalOpeningFloatPaise = 0;
-      let cashSalesPaise = 0;
-      let cashAdditionsPaise = 0;
-      let cashExpensesPaise = 0;
-      let expectedCashPaise = 0;
-      let actualCashPaise = 0;
-      let variancePaise = 0;
-
-      for (const s of sessions) {
-        totalOpeningFloatPaise += s.openingFloatPaise || 0;
-        expectedCashPaise += s.closingExpectedPaise || s.openingFloatPaise || 0;
-        actualCashPaise += s.closingActualPaise || 0;
-        variancePaise += s.variancePaise || 0;
-
-        for (const m of s.movements) {
-          switch (m.movementType) {
-            case CashMovementType.SALE:
-              cashSalesPaise += m.amountPaise;
-              break;
-            case CashMovementType.ADDITION:
-              cashAdditionsPaise += m.amountPaise;
-              break;
-            case CashMovementType.EXPENSE:
-            case CashMovementType.VENDOR_PAYOUT:
-            case CashMovementType.WITHDRAWAL:
-              cashExpensesPaise += m.amountPaise;
-              break;
-          }
-        }
-      }
-
-      // Query non-cash payment attempts in range to audit against digital channels
-      const paymentWhere: Record<string, unknown> = {
-        tenantId: ctx.tenantId,
-        status: PaymentStatus.SUCCEEDED,
-        completedAt: {
-          gte: ctx.dateRange.from,
-          lte: ctx.dateRange.to,
-        },
-      };
-      if (ctx.outletId) {
-        paymentWhere.outletId = ctx.outletId;
-      }
-
-      const payments = await tx.paymentAttempt.findMany({
-        where: paymentWhere as any,
-        select: { method: true, amountPaise: true },
-      });
-
-      let upiSalesPaise = 0;
-      let cardSalesPaise = 0;
-
-      for (const p of payments) {
-        if (p.method === PaymentMethod.UPI_GATEWAY || p.method === PaymentMethod.UPI_MANUAL) {
-          upiSalesPaise += p.amountPaise;
-        } else if (p.method === PaymentMethod.CARD) {
-          cardSalesPaise += p.amountPaise;
-        }
-      }
-
-      return {
-        period: ctx.period,
-        sessionsCount: sessions.length,
-        totalOpeningFloatPaise,
-        cashSalesPaise,
-        cashAdditionsPaise,
-        cashExpensesPaise,
-        expectedCashPaise,
-        actualCashPaise,
-        variancePaise,
-        upiSalesPaise,
-        cardSalesPaise,
-        nonCashAuditMessage:
-          'Audit Rule: UPI and Card payments are direct digital bank credits and are NEVER counted as physical cash in the drawer.',
-      };
-    }, ctx.tenantId);
-  }
-
-  // ==========================================================================
-  // 6. GST & TAX SUMMARY (Invoice Line Snapshots)
+  // 5. GST & TAX SUMMARY (Invoice Line Snapshots)
   // ==========================================================================
 
   async getGstTaxReport(
@@ -908,6 +834,7 @@ export class ReportsService {
     return this.prisma.runInTenantTx(async (tx) => {
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
+        parentBillId: null,
         status: { in: [BillStatus.PAID, BillStatus.PARTIALLY_PAID] },
         paidAt: {
           gte: ctx.dateRange.from,
@@ -989,6 +916,7 @@ export class ReportsService {
       // 1. Bills in range with discounts or refunds
       const billWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
+        parentBillId: null,
         createdAt: {
           gte: ctx.dateRange.from,
           lte: ctx.dateRange.to,
@@ -1005,29 +933,14 @@ export class ReportsService {
           billNumber: true,
           discountPaise: true,
           discountReason: true,
+          couponDiscountPaise: true,
           refundedPaise: true,
           status: true,
-          couponId: true,
           createdAt: true,
         },
       });
 
-      // 2. Coupon redemptions in range
-      const redemptions = await tx.couponRedemption.findMany({
-        where: {
-          tenantId: ctx.tenantId,
-          redeemedAt: {
-            gte: ctx.dateRange.from,
-            lte: ctx.dateRange.to,
-          },
-        },
-        include: {
-          coupon: { select: { code: true } },
-          bill: { select: { billNumber: true } },
-        },
-      });
-
-      // 3. Refunds in range
+      // 2. Refunds in range
       const refundWhere: Record<string, unknown> = {
         tenantId: ctx.tenantId,
         createdAt: {
@@ -1036,7 +949,7 @@ export class ReportsService {
         },
       };
       if (ctx.outletId) {
-        refundWhere.outletId = ctx.outletId;
+        refundWhere.bill = { outletId: ctx.outletId };
       }
       const refunds = await tx.refund.findMany({
         where: refundWhere as any,
@@ -1079,16 +992,21 @@ export class ReportsService {
       for (const b of bills) {
         if (b.discountPaise > 0) {
           totalDiscountsPaise += b.discountPaise;
-          if (!b.couponId) {
-            auditEvents.push({
-              id: `disc-${b.id}`,
-              type: 'DISCOUNT',
-              referenceNumber: b.billNumber,
-              amountPaise: b.discountPaise,
-              reason: b.discountReason || 'Manual bill discount',
-              timestamp: b.createdAt.toISOString(),
-            });
-          }
+          const billCouponDiscount = b.couponDiscountPaise || 0;
+          couponDiscountsPaise += billCouponDiscount;
+          auditEvents.push({
+            id: `disc-${b.id}`,
+            type:
+              billCouponDiscount > 0 && billCouponDiscount >= b.discountPaise
+                ? 'COUPON'
+                : 'DISCOUNT',
+            referenceNumber: b.billNumber,
+            amountPaise: b.discountPaise,
+            reason:
+              b.discountReason ||
+              (billCouponDiscount > 0 ? 'Coupon discount' : 'Manual bill discount'),
+            timestamp: b.createdAt.toISOString(),
+          });
         }
         if (b.status === BillStatus.VOID) {
           voidedBillsCount += 1;
@@ -1101,18 +1019,6 @@ export class ReportsService {
             timestamp: b.createdAt.toISOString(),
           });
         }
-      }
-
-      for (const r of redemptions) {
-        couponDiscountsPaise += r.discountPaise;
-        auditEvents.push({
-          id: `cpn-${r.id}`,
-          type: 'COUPON',
-          referenceNumber: r.bill?.billNumber || 'Bill',
-          amountPaise: r.discountPaise,
-          reason: `Coupon ${r.coupon?.code || ''}`,
-          timestamp: r.redeemedAt.toISOString(),
-        });
       }
 
       for (const rf of refunds) {

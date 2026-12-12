@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -57,6 +58,7 @@ export default function RegisterPage() {
     gstin: '',
   });
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -262,16 +264,27 @@ export default function RegisterPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="password">Password (min 8 chars)</Label>
-                  <Input
-                    id="password"
-                    name="new-password"
-                    data-testid="reg-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={form.password}
-                    onChange={(e) => updateField('password', e.target.value)}
-                    placeholder="Create strong password (min 8 chars)"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      name="new-password"
+                      data-testid="reg-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => updateField('password', e.target.value)}
+                      placeholder="Create strong password (min 8 chars)"
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                   {fieldErrors.password && (
                     <p className="text-xs text-destructive">{fieldErrors.password}</p>
                   )}

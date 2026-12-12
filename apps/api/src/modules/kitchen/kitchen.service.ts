@@ -16,6 +16,7 @@ import {
   canTransitionKitchenStatus,
 } from '@autonex/shared';
 import {
+  DiningSessionStatus as PrismaDiningSessionStatus,
   KitchenStation as PrismaKitchenStation,
   KitchenStatus as PrismaKitchenStatus,
   OutboxStatus as PrismaOutboxStatus,
@@ -176,13 +177,24 @@ export class KitchenService {
           }
         : {};
 
+      const liveSessionFilter: Prisma.OrderWhereInput = {
+        session: {
+          status: { not: PrismaDiningSessionStatus.CLOSED },
+          OR: [{ tableId: null }, { table: { isActive: true } }],
+        },
+      };
+
       let where: Prisma.OrderWhereInput;
       if (sinceDate && !Number.isNaN(sinceDate.getTime())) {
-        // Cursor sync returns everything touched at or after `since`, plus any still-open tickets
+        // Cursor sync returns recently updated live-session tickets and terminal SERVED/CANCELLED transitions
         where = {
           outletId: ctx.outletId,
           updatedAt: { gte: sinceDate },
           ...stationFilter,
+          OR: [
+            liveSessionFilter,
+            { kitchenStatus: { in: [PrismaKitchenStatus.SERVED, PrismaKitchenStatus.CANCELLED] } },
+          ],
         };
       } else if (includeServed) {
         const recentCutoff = new Date(serverNow.getTime() - 45 * 60 * 1000);
@@ -190,7 +202,7 @@ export class KitchenService {
           outletId: ctx.outletId,
           ...stationFilter,
           OR: [
-            { kitchenStatus: { in: openStatuses } },
+            { kitchenStatus: { in: openStatuses }, ...liveSessionFilter },
             { kitchenStatus: PrismaKitchenStatus.SERVED, servedAt: { gte: recentCutoff } },
           ],
         };
@@ -198,6 +210,7 @@ export class KitchenService {
         where = {
           outletId: ctx.outletId,
           kitchenStatus: { in: openStatuses },
+          ...liveSessionFilter,
           ...stationFilter,
         };
       }

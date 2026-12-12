@@ -11,7 +11,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ActorRole, ErrorCode, SYSTEM_ROLE_SUPER_ADMIN, TenantStatus } from '@autonex/shared';
+import {
+  ActorRole,
+  ErrorCode,
+  StaffRole,
+  SYSTEM_ROLE_SUPER_ADMIN,
+  TenantStatus,
+} from '@autonex/shared';
 import type { Request } from 'express';
 import type { JwtStrategy } from '../../modules/auth/strategies/jwt.strategy';
 import { TenantContextService } from '../context/tenant-context.service';
@@ -27,6 +33,7 @@ export interface AccessJwtPayload {
   role: ActorRole;
   isSuperAdmin: boolean;
   tenantStatus?: TenantStatus;
+  familyId?: string;
   iat?: number;
 }
 
@@ -93,9 +100,10 @@ export class JwtAuthGuard implements CanActivate {
           role: payload.role,
           isSuperAdmin: Boolean(payload.isSuperAdmin),
           tenantStatus: payload.tenantStatus,
+          familyId: payload.familyId,
         };
 
-    // Keep tenantStatus and Super Admin authorization synchronized with live DB state
+    // Keep tenantStatus, user/session validity, membership role, and Super Admin state synchronized with live DB state
     if (this.prisma?.runAsSystemAdmin) {
       if (principal.isSuperAdmin || principal.role === SYSTEM_ROLE_SUPER_ADMIN) {
         const liveAdmin = await this.prisma.runAsSystemAdmin((db) =>
@@ -128,14 +136,125 @@ export class JwtAuthGuard implements CanActivate {
           }
         }
       } else if (principal.tenantId) {
-        const liveTenant = await this.prisma.runAsSystemAdmin((db) =>
-          db.tenant?.findUnique?.({
-            where: { id: principal.tenantId },
-            select: { status: true },
-          }),
-        );
+        const [liveTenant, liveUser, liveSession, liveMembership] =
+          await this.prisma.runAsSystemAdmin(async (db) => {
+            const tenant = await db.tenant?.findUnique?.({
+              where: { id: principal.tenantId },
+              select: { status: true },
+            });
+            const user = await db.user?.findUnique?.({
+              where: { id: principal.userId },
+              select: { isActive: true, deletedAt: true, passwordChangedAt: true },
+            });
+            const session = payload.familyId
+              ? await db.session?.findFirst?.({
+                  where: { familyId: payload.familyId },
+                  select: { revokedAt: true, expiresAt: true },
+                })
+              : undefined;
+            const membership = principal.membershipId
+              ? await db.membership?.findUnique?.({
+                  where: { id: principal.membershipId },
+                  select: {
+                    id: true,
+                    tenantId: true,
+                    outletId: true,
+                    userId: true,
+                    role: true,
+                    isActive: true,
+                    deletedAt: true,
+                    outlet: { select: { isActive: true, deletedAt: true } },
+                  },
+                })
+              : await db.membership?.findFirst?.({
+                  where: {
+                    tenantId: principal.tenantId,
+                    userId: principal.userId,
+                    ...(principal.outletId ? { outletId: principal.outletId } : {}),
+                    deletedAt: null,
+                  },
+                  select: {
+                    id: true,
+                    tenantId: true,
+                    outletId: true,
+                    userId: true,
+                    role: true,
+                    isActive: true,
+                    deletedAt: true,
+                    outlet: { select: { isActive: true, deletedAt: true } },
+                  },
+                });
+            return [tenant, user, session, membership] as const;
+          });
+
         if (liveTenant?.status) {
           principal.tenantStatus = liveTenant.status as TenantStatus;
+        }
+        if (liveUser !== undefined) {
+          if (!liveUser || liveUser.deletedAt || !liveUser.isActive) {
+            throw new UnauthorizedException({
+              code: ErrorCode.UNAUTHORIZED,
+              message: 'User account is no longer active.',
+            });
+          }
+          if (
+            liveUser.passwordChangedAt &&
+            typeof payload.iat === 'number' &&
+            Math.floor(liveUser.passwordChangedAt.getTime() / 1000) > payload.iat
+          ) {
+            throw new UnauthorizedException({
+              code: ErrorCode.UNAUTHORIZED,
+              message: 'Session invalidated after password change. Please sign in again.',
+            });
+          }
+        }
+        if (
+          liveSession !== undefined &&
+          liveSession !== null &&
+          (liveSession.revokedAt !== null ||
+            (liveSession.expiresAt && liveSession.expiresAt <= new Date()))
+        ) {
+          throw new UnauthorizedException({
+            code: ErrorCode.UNAUTHORIZED,
+            message: 'Session has been revoked or expired. Please sign in again.',
+          });
+        }
+        if (liveMembership !== undefined) {
+          if (
+            !liveMembership ||
+            liveMembership.deletedAt ||
+            !liveMembership.isActive ||
+            liveMembership.tenantId !== principal.tenantId ||
+            liveMembership.userId !== principal.userId
+          ) {
+            throw new UnauthorizedException({
+              code: ErrorCode.UNAUTHORIZED,
+              message: 'Staff membership is inactive or revoked.',
+            });
+          }
+          if (String(liveMembership.role) !== String(principal.role)) {
+            throw new UnauthorizedException({
+              code: ErrorCode.UNAUTHORIZED,
+              message: 'Staff role has changed. Please sign in again.',
+            });
+          }
+          const liveOutlet = (
+            liveMembership as { outlet?: { isActive?: boolean; deletedAt?: Date | null } | null }
+          ).outlet;
+          if (liveOutlet) {
+            if (liveOutlet.deletedAt) {
+              throw new ForbiddenException({
+                code: ErrorCode.FORBIDDEN,
+                message: 'Assigned outlet has been deleted.',
+              });
+            }
+            if (liveOutlet.isActive === false && String(liveMembership.role) !== StaffRole.OWNER) {
+              throw new ForbiddenException({
+                code: ErrorCode.FORBIDDEN,
+                message: 'Assigned outlet is currently inactive.',
+              });
+            }
+          }
         }
       }
     }
@@ -153,20 +272,57 @@ export class JwtAuthGuard implements CanActivate {
       }
 
       if (this.prisma?.runAsSystemAdmin) {
-        const targetOutlet = await this.prisma.runAsSystemAdmin((db) =>
-          db.outlet?.findFirst?.({
-            where: {
-              id: headerOutletId,
-              tenantId: principal.tenantId,
-              deletedAt: null,
-            },
-            select: { id: true, tenantId: true, isActive: true },
-          }),
+        const { targetOutlet, targetOutletMembership } = await this.prisma.runAsSystemAdmin(
+          async (db) => {
+            const outlet = await db.outlet?.findFirst?.({
+              where: {
+                id: headerOutletId,
+                tenantId: principal.tenantId,
+                deletedAt: null,
+              },
+              select: { id: true, tenantId: true, isActive: true },
+            });
+            const membership = outlet
+              ? await db.membership?.findFirst?.({
+                  where: {
+                    tenantId: principal.tenantId,
+                    userId: principal.userId,
+                    outletId: outlet.id,
+                    deletedAt: null,
+                  },
+                  select: { id: true, role: true, isActive: true },
+                })
+              : undefined;
+            return { targetOutlet: outlet, targetOutletMembership: membership };
+          },
         );
         if (!targetOutlet) {
           throw new ForbiddenException({
             code: ErrorCode.FORBIDDEN,
             message: 'Selected outlet does not belong to the authenticated tenant.',
+          });
+        }
+        if (targetOutlet.id !== principal.outletId && targetOutletMembership !== undefined) {
+          if (targetOutletMembership) {
+            if (!targetOutletMembership.isActive) {
+              throw new ForbiddenException({
+                code: ErrorCode.FORBIDDEN,
+                message: 'User membership is disabled for the selected outlet.',
+              });
+            }
+            principal.membershipId = targetOutletMembership.id;
+            principal.role = targetOutletMembership.role as ActorRole;
+          } else if (principal.role !== StaffRole.OWNER) {
+            throw new ForbiddenException({
+              code: ErrorCode.FORBIDDEN,
+              message: 'User does not have access to the selected outlet.',
+            });
+          }
+        }
+        if (targetOutlet.isActive === false && principal.role !== StaffRole.OWNER) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Selected outlet is currently inactive.',
           });
         }
         principal.outletId = targetOutlet.id;

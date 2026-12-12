@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Printer, X } from 'lucide-react';
-import { DietaryType, KdsTicketPayload } from '@autonex/shared';
+import { DietaryType, KdsTicketPayload, formatTableDisplayName } from '@autonex/shared';
 
 function dietaryTag(dietary: DietaryType): string {
   if (dietary === DietaryType.VEG) return '[V]';
@@ -85,7 +85,7 @@ export function KotPrintModal({
                 {ticket.isAddOn ? `· ADD-ON (R${ticket.roundNumber})` : `(R${ticket.roundNumber})`}
               </div>
               <div className="mt-1 text-base font-extrabold">
-                TABLE {ticket.tableNumber}
+                {formatTableDisplayName(ticket.tableNumber).toUpperCase()}
                 {ticket.tableLabel ? ` (${ticket.tableLabel})` : ''}
               </div>
               <div className="mt-0.5 text-[11px] text-slate-600">

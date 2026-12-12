@@ -65,13 +65,7 @@ test.describe('ORDINO Dashboard Lucide Runtime Verification', () => {
     await expect(page).toHaveURL(/\/dashboard\/kds/);
     expect(await page.content()).not.toContain('ENOENT');
 
-    // 10. Navigate to /dashboard/inventory
-    await page.goto('/dashboard/inventory');
-    await expect(page).toHaveURL(/\/dashboard\/inventory/);
-    expect(await page.content()).not.toContain('ENOENT');
-    expect(await page.locator('svg').count()).toBeGreaterThan(0);
-
-    // 11. Navigate to /dashboard/reports
+    // 10. Navigate to /dashboard/reports
     await page.goto('/dashboard/reports');
     await expect(page).toHaveURL(/\/dashboard\/reports/);
     expect(await page.content()).not.toContain('ENOENT');

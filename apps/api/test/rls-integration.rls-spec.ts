@@ -114,22 +114,30 @@ describe('PostgreSQL Live RLS Cross-Tenant Isolation', () => {
     expect(crossReads.sess).toHaveLength(0);
   });
 
-  it('prevents cross-tenant reads on Phase 6 multi-store tables under RLS', async () => {
+  it('prevents cross-tenant reads on V1 financial/order tables under RLS and confirms Wave 1 tables are dropped', async () => {
     const crossReads = await appDb.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.current_tenant_id', ${tenantAId}, true)`;
-      const [indents, batches, overrides, settlements] = await Promise.all([
-        tx.centralKitchenIndent.findMany({ where: { tenantId: tenantBId } }),
-        tx.productionBatch.findMany({ where: { tenantId: tenantBId } }),
-        tx.outletMenuOverride.findMany({ where: { tenantId: tenantBId } }),
-        tx.franchiseSettlement.findMany({ where: { tenantId: tenantBId } }),
+      const [bills, payments, sessions, orders] = await Promise.all([
+        tx.bill.findMany({ where: { tenantId: tenantBId } }),
+        tx.paymentAttempt.findMany({ where: { tenantId: tenantBId } }),
+        tx.diningSession.findMany({ where: { tenantId: tenantBId } }),
+        tx.order.findMany({ where: { tenantId: tenantBId } }),
       ]);
-      return { indents, batches, overrides, settlements };
+      return { bills, payments, sessions, orders };
     });
 
-    expect(crossReads.indents).toHaveLength(0);
-    expect(crossReads.batches).toHaveLength(0);
-    expect(crossReads.overrides).toHaveLength(0);
-    expect(crossReads.settlements).toHaveLength(0);
+    expect(crossReads.bills).toHaveLength(0);
+    expect(crossReads.payments).toHaveLength(0);
+    expect(crossReads.sessions).toHaveLength(0);
+    expect(crossReads.orders).toHaveLength(0);
+
+    const droppedCheck = await adminDb.$queryRaw<Array<{ relname: string }>>`
+      SELECT relname FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relname IN ('central_kitchen_indents', 'production_batches', 'outlet_menu_overrides', 'franchise_settlements')
+    `;
+    expect(droppedCheck).toHaveLength(0);
   });
 
   it('enforces PostgreSQL RLS isolation on Phase 2 Menu & Table/QR tables and resolve_qr_token_hash', async () => {

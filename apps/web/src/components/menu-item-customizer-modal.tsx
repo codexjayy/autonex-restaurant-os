@@ -112,6 +112,9 @@ export function MenuItemCustomizerModal({
               <img
                 src={item.imageUrl}
                 alt={localizedName}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
                 className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 object-cover"
               />
             ) : (

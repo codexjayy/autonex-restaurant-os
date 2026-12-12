@@ -57,40 +57,6 @@ export enum ChannelOrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
-export enum CommunicationChannel {
-  WHATSAPP = 'WHATSAPP',
-  SMS = 'SMS',
-  EMAIL = 'EMAIL',
-}
-
-export enum CommunicationType {
-  DIGITAL_RECEIPT = 'DIGITAL_RECEIPT',
-  ORDER_READY = 'ORDER_READY',
-  FEEDBACK_REQUEST = 'FEEDBACK_REQUEST',
-  LOYALTY_UPDATE = 'LOYALTY_UPDATE',
-  RESERVATION_CONFIRMATION = 'RESERVATION_CONFIRMATION',
-  STAFF_ALERT = 'STAFF_ALERT',
-}
-
-export enum CommunicationStatus {
-  QUEUED = 'QUEUED',
-  SENDING = 'SENDING',
-  SENT = 'SENT',
-  DELIVERED = 'DELIVERED',
-  READ = 'READ',
-  FAILED = 'FAILED',
-  OPTED_OUT = 'OPTED_OUT',
-}
-
-export enum CommunicationProviderType {
-  MOCK_SANDBOX = 'MOCK_SANDBOX',
-  WATI = 'WATI',
-  TWILIO = 'TWILIO',
-  MSG91 = 'MSG91',
-  META_CLOUD_API = 'META_CLOUD_API',
-  RESEND = 'RESEND',
-}
-
 export enum DeliveryStatus {
   PENDING = 'PENDING',
   PREPARING = 'PREPARING',
@@ -112,6 +78,7 @@ export enum ManagerApprovalAction {
   BILL_REOPEN = 'BILL_REOPEN',
   WASTE_LOG = 'WASTE_LOG',
   TABLE_TRANSFER = 'TABLE_TRANSFER',
+  REFUND_BILL = 'REFUND_BILL',
 }
 
 export const SYSTEM_ROLE_SUPER_ADMIN = 'SUPER_ADMIN' as const;
@@ -122,6 +89,7 @@ export interface AccessJwtPayload {
   tenantId?: string;
   outletId?: string;
   membershipId?: string;
+  familyId?: string;
   role: ActorRole;
   isSuperAdmin: boolean;
   tenantStatus?: TenantStatus;
@@ -132,6 +100,7 @@ export interface AuthenticatedPrincipal {
   tenantId?: string;
   outletId?: string;
   membershipId?: string;
+  familyId?: string;
   role: ActorRole;
   isSuperAdmin: boolean;
   tenantStatus?: TenantStatus;
@@ -320,302 +289,6 @@ export interface ZReportSummaryDto {
   variancePaise: number;
   summaryJson: Record<string, unknown>;
   createdAt: string;
-}
-
-// ============================================================================
-// PHASE 8: INVENTORY, STOCK MANAGEMENT & RECIPES TYPES
-// ============================================================================
-
-export enum InventoryUnit {
-  KG = 'KG',
-  GRAM = 'GRAM',
-  LITRE = 'LITRE',
-  ML = 'ML',
-  PIECES = 'PIECES',
-  PACKETS = 'PACKETS',
-}
-
-export enum StockMovementType {
-  OPENING = 'OPENING',
-  ADDITION = 'ADDITION',
-  CONSUMPTION = 'CONSUMPTION',
-  ADJUSTMENT = 'ADJUSTMENT',
-  WASTAGE = 'WASTAGE',
-  TRANSFER_OUT = 'TRANSFER_OUT',
-  TRANSFER_IN = 'TRANSFER_IN',
-}
-
-export enum StockTransferStatus {
-  PENDING = 'PENDING',
-  IN_TRANSIT = 'IN_TRANSIT',
-  COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
-}
-
-export interface InventoryCategoryDto {
-  id: string;
-  tenantId: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-  itemCount?: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface InventoryItemDto {
-  id: string;
-  tenantId: string;
-  categoryId: string | null;
-  categoryName?: string | null;
-  name: string;
-  sku: string | null;
-  barcode: string | null;
-  description: string | null;
-  unit: InventoryUnit;
-  storageUnit: InventoryUnit | null;
-  conversionFactor: number;
-  defaultCostPaise: number;
-  minStockLevel: number;
-  reorderQuantity: number;
-  isActive: boolean;
-  currentStock?: number;
-  stockStatus?: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
-  avgCostPaise?: number;
-  totalValuePaise?: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface OutletStockSummaryDto {
-  id: string;
-  tenantId: string;
-  outletId: string;
-  inventoryItemId: string;
-  itemName: string;
-  sku: string | null;
-  categoryName?: string | null;
-  unit: InventoryUnit;
-  currentQuantity: number;
-  minStockLevel: number;
-  reorderQuantity: number;
-  avgCostPaise: number;
-  totalValuationPaise: number;
-  status: 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK';
-  lastRestockedAt: string | null;
-  lastAuditedAt: string | null;
-}
-
-export interface StockMovementSummaryDto {
-  id: string;
-  tenantId: string;
-  outletId: string;
-  inventoryItemId: string;
-  itemName: string;
-  movementType: StockMovementType;
-  quantityDelta: number;
-  quantityBefore: number;
-  quantityAfter: number;
-  unit: InventoryUnit;
-  unitCostPaise: number;
-  totalCostPaise: number;
-  reason: string | null;
-  batchNumber: string | null;
-  referenceNumber: string | null;
-  recordedByName?: string | null;
-  recordedByRole?: string | null;
-  createdAt: string;
-}
-
-export interface StockTransferItemSummaryDto {
-  id: string;
-  transferId: string;
-  inventoryItemId: string;
-  itemName: string;
-  unit: InventoryUnit;
-  quantity: number;
-  receivedQuantity: number | null;
-  unitCostPaise: number;
-}
-
-export interface StockTransferSummaryDto {
-  id: string;
-  tenantId: string;
-  transferNumber: string;
-  sourceOutletId: string;
-  sourceOutletName?: string;
-  targetOutletId: string;
-  targetOutletName?: string;
-  status: StockTransferStatus;
-  notes: string | null;
-  initiatedByName?: string;
-  receivedByName?: string | null;
-  itemCount: number;
-  totalValuePaise: number;
-  initiatedAt: string;
-  completedAt: string | null;
-  cancelledAt: string | null;
-  items?: StockTransferItemSummaryDto[];
-}
-
-export interface InventoryDashboardOverviewDto {
-  totalItems: number;
-  lowStockItemsCount: number;
-  outOfStockItemsCount: number;
-  totalValuationPaise: number;
-  wastageThisMonthPaise: number;
-  recentMovements: StockMovementSummaryDto[];
-}
-
-// ============================================================================
-// PHASE 9: RECIPES & FOOD COSTING TYPES
-// ============================================================================
-
-export enum StockDeductionStatus {
-  DEDUCTED = 'DEDUCTED',
-  REVERSED = 'REVERSED',
-}
-
-export interface RecipeItemDto {
-  id: string;
-  recipeId: string;
-  inventoryItemId: string | null;
-  inventoryItemName?: string | null;
-  inventoryItemSku?: string | null;
-  subRecipeId: string | null;
-  subRecipeName?: string | null;
-  quantity: number;
-  unit: InventoryUnit;
-  baseQuantity?: number;
-  baseUnit?: InventoryUnit;
-  wastePercentage: number;
-  effectiveBaseQuantity?: number;
-  unitCostPaise?: number;
-  lineCostPaise?: number;
-  costContributionPercentage?: number;
-  sortOrder: number;
-}
-
-export interface RecipeDto {
-  id: string;
-  tenantId: string;
-  outletId: string | null;
-  menuItemId: string | null;
-  menuItemName?: string | null;
-  categoryName?: string | null;
-  name: string;
-  description: string | null;
-  servingSize: string | null;
-  yieldServings: number;
-  prepInstructions: string | null;
-  version: number;
-  isActive: boolean;
-  isSubRecipe: boolean;
-  totalRecipeCostPaise: number;
-  costPerServingPaise: number;
-  sellingPricePaise: number;
-  grossProfitPaise: number;
-  foodCostPercentage: number;
-  grossMarginPercentage: number;
-  costHealthTier: 'OPTIMAL' | 'MODERATE' | 'HIGH' | 'CRITICAL';
-  items: RecipeItemDto[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface RecipeSummaryDto {
-  id: string;
-  tenantId: string;
-  outletId: string | null;
-  menuItemId: string | null;
-  menuItemName?: string | null;
-  categoryName?: string | null;
-  name: string;
-  yieldServings: number;
-  servingSize: string | null;
-  version: number;
-  isActive: boolean;
-  isSubRecipe: boolean;
-  ingredientCount: number;
-  costPerServingPaise: number;
-  sellingPricePaise: number;
-  grossProfitPaise: number;
-  foodCostPercentage: number;
-  grossMarginPercentage: number;
-  costHealthTier: 'OPTIMAL' | 'MODERATE' | 'HIGH' | 'CRITICAL';
-  updatedAt: string;
-}
-
-export interface RecipeHistoryDto {
-  id: string;
-  tenantId: string;
-  recipeId: string;
-  version: number;
-  snapshotJson: Record<string, unknown>;
-  totalCostPaise: number;
-  costPerServingPaise: number;
-  changedByName?: string | null;
-  reason: string | null;
-  createdAt: string;
-}
-
-export interface OrderConsumptionPreviewItemDto {
-  inventoryItemId: string;
-  itemName: string;
-  sku: string | null;
-  unit: InventoryUnit;
-  requiredQuantity: number;
-  currentStock: number;
-  stockAfterDeduction: number;
-  unitCostPaise: number;
-  totalCostPaise: number;
-  isSufficientStock: boolean;
-}
-
-export interface OrderConsumptionPreviewDto {
-  orderId: string;
-  kotNumber: number;
-  roundNumber: number;
-  orderSource: string;
-  status: string;
-  isAlreadyDeducted: boolean;
-  canDeduct: boolean;
-  totalCostPaise: number;
-  items: OrderConsumptionPreviewItemDto[];
-}
-
-export interface OrderStockDeductionSummaryDto {
-  id: string;
-  tenantId: string;
-  outletId: string;
-  orderId: string;
-  kotNumber?: number;
-  status: StockDeductionStatus;
-  totalCostPaise: number;
-  itemCount: number;
-  deductedByName?: string | null;
-  reversedByName?: string | null;
-  reversalReason?: string | null;
-  deductedAt: string;
-  reversedAt: string | null;
-}
-
-export interface RecipeDashboardOverviewDto {
-  totalRecipes: number;
-  totalMenuItems: number;
-  menuRecipeCoveragePercentage: number;
-  averageFoodCostPercentage: number;
-  totalSubRecipes: number;
-  highestCostRecipes: RecipeSummaryDto[];
-  lowMarginRecipes: RecipeSummaryDto[];
-  recentCostChanges: Array<{
-    recipeId: string;
-    recipeName: string;
-    previousCostPaise: number;
-    newCostPaise: number;
-    deltaPaise: number;
-    changedAt: string;
-  }>;
 }
 
 // ============================================================================

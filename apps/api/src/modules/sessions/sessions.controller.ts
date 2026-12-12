@@ -1,10 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   CloseSessionDto,
@@ -19,6 +21,7 @@ export class SessionsController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_READ)
   @Get(':id')
   getSessionSummary(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -29,6 +32,7 @@ export class SessionsController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post(':id/revoke-join-code')
   revokeJoinCode(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -38,6 +42,7 @@ export class SessionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Patch(':id/orders/:orderId/items')
   modifyOrderItems(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -50,6 +55,7 @@ export class SessionsController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post(':id/request-bill')
   lockSessionForCheckout(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -59,6 +65,7 @@ export class SessionsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post(':id/reopen')
   reopenSession(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -69,6 +76,7 @@ export class SessionsController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.BILLING_MANAGE)
   @Post(':id/settle')
   markSessionSettled(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -80,6 +88,7 @@ export class SessionsController {
 
   @AllowDuringLockOrSettlement()
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.ORDER_CREATE)
   @Post(':id/close')
   closeAndResetSession(
     @CurrentUser() principal: AuthenticatedPrincipal,

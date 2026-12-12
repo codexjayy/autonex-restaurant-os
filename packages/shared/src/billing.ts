@@ -239,7 +239,7 @@ export interface BillAuditEntryDto {
   action: string;
   entityType: string;
   entityId: string;
-  actorUserId: string;
+  actorUserId: string | null;
   actorRole: string;
   beforeJson: unknown | null;
   afterJson: unknown | null;
@@ -611,13 +611,19 @@ export function calculateItemSplitBills(
     roundOffEnabled = false,
   } = input;
 
-  if (splitCount < 2 || splitCount > 50) {
+  if (!Number.isInteger(splitCount) || splitCount < 2 || splitCount > 50) {
     throw new Error('splitCount must be between 2 and 50');
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error('At least one item assignment is required');
   }
 
   const billsItems: ItemSplitItemInput[][] = Array.from({ length: splitCount }, () => []);
   for (const it of items) {
-    if (it.billIndex < 0 || it.billIndex >= splitCount) {
+    if (!Number.isInteger(it.quantity) || it.quantity < 1) {
+      throw new Error(`Item ${it.orderItemId} quantity must be a positive integer`);
+    }
+    if (!Number.isInteger(it.billIndex) || it.billIndex < 0 || it.billIndex >= splitCount) {
       throw new Error(`Item ${it.orderItemId} assigned to invalid billIndex ${it.billIndex}`);
     }
     const bucket = billsItems[it.billIndex];

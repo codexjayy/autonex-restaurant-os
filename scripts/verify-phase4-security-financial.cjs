@@ -589,15 +589,7 @@ async function main() {
     `Status ${kitchenPayment.status}`,
   );
 
-  // Test 3.7: Kitchen staff blocked from recipe cost overview dashboard
-  const kitchenRecipeCost = await requestJson('GET', `${API_BASE}/recipes/dashboard`, null, {
-    Authorization: `Bearer ${kitchenToken}`,
-  });
-  assert(
-    kitchenRecipeCost.status === 403,
-    'KITCHEN role is blocked from recipe food cost & margins dashboard (HTTP 403)',
-    `Status ${kitchenRecipeCost.status}`,
-  );
+  // Test 3.7 (Recipes dashboard) removed in Step 8 / Step 9C Wave 1 cleanup.
 
   // Test 3.8: Cashier blocked from modifying outlet configuration
   const cashierPatchOutlet = await requestJson(

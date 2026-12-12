@@ -72,4 +72,9 @@ export class CreateRefundDto {
   @IsString()
   @Length(3, 200)
   reason!: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(4, 12)
+  managerPin?: string;
 }

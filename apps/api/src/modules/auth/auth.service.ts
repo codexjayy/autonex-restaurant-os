@@ -2,17 +2,20 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
   Optional,
   UnauthorizedException,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
   InvitationStatus as PrismaInvitationStatus,
+  Prisma,
   StaffRole as PrismaStaffRole,
   TenantStatus as PrismaTenantStatus,
 } from '@prisma/client';
@@ -43,6 +46,7 @@ import {
 } from '../../common/security/crypto.util';
 import { CreateStaffDto, UpdateStaffDto } from './dto/create-staff.dto';
 import { LoginDto } from './dto/login.dto';
+import { TablesService } from '../tables/tables.service';
 import {
   AcceptInvitationDto,
   CreateInvitationDto,
@@ -84,6 +88,9 @@ export class AuthService implements OnModuleInit {
     private readonly configService: ConfigService,
     private readonly tenantContext: TenantContextService,
     @Optional() private readonly onboardingJobs?: OnboardingJobsService,
+    @Optional()
+    @Inject(forwardRef(() => TablesService))
+    private readonly tablesService?: TablesService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -261,6 +268,8 @@ export class AuthService implements OnModuleInit {
     ipAddress?: string;
     userAgent?: string;
   }): Promise<TokenPair> {
+    const familyId = params.familyId ?? randomUUID();
+
     const payload: AccessJwtPayload = {
       sub: params.userId,
       tenantId: params.tenantId,
@@ -269,6 +278,7 @@ export class AuthService implements OnModuleInit {
       role: params.role,
       isSuperAdmin: params.isSuperAdmin,
       tenantStatus: params.tenantStatus,
+      familyId,
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -280,7 +290,6 @@ export class AuthService implements OnModuleInit {
     const tokenHash = sha256Hex(rawRefreshToken);
     const refreshDays = Number(this.configService.get<number>('JWT_REFRESH_TTL_DAYS') ?? 7);
     const expiresAt = new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000);
-    const familyId = params.familyId ?? randomUUID();
 
     await this.prisma.runAsSystemAdmin(async (db) => {
       await db.refreshToken.create({
@@ -434,6 +443,18 @@ export class AuthService implements OnModuleInit {
           });
         }
 
+        const defaultTableSeed = await this.tablesService?.seedDefaultTablesInTx(
+          tx as unknown as Prisma.TransactionClient,
+          {
+            tenantId: tenant.id,
+            outletId: outlet.id,
+            actorUserId: user.id,
+            actorRole: StaffRole.OWNER,
+            ipAddress,
+            enforceFullQuota: false,
+          },
+        );
+
         await tx.auditLog.create({
           data: {
             tenantId: tenant.id,
@@ -446,12 +467,13 @@ export class AuthService implements OnModuleInit {
               tenantName: tenant.name,
               outletName: outlet.name,
               status: tenant.status,
+              seededTables: defaultTableSeed?.createdCount ?? 0,
             },
             ipAddress,
           },
         });
 
-        return { tenant, outlet, user, membership };
+        return { tenant, outlet, user, membership, defaultTableSeed };
       });
     });
 
@@ -501,8 +523,10 @@ export class AuthService implements OnModuleInit {
         profileComplete: Boolean(result.outlet.address),
         adminApproved: false,
         menuConfigured: false,
-        tablesConfigured: false,
-        qrGenerated: false,
+        tablesConfigured: Boolean(
+          result.defaultTableSeed && result.defaultTableSeed.totalCount > 0,
+        ),
+        qrGenerated: Boolean(result.defaultTableSeed && result.defaultTableSeed.totalCount > 0),
         staffAdded: false,
       },
     };
@@ -803,7 +827,16 @@ export class AuthService implements OnModuleInit {
   }
 
   async setupInitialSuperAdmin(dto: SuperAdminSetupDto, meta?: RequestMeta) {
+    const nodeEnv = String(this.configService?.get<string>('NODE_ENV') ?? '')
+      .trim()
+      .toLowerCase();
     const configuredSetupToken = this.configService?.get<string>('SUPER_ADMIN_SETUP_TOKEN')?.trim();
+    if (nodeEnv === 'production' && !configuredSetupToken) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'SUPER_ADMIN_SETUP_TOKEN must be configured in production before initial setup.',
+      });
+    }
     if (configuredSetupToken) {
       if (!dto.setupToken || !safeEqualStrings(dto.setupToken.trim(), configuredSetupToken)) {
         throw new ForbiddenException({
@@ -1238,15 +1271,38 @@ export class AuthService implements OnModuleInit {
       });
     }
 
-    await this.prisma.runAsSystemAdmin(async (db) => {
+    const existingSession = await this.prisma.runAsSystemAdmin(async (db) => {
+      const session = await db.session?.findFirst?.({
+        where: { familyId: existing.familyId },
+        select: { outletId: true, revokedAt: true, expiresAt: true },
+      });
       await db.refreshToken.update({
         where: { id: existing.id },
         data: { revokedAt: new Date() },
       });
+      return session;
     });
 
+    if (
+      existingSession !== undefined &&
+      existingSession !== null &&
+      (existingSession.revokedAt !== null ||
+        (existingSession.expiresAt && existingSession.expiresAt <= new Date()))
+    ) {
+      throw new UnauthorizedException({
+        code: ErrorCode.UNAUTHORIZED,
+        message: 'Session has been revoked or expired. Please log in again.',
+      });
+    }
+
+    const sessionOutletId = existingSession?.outletId ?? null;
     const activeMembership = existing.tenantId
-      ? existing.user.memberships.find((m) => m.tenantId === existing.tenantId && !m.deletedAt)
+      ? existing.user.memberships.find(
+          (m) =>
+            m.tenantId === existing.tenantId &&
+            !m.deletedAt &&
+            (!sessionOutletId || m.outletId === sessionOutletId),
+        )
       : undefined;
 
     if (existing.tenantId && activeMembership?.tenant.status === PrismaTenantStatus.REJECTED) {
@@ -1522,6 +1578,8 @@ export class AuthService implements OnModuleInit {
       activeMembership.deletedAt ||
       !activeMembership.outlet ||
       activeMembership.outlet.deletedAt ||
+      (activeMembership.outlet.isActive === false &&
+        activeMembership.role !== PrismaStaffRole.OWNER) ||
       !activeMembership.tenant ||
       activeMembership.tenant.deletedAt
     ) {
@@ -1748,10 +1806,13 @@ export class AuthService implements OnModuleInit {
           message: 'Staff membership not found.',
         });
       }
-      if (principal.role === StaffRole.MANAGER && target.role === PrismaStaffRole.OWNER) {
+      if (
+        principal.role === StaffRole.MANAGER &&
+        (target.role === PrismaStaffRole.OWNER || target.role === PrismaStaffRole.MANAGER)
+      ) {
         throw new ForbiddenException({
           code: ErrorCode.FORBIDDEN,
-          message: 'Managers cannot modify Owner accounts.',
+          message: 'Managers cannot modify Owner or peer Manager accounts.',
         });
       }
       if (
@@ -1791,6 +1852,28 @@ export class AuthService implements OnModuleInit {
             : {}),
         },
       });
+
+      const roleChanged = Boolean(dto.role && updated.role !== target.role);
+      const deactivated = dto.isActive === false;
+      if (deactivated || roleChanged) {
+        const now = new Date();
+        await tx.refreshToken?.updateMany?.({
+          where: {
+            tenantId: principal.tenantId!,
+            userId: target.userId,
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+        await tx.session?.updateMany?.({
+          where: {
+            tenantId: principal.tenantId!,
+            userId: target.userId,
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+      }
 
       await tx.auditLog.create({
         data: {

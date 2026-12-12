@@ -595,4 +595,132 @@ describe('Table QR Security, Resolution & Bulk PDF (Phase 2)', () => {
       textSpy.mockRestore();
     }
   }, 15000);
+
+  it('initializes exact Table 1..Table 12 with unique QR tokens idempotently and adds only missing tables', async () => {
+    const { tablesService, mockTx } = createTablesHarness();
+    const storedTables: Array<{ id: string; tableNumber: string; isActive: boolean }> = [];
+    const createdQrUrls: string[] = [];
+
+    mockTx.restaurantTable.findMany.mockImplementation(async () => [...storedTables]);
+    (mockTx.restaurantTable as Record<string, unknown>).count = jest.fn(
+      async () => storedTables.filter((t) => t.isActive).length,
+    );
+    mockTx.restaurantTable.create.mockImplementation(
+      async ({ data }: { data: { tableNumber: string; isActive?: boolean } }) => {
+        const rec = {
+          id: `tbl-${storedTables.length + 1}`,
+          tableNumber: data.tableNumber,
+          label: null,
+          floorSection: null,
+          capacity: 4,
+          status: TableStatus.AVAILABLE,
+          isActive: data.isActive ?? true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        storedTables.push({
+          id: rec.id,
+          tableNumber: rec.tableNumber,
+          isActive: rec.isActive,
+        });
+        return rec;
+      },
+    );
+    mockTx.tableQrToken.create.mockImplementation(
+      async (args: { data: Record<string, unknown> }) => {
+        const token = decryptQrToken(String(args.data.tokenEnc), secret);
+        createdQrUrls.push(`${appUrl}/t/${token}`);
+        return {
+          id: `qr-${createdQrUrls.length}`,
+          createdAt: new Date(),
+          ...args.data,
+        };
+      },
+    );
+
+    // Empty outlet -> creates exactly Table 1 .. Table 12
+    const first = await tablesService.initializeDefaultTables(principal);
+    expect(first.status).toBe('INITIALIZED');
+    expect(first.createdCount).toBe(12);
+    expect(first.totalCount).toBe(12);
+    expect(first.tables.map((t) => t.tableNumber)).toEqual([
+      'Table 1',
+      'Table 2',
+      'Table 3',
+      'Table 4',
+      'Table 5',
+      'Table 6',
+      'Table 7',
+      'Table 8',
+      'Table 9',
+      'Table 10',
+      'Table 11',
+      'Table 12',
+    ]);
+    expect(new Set(createdQrUrls).size).toBe(12);
+
+    // Repeating initializeDefaultTables is strictly idempotent
+    const second = await tablesService.initializeDefaultTables(principal);
+    expect(second.status).toBe('ALREADY_COMPLETE');
+    expect(second.createdCount).toBe(0);
+    expect(second.totalCount).toBe(12);
+
+    // Partial outlet (5 tables exist) -> adds only the 7 missing tables cleanly
+    storedTables.length = 0;
+    for (let i = 1; i <= 5; i += 1) {
+      storedTables.push({ id: `pre-${i}`, tableNumber: `Table ${i}`, isActive: true });
+    }
+    const partial = await tablesService.initializeDefaultTables(principal);
+    expect(partial.status).toBe('INITIALIZED');
+    expect(partial.existingCount).toBe(5);
+    expect(partial.createdCount).toBe(7);
+    expect(partial.totalCount).toBe(12);
+    expect(partial.tables.map((t) => t.tableNumber)).toEqual([
+      'Table 6',
+      'Table 7',
+      'Table 8',
+      'Table 9',
+      'Table 10',
+      'Table 11',
+      'Table 12',
+    ]);
+
+    // Outlet with >12 existing tables -> adds 0 and does not delete extras
+    storedTables.push({ id: 'extra-13', tableNumber: 'VIP 1', isActive: true });
+    const over = await tablesService.initializeDefaultTables(principal);
+    expect(over.status).toBe('EXCEEDS_DEFAULT');
+    expect(over.createdCount).toBe(0);
+    expect(over.totalCount).toBe(13);
+    expect(mockTx.restaurantTable.delete).not.toHaveBeenCalled();
+  });
+
+  it('formats "Table N" without double "Table Table N" in single/bulk QR PDF output', async () => {
+    const { qrPdfService } = createTablesHarness();
+    const { default: PDFDocument } = await import('pdfkit');
+    const renderedTexts: string[] = [];
+    const originalText = PDFDocument.prototype.text;
+    const textSpy = jest.spyOn(PDFDocument.prototype, 'text').mockImplementation(function (
+      this: InstanceType<typeof PDFDocument>,
+      ...args: unknown[]
+    ) {
+      if (typeof args[0] === 'string') {
+        renderedTexts.push(args[0]);
+      }
+      return originalText.apply(this, args as Parameters<typeof originalText>);
+    });
+
+    try {
+      await qrPdfService.buildSingleTableQrPdf({
+        outletName: 'Ordino Bistro',
+        tableNumber: 'Table 1',
+        label: null,
+        qrVersion: 1,
+        qrUrl: `${appUrl}/t/${generateQrToken()}`,
+      });
+      expect(renderedTexts).toContain('Table 1');
+      expect(renderedTexts).not.toContain('Table Table 1');
+    } finally {
+      textSpy.mockRestore();
+    }
+  }, 15000);
 });

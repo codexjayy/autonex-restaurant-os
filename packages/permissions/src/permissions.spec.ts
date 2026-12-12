@@ -41,26 +41,3 @@ test('Phase 1 POS permissions (APPROVAL_MANAGE, TABLE_OPERATIONS, WASTE_MANAGE) 
   assert.equal(hasPermission(StaffRole.MANAGER, Permissions.WASTE_MANAGE), true);
   assert.equal(hasPermission(StaffRole.WAITER, Permissions.WASTE_MANAGE), false);
 });
-
-test('Phase 4B Communication permissions are properly mapped to roles', () => {
-  assert.equal(hasPermission(StaffRole.OWNER, Permissions.COMMUNICATION_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.COMMUNICATION_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.COMMUNICATION_MANAGE), false);
-
-  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.COMMUNICATION_SEND), true);
-  assert.equal(hasPermission(StaffRole.WAITER, Permissions.COMMUNICATION_SEND), false);
-});
-
-test('Phase 4C Reservation and Waitlist permissions are properly mapped to roles', () => {
-  // Owner and Manager have full reservation & waitlist permissions
-  assert.equal(hasPermission(StaffRole.OWNER, Permissions.RESERVATION_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.MANAGER, Permissions.RESERVATION_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.CASHIER, Permissions.RESERVATION_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.WAITER, Permissions.RESERVATION_MANAGE), false);
-
-  // Waiter can read reservations and manage waitlist
-  assert.equal(hasPermission(StaffRole.WAITER, Permissions.RESERVATION_READ), true);
-  assert.equal(hasPermission(StaffRole.WAITER, Permissions.WAITLIST_MANAGE), true);
-  assert.equal(hasPermission(StaffRole.KITCHEN, Permissions.RESERVATION_READ), false);
-  assert.equal(hasPermission(StaffRole.KITCHEN, Permissions.WAITLIST_READ), false);
-});

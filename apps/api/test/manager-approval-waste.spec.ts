@@ -161,22 +161,28 @@ describe('Phase 1 Core POS — Manager Approval, Role Discount Limits & Food Was
         loggedBy: { user: { name: 'Chef Suresh' } },
       };
 
-      const prismaMock = {
+      const prismaMock: any = {
+        menuItem: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'item-curry-1' }),
+        },
         foodWasteLog: {
           create: jest.fn().mockResolvedValue(createdWaste),
         },
         auditLog: {
           create: jest.fn().mockResolvedValue({ id: 'audit-waste-1' }),
         },
-      } as any;
+      };
+      prismaMock.runInTenantTx = jest.fn(async (fn: (tx: any) => Promise<any>) => fn(prismaMock));
 
       const service = new FoodWasteService(prismaMock, {} as any);
 
       const result = await service.logWaste({
         tenantId,
+        outletId,
+        userId: 'user-chef-1',
+        role: StaffRole.KITCHEN,
         staffMembershipId,
         dto: {
-          outletId,
           menuItemId: 'item-curry-1',
           quantity: 2,
           reason: 'Overcooked gravies batch spoiled',

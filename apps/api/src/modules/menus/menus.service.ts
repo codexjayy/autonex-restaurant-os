@@ -186,6 +186,7 @@ export class MenusService {
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
         include: {
           menuItems: {
+            where: { outletId: ctx.outletId },
             orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
             include: {
               modifierGroups: {
@@ -318,12 +319,28 @@ export class MenusService {
           },
         });
 
-        this.realtimeEvents?.emit({
-          type: 'menu.updated',
-          tenantId: ctx.tenantId,
-          outletId: ctx.outletId,
-          payload: { action: 'category.updated', categoryId: updated.id },
-        });
+        if (tx.outboxEvent?.create) {
+          await tx.outboxEvent.create({
+            data: {
+              tenantId: ctx.tenantId,
+              topic: 'menu.updated',
+              aggregateType: 'Category',
+              aggregateId: updated.id,
+              payloadJson: {
+                outletId: ctx.outletId,
+                action: 'category.updated',
+                categoryId: updated.id,
+              },
+            },
+          });
+        } else {
+          this.realtimeEvents?.emit({
+            type: 'menu.updated',
+            tenantId: ctx.tenantId,
+            outletId: ctx.outletId,
+            payload: { action: 'category.updated', categoryId: updated.id },
+          });
+        }
 
         return updated;
       } catch (err) {
@@ -670,12 +687,29 @@ export class MenusService {
         },
       });
 
-      this.realtimeEvents?.emit({
-        type: 'menu.updated',
-        tenantId: ctx.tenantId,
-        outletId: ctx.outletId,
-        payload: { action: 'item.updated', itemId: updated.id, inStock: updated.inStock },
-      });
+      if (tx.outboxEvent?.create) {
+        await tx.outboxEvent.create({
+          data: {
+            tenantId: ctx.tenantId,
+            topic: 'menu.updated',
+            aggregateType: 'MenuItem',
+            aggregateId: updated.id,
+            payloadJson: {
+              outletId: ctx.outletId,
+              action: 'item.updated',
+              itemId: updated.id,
+              inStock: updated.inStock,
+            },
+          },
+        });
+      } else {
+        this.realtimeEvents?.emit({
+          type: 'menu.updated',
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          payload: { action: 'item.updated', itemId: updated.id, inStock: updated.inStock },
+        });
+      }
 
       return updated;
     }, ctx.tenantId);
@@ -715,12 +749,29 @@ export class MenusService {
         },
       });
 
-      this.realtimeEvents?.emit({
-        type: 'menu.updated',
-        tenantId: ctx.tenantId,
-        outletId: ctx.outletId,
-        payload: { action: 'item.updated', itemId: updated.id, inStock: updated.inStock },
-      });
+      if (tx.outboxEvent?.create) {
+        await tx.outboxEvent.create({
+          data: {
+            tenantId: ctx.tenantId,
+            topic: 'menu.updated',
+            aggregateType: 'MenuItem',
+            aggregateId: updated.id,
+            payloadJson: {
+              outletId: ctx.outletId,
+              action: 'item.updated',
+              itemId: updated.id,
+              inStock: updated.inStock,
+            },
+          },
+        });
+      } else {
+        this.realtimeEvents?.emit({
+          type: 'menu.updated',
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          payload: { action: 'item.updated', itemId: updated.id, inStock: updated.inStock },
+        });
+      }
 
       return updated;
     }, ctx.tenantId);
@@ -768,17 +819,35 @@ export class MenusService {
         },
       });
 
-      this.realtimeEvents?.emit({
-        type: 'menu.updated',
-        tenantId: ctx.tenantId,
-        outletId: ctx.outletId,
-        payload: {
-          action: 'modifierOption.updated',
-          itemId: option.modifierGroup?.menuItemId,
-          optionId: updated.id,
-          inStock: updated.inStock,
-        },
-      });
+      if (tx.outboxEvent?.create) {
+        await tx.outboxEvent.create({
+          data: {
+            tenantId: ctx.tenantId,
+            topic: 'menu.updated',
+            aggregateType: 'ModifierOption',
+            aggregateId: updated.id,
+            payloadJson: {
+              outletId: ctx.outletId,
+              action: 'modifierOption.updated',
+              itemId: option.modifierGroup?.menuItemId ?? null,
+              optionId: updated.id,
+              inStock: updated.inStock,
+            },
+          },
+        });
+      } else {
+        this.realtimeEvents?.emit({
+          type: 'menu.updated',
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          payload: {
+            action: 'modifierOption.updated',
+            itemId: option.modifierGroup?.menuItemId,
+            optionId: updated.id,
+            inStock: updated.inStock,
+          },
+        });
+      }
 
       return updated;
     }, ctx.tenantId);

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 
 export interface BillItemLine {
   id: string;
+  orderItemId?: string | null;
   name: string;
   quantity: number;
   unitPricePaise: number;
@@ -80,7 +81,7 @@ export function SplitBillDialog({
       setError(null);
       const assignments = items.map((it) => ({
         billIndex: itemAssignments[it.id] ?? 0,
-        orderItemId: it.id,
+        orderItemId: it.orderItemId ?? it.id,
         quantity: it.quantity,
       }));
       await onItemSplit(itemSplitCount, assignments);

@@ -1,11 +1,15 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { RedisHealthService } from '../../common/queue/redis-health.service';
 import { verifySecret } from '../../common/security/crypto.util';
 import { ManagerApprovalAction, StaffRole as PrismaStaffRole } from '@prisma/client';
 import {
@@ -22,14 +26,22 @@ export interface AuthorizeActionParams {
   managerPin: string;
   reason: string;
   requestedByMembershipId?: string;
+  allowedApproverRoles?: PrismaStaffRole[];
   metadata?: Record<string, unknown>;
 }
+
+const MAX_OUTLET_PIN_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class ManagerApprovalService {
   private readonly logger = new Logger(ManagerApprovalService.name);
+  private readonly failedOutletAttempts = new Map<string, { count: number; lockedUntil: number }>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redisHealth?: RedisHealthService,
+  ) {}
 
   /**
    * Verifies that the provided PIN belongs to an active MANAGER or OWNER in the outlet.
@@ -50,6 +62,7 @@ export class ManagerApprovalService {
       managerPin,
       reason,
       requestedByMembershipId,
+      allowedApproverRoles = [PrismaStaffRole.MANAGER, PrismaStaffRole.OWNER],
       metadata,
     } = params;
 
@@ -60,14 +73,31 @@ export class ManagerApprovalService {
       });
     }
 
-    // Find all active managers and owners for this outlet
+    const redisLockKey = `ordino:lock:pin:${outletId}`;
+    const redisLookup = this.redisHealth
+      ? await this.redisHealth.getLockoutState(redisLockKey)
+      : { handledByRedis: false, state: null };
+    const attemptState = redisLookup.handledByRedis
+      ? redisLookup.state
+      : this.failedOutletAttempts.get(outletId);
+    if (attemptState && attemptState.lockedUntil > Date.now()) {
+      throw new HttpException(
+        {
+          code: ErrorCode.FORBIDDEN,
+          message: 'Too many failed manager PIN attempts. Please wait 15 minutes before retrying.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // Find all eligible active approvers for this outlet
     const eligibleManagers = await this.prisma.runAsSystemAdmin((db) =>
       db.membership.findMany({
         where: {
           tenantId,
           outletId,
           isActive: true,
-          role: { in: [PrismaStaffRole.MANAGER, PrismaStaffRole.OWNER] },
+          role: { in: allowedApproverRoles },
         },
         include: { user: true },
       }),
@@ -92,6 +122,26 @@ export class ManagerApprovalService {
     }
 
     if (!matchingManager) {
+      const priorCount =
+        attemptState && (attemptState.lockedUntil === 0 || attemptState.lockedUntil > Date.now())
+          ? attemptState.count
+          : 0;
+      const nextCount = priorCount + 1;
+      const nextLockedUntil =
+        nextCount >= MAX_OUTLET_PIN_ATTEMPTS ? Date.now() + PIN_LOCKOUT_MS : 0;
+      if (redisLookup.handledByRedis && this.redisHealth) {
+        await this.redisHealth.setLockoutState(
+          redisLockKey,
+          nextCount,
+          nextLockedUntil,
+          PIN_LOCKOUT_MS,
+        );
+      } else {
+        this.failedOutletAttempts.set(outletId, {
+          count: nextCount,
+          lockedUntil: nextLockedUntil,
+        });
+      }
       this.logger.warn(
         `Failed manager authorization attempt for action=${actionType} outlet=${outletId}`,
       );
@@ -99,6 +149,12 @@ export class ManagerApprovalService {
         code: ErrorCode.INVALID_CREDENTIALS,
         message: 'Invalid manager PIN. Action denied.',
       });
+    }
+
+    if (redisLookup.handledByRedis && this.redisHealth) {
+      await this.redisHealth.clearLockoutState(redisLockKey);
+    } else {
+      this.failedOutletAttempts.delete(outletId);
     }
 
     // Record immutable approval log
@@ -145,11 +201,23 @@ export class ManagerApprovalService {
     const { tenantId, outletId, actorRole, discountPercent, managerPin, requestedByMembershipId } =
       params;
 
-    // Fetch outlet discount limits
-    const settings = await this.prisma.outletSettings.findUnique({
-      where: { outletId },
-      select: { maxCashierDiscountPercent: true, maxManagerDiscountPercent: true },
-    });
+    // Fetch outlet discount limits within tenant context (FORCE RLS safe)
+    const prismaWithTenantTx = this.prisma as unknown as {
+      runInTenantTx?: <T>(fn: (tx: PrismaService) => Promise<T>, tid: string) => Promise<T>;
+    };
+    const settings = prismaWithTenantTx.runInTenantTx
+      ? await prismaWithTenantTx.runInTenantTx(
+          (tx) =>
+            tx.outletSettings.findUnique({
+              where: { outletId },
+              select: { maxCashierDiscountPercent: true, maxManagerDiscountPercent: true },
+            }),
+          tenantId,
+        )
+      : await this.prisma.outletSettings.findUnique({
+          where: { outletId },
+          select: { maxCashierDiscountPercent: true, maxManagerDiscountPercent: true },
+        });
 
     const config: DiscountLimitConfig = {
       cashierMaxPercent: settings?.maxCashierDiscountPercent ?? 5,
@@ -161,7 +229,7 @@ export class ManagerApprovalService {
       return auth;
     }
 
-    // Requires manager authorization
+    // Requires manager or owner authorization depending on actor role
     if (!managerPin) {
       throw new ForbiddenException({
         code: ErrorCode.FORBIDDEN,
@@ -171,6 +239,11 @@ export class ManagerApprovalService {
       });
     }
 
+    const approverRoles =
+      actorRole === 'MANAGER'
+        ? [PrismaStaffRole.OWNER]
+        : [PrismaStaffRole.MANAGER, PrismaStaffRole.OWNER];
+
     const approval = await this.authorizeAction({
       tenantId,
       outletId,
@@ -178,6 +251,7 @@ export class ManagerApprovalService {
       managerPin,
       reason: `Authorized ${discountPercent}% discount (exceeded ${actorRole} limit)`,
       requestedByMembershipId,
+      allowedApproverRoles: approverRoles,
       metadata: { requestedPercent: discountPercent, actorRole },
     });
 

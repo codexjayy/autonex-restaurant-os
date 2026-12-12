@@ -1,9 +1,11 @@
+import { Permissions } from '@autonex/permissions';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { StaffRole } from '@autonex/shared';
 import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CustomersService } from './customers.service';
 import {
@@ -26,6 +28,7 @@ export class CustomersController {
   // ==========================================================================
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Post()
   findOrCreateCustomer(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -35,6 +38,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get()
   listCustomers(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -44,6 +48,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get('metrics')
   getDashboardMetrics(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -53,6 +58,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get(':id')
   getCustomerProfile(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -62,6 +68,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.CUSTOMER_MANAGE)
   @Patch(':id')
   updateCustomerProfile(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -72,6 +79,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.CUSTOMER_MANAGE)
   @Patch(':id/consent')
   updateCustomerConsent(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -86,6 +94,7 @@ export class CustomersController {
   // ==========================================================================
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get(':id/orders')
   getCustomerOrderHistory(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -95,6 +104,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get(':id/orders/:billId/repeat')
   getCustomerRepeatOrderItems(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -109,12 +119,14 @@ export class CustomersController {
   // ==========================================================================
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.LOYALTY_READ)
   @Get('loyalty/config')
   getLoyaltyConfig(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.customersService.getLoyaltyConfig(principal);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.LOYALTY_MANAGE)
   @Patch('loyalty/config')
   updateLoyaltyConfig(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -124,6 +136,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.LOYALTY_READ)
   @Get(':id/loyalty/ledger')
   getLoyaltyLedger(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -133,6 +146,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.LOYALTY_MANAGE)
   @Post(':id/loyalty/adjust')
   adjustLoyaltyPoints(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -147,12 +161,14 @@ export class CustomersController {
   // ==========================================================================
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.CUSTOMER_MANAGE)
   @Post('coupons')
   createCoupon(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: CreateCouponDto) {
     return this.customersService.createCoupon(principal, dto);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Get('coupons/list')
   listCoupons(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -162,6 +178,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.CUSTOMER_MANAGE)
   @Patch('coupons/:id')
   updateCoupon(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -172,6 +189,7 @@ export class CustomersController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.CUSTOMER_READ)
   @Post('coupons/validate')
   validateCoupon(@CurrentUser() principal: AuthenticatedPrincipal, @Body() dto: ValidateCouponDto) {
     return this.customersService.validateCoupon(principal, dto);
@@ -182,12 +200,14 @@ export class CustomersController {
   // ==========================================================================
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.FEEDBACK_READ)
   @Get('feedback/list')
   listFeedback(@CurrentUser() principal: AuthenticatedPrincipal, @Query() query: FeedbackQueryDto) {
     return this.customersService.listFeedback(principal, query);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER)
+  @RequirePermissions(Permissions.FEEDBACK_READ)
   @Get('feedback/summary')
   getFeedbackSummary(
     @CurrentUser() principal: AuthenticatedPrincipal,

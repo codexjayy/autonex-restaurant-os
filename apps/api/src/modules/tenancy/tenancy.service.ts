@@ -6,7 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { ErrorCode, TenantStatus } from '@autonex/shared';
+import { ErrorCode, StaffRole, TenantStatus } from '@autonex/shared';
 import {
   BillStatus as PrismaBillStatus,
   DiningSessionStatus as PrismaDiningSessionStatus,
@@ -21,6 +21,7 @@ import { TenantContextService } from '../../common/context/tenant-context.servic
 import { AuthenticatedPrincipal } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { RealtimeEventsService } from '../../common/realtime/realtime-events.service';
+import { TablesService } from '../tables/tables.service';
 import { CreateOutletDto, UpdateTenantDto } from './dto/milestone1-tenancy.dto';
 import { UpdateOutletDto } from './dto/update-outlet.dto';
 
@@ -30,6 +31,7 @@ export class TenancyService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
+    @Optional() private readonly tablesService?: TablesService,
   ) {}
 
   async getOutletProfile(principal: AuthenticatedPrincipal) {
@@ -469,6 +471,15 @@ export class TenancyService {
         },
       });
 
+      await this.tablesService?.seedDefaultTablesInTx(tx, {
+        tenantId: principal.tenantId!,
+        outletId: outlet.id,
+        actorUserId: principal.userId,
+        actorRole: principal.role,
+        ipAddress,
+        enforceFullQuota: false,
+      });
+
       await tx.auditLog.create({
         data: {
           tenantId: principal.tenantId!,
@@ -528,6 +539,20 @@ export class TenancyService {
         message: 'Tenant context required.',
       });
     }
+    if (principal.role !== StaffRole.OWNER) {
+      if (principal.outletId && principal.outletId !== outletId) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Managers can only update their assigned outlet.',
+        });
+      }
+      if (dto.isActive === false) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Only restaurant Owners can deactivate an outlet.',
+        });
+      }
+    }
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
     return this.prisma.runInTenantTx(async (tx) => {
@@ -539,6 +564,25 @@ export class TenancyService {
           code: ErrorCode.NOT_FOUND,
           message: 'Outlet not found.',
         });
+      }
+      if (principal.role !== StaffRole.OWNER && tx.membership?.findFirst) {
+        const managerMembership = await tx.membership.findFirst({
+          where: {
+            tenantId: principal.tenantId,
+            outletId: existing.id,
+            userId: principal.userId,
+            role: PrismaStaffRole.MANAGER,
+            isActive: true,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!managerMembership) {
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: 'Managers can only update outlets where they hold an active Manager role.',
+          });
+        }
       }
 
       const updated = await tx.outlet.update({
@@ -875,6 +919,7 @@ export class TenancyService {
           where: {
             outletId: principal.outletId,
             tenantId: principal.tenantId,
+            parentBillId: null,
             createdAt: { gte: todayStart },
             status: { in: [PrismaBillStatus.PAID, PrismaBillStatus.PARTIALLY_PAID] },
           },

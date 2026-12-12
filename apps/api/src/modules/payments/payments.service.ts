@@ -1,17 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { BillStatus, computeBillPaymentProgress, ErrorCode, StaffRole } from '@autonex/shared';
+import {
+  BillStatus,
+  computeBillPaymentProgress,
+  ErrorCode,
+  ManagerApprovalAction,
+  StaffRole,
+} from '@autonex/shared';
 import {
   BillStatus as PrismaBillStatus,
-  CashDrawerStatus as PrismaCashDrawerStatus,
-  CashMovementType as PrismaCashMovementType,
   DiningSessionStatus as PrismaDiningSessionStatus,
   GuestJoinStatus as PrismaGuestJoinStatus,
   KitchenStatus as PrismaKitchenStatus,
@@ -22,6 +29,7 @@ import {
   PaymentStatus as PrismaPaymentStatus,
   Prisma,
   RefundStatus as PrismaRefundStatus,
+  SplitType as PrismaSplitType,
   TableStatus as PrismaTableStatus,
   WebhookStatus as PrismaWebhookStatus,
 } from '@prisma/client';
@@ -32,9 +40,9 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { sha256Hex } from '../../common/security/crypto.util';
+import { ManagerApprovalService } from '../auth/manager-approval.service';
 import { BillingService } from '../billing/billing.service';
 import { TablesService } from '../tables/tables.service';
-import { CustomersService } from '../customers/customers.service';
 import {
   CreateRazorpayOrderDto,
   CreateRefundDto,
@@ -54,14 +62,35 @@ const PAYMENT_STAFF_ROLES = new Set<string>([
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly tablesService: TablesService,
     private readonly billingService: BillingService,
     private readonly razorpayClient: RazorpayClientService,
-    private readonly customersService?: CustomersService,
+    @Optional() private readonly managerApproval?: ManagerApprovalService,
   ) {}
+
+  private async lockBillRow(tx: Prisma.TransactionClient, billId: string): Promise<void> {
+    const queryRaw = (tx as unknown as { $queryRaw?: unknown }).$queryRaw;
+    if (typeof queryRaw === 'function') {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM bills WHERE id = ${billId}::uuid FOR UPDATE`);
+    }
+  }
+
+  private async lockAttemptAndBillRows(
+    tx: Prisma.TransactionClient,
+    attemptId: string,
+  ): Promise<void> {
+    const queryRaw = (tx as unknown as { $queryRaw?: unknown }).$queryRaw;
+    if (typeof queryRaw === 'function') {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT b.id FROM bills b INNER JOIN payment_attempts pa ON pa.bill_id = b.id WHERE pa.id = ${attemptId}::uuid FOR UPDATE`,
+      );
+    }
+  }
 
   private assertIdempotencyKey(rawKey?: string): string {
     const key = rawKey?.trim();
@@ -115,11 +144,14 @@ export class PaymentsService {
       gatewayPaymentId?: string;
       receiptRef?: string;
       confirmedByMembershipId?: string | null;
-      actorUserId: string;
+      actorUserId: string | null;
       actorRole: string;
+      actorGuestId?: string | null;
       ipAddress: string | null;
     },
   ) {
+    await this.lockAttemptAndBillRows(tx, params.attemptId);
+
     const attempt = await tx.paymentAttempt.findFirst({
       where: { id: params.attemptId },
       include: {
@@ -236,56 +268,6 @@ export class PaymentsService {
       },
     });
 
-    if (
-      updatedAttempt.method === PrismaPaymentMethod.CASH &&
-      updatedAttempt.drawerSessionId &&
-      tx.cashMovement?.upsert
-    ) {
-      let recorderMembershipId = params.confirmedByMembershipId;
-      if (!recorderMembershipId) {
-        const mem = await tx.membership.findFirst({
-          where: {
-            tenantId: params.tenantId,
-            outletId: params.outletId,
-            userId: params.actorUserId,
-          },
-          select: { id: true },
-        });
-        recorderMembershipId = mem?.id ?? null;
-      }
-      if (!recorderMembershipId) {
-        const drawerSession = await tx.cashDrawerSession.findUnique({
-          where: { id: updatedAttempt.drawerSessionId },
-          select: { openedByMembershipId: true },
-        });
-        recorderMembershipId = drawerSession?.openedByMembershipId ?? null;
-      }
-
-      if (recorderMembershipId) {
-        await tx.cashMovement.upsert({
-          where: {
-            drawerSessionId_paymentAttemptId: {
-              drawerSessionId: updatedAttempt.drawerSessionId,
-              paymentAttemptId: updatedAttempt.id,
-            },
-          },
-          create: {
-            tenantId: params.tenantId,
-            outletId: params.outletId,
-            drawerSessionId: updatedAttempt.drawerSessionId,
-            membershipId: recorderMembershipId,
-            movementType: PrismaCashMovementType.SALE,
-            amountPaise: allocatedPaise,
-            paymentAttemptId: updatedAttempt.id,
-            reason: `Cash Sale (Bill ${bill.billNumber || bill.id.slice(0, 8)})`,
-          },
-          update: {
-            amountPaise: allocatedPaise,
-          },
-        });
-      }
-    }
-
     const nextPaidPaise = bill.paidPaise + allocatedPaise;
     const progress = computeBillPaymentProgress({
       totalPaise: bill.totalPaise,
@@ -302,23 +284,69 @@ export class PaymentsService {
       },
     });
 
-    if (progress.status === BillStatus.PAID && this.customersService) {
-      await this.customersService.processBillLoyaltyAndCouponOnSettlement(
-        tx,
-        bill.tenantId,
-        bill.id,
-      );
+    let parentSettledFromSplit = false;
+    let splitSiblingBillIds: string[] = [];
+
+    if (bill.parentBillId && tx.bill?.findFirst && tx.bill?.findMany) {
+      await this.lockBillRow(tx, bill.parentBillId);
+      const [parentBill, siblings] = await Promise.all([
+        tx.bill.findFirst({ where: { id: bill.parentBillId } }),
+        tx.bill.findMany({
+          where: {
+            parentBillId: bill.parentBillId,
+            status: { not: PrismaBillStatus.VOID },
+          },
+          select: { id: true, paidPaise: true, refundedPaise: true, status: true },
+        }),
+      ]);
+
+      if (parentBill && siblings.length > 0) {
+        splitSiblingBillIds = siblings.map((s) => s.id);
+        const aggregatedPaidPaise = siblings.reduce(
+          (sum, c) => sum + (c.id === bill.id ? nextPaidPaise : c.paidPaise),
+          0,
+        );
+        const aggregatedRefundedPaise = siblings.reduce((sum, c) => sum + c.refundedPaise, 0);
+        const allChildrenPaid = siblings.every((c) =>
+          c.id === bill.id
+            ? progress.status === BillStatus.PAID
+            : c.status === PrismaBillStatus.PAID,
+        );
+        const parentProgress = computeBillPaymentProgress({
+          totalPaise: parentBill.totalPaise,
+          succeededAllocatedPaise: aggregatedPaidPaise,
+          refundedPaise: aggregatedRefundedPaise,
+        });
+        const nextParentStatus = allChildrenPaid
+          ? PrismaBillStatus.PAID
+          : (parentProgress.status as unknown as PrismaBillStatus);
+        parentSettledFromSplit = allChildrenPaid;
+
+        await tx.bill.update({
+          where: { id: parentBill.id },
+          data: {
+            paidPaise: Math.min(parentBill.totalPaise, aggregatedPaidPaise),
+            refundedPaise: aggregatedRefundedPaise,
+            status: nextParentStatus,
+            paidAt: allChildrenPaid ? (parentBill.paidAt ?? now) : null,
+          },
+        });
+      }
     }
 
-    if (
-      progress.status === BillStatus.PAID &&
-      bill.session.status !== PrismaDiningSessionStatus.CLOSED
-    ) {
+    const billGroupSettled = bill.parentBillId
+      ? parentSettledFromSplit
+      : progress.status === BillStatus.PAID;
+
+    if (billGroupSettled && bill.session.status !== PrismaDiningSessionStatus.CLOSED) {
       let unbilledActiveItemsCount = 0;
       if (tx.orderItem?.count) {
+        const coveredBillIds = bill.parentBillId
+          ? [bill.parentBillId, ...splitSiblingBillIds]
+          : [bill.id];
         const billedItemIds = await tx.billLine
           ?.findMany?.({
-            where: { billId: bill.id, orderItemId: { not: null } },
+            where: { billId: { in: coveredBillIds }, orderItemId: { not: null } },
             select: { orderItemId: true },
           })
           .then((rows) => rows.map((r) => r.orderItemId).filter((id): id is string => Boolean(id)))
@@ -427,8 +455,9 @@ export class PaymentsService {
       outletId: string;
       attemptId: string;
       failureReason: string;
-      actorUserId: string;
+      actorUserId: string | null;
       actorRole: string;
+      actorGuestId?: string | null;
       ipAddress: string | null;
     },
   ) {
@@ -506,6 +535,8 @@ export class PaymentsService {
 
     try {
       const txResult = await this.prisma.runInTenantTx(async (tx) => {
+        await this.lockBillRow(tx, billId);
+
         const existingIdem = await tx.paymentAttempt.findFirst({
           where: { idempotencyKey },
         });
@@ -538,6 +569,18 @@ export class PaymentsService {
             message: 'Cannot accept payment on a voided bill.',
           });
         }
+        if (bill.splitType !== PrismaSplitType.NONE && !bill.parentBillId && tx.bill?.count) {
+          const activeChildren = await tx.bill.count({
+            where: { parentBillId: bill.id, status: { not: PrismaBillStatus.VOID } },
+          });
+          if (activeChildren > 0) {
+            throw new ConflictException({
+              code: ErrorCode.CONFLICT,
+              message:
+                'This bill has been split into sub-bills. Collect payments on the individual child shares.',
+            });
+          }
+        }
 
         const netPaid = Math.max(0, bill.paidPaise - bill.refundedPaise);
         const duePaise = Math.max(0, bill.totalPaise - netPaid);
@@ -556,27 +599,6 @@ export class PaymentsService {
           });
         }
 
-        let activeDrawerSessionId: string | null = null;
-        if (dto.method === PrismaPaymentMethod.CASH && tx.cashDrawerSession?.findFirst) {
-          const activeDrawer = await tx.cashDrawerSession.findFirst({
-            where: {
-              tenantId: ctx.tenantId,
-              outletId: ctx.outletId,
-              status: PrismaCashDrawerStatus.OPEN,
-            },
-            select: { id: true },
-          });
-
-          if (!activeDrawer) {
-            throw new ConflictException({
-              code: ErrorCode.NO_ACTIVE_DRAWER_SESSION,
-              message:
-                'Cannot accept cash payment: No cash drawer session is currently open for this outlet. Please open a cash drawer shift first.',
-            });
-          }
-          activeDrawerSessionId = activeDrawer.id;
-        }
-
         const created = await tx.paymentAttempt.create({
           data: {
             tenantId: ctx.tenantId,
@@ -588,7 +610,7 @@ export class PaymentsService {
             status: PrismaPaymentStatus.INITIATED,
             idempotencyKey,
             receiptRef: dto.receiptRef?.trim() || null,
-            drawerSessionId: activeDrawerSessionId,
+            drawerSessionId: null,
           },
         });
 
@@ -631,10 +653,13 @@ export class PaymentsService {
     billId: string;
     requestedAmountPaise?: number;
     idempotencyKey: string;
-    actorUserId: string;
+    actorUserId: string | null;
     actorRole: string;
+    actorGuestId?: string | null;
   }) {
     const precheck = await this.prisma.runInTenantTx(async (tx) => {
+      await this.lockBillRow(tx, params.billId);
+
       const existing = await tx.paymentAttempt.findFirst({
         where: { idempotencyKey: params.idempotencyKey },
       });
@@ -662,6 +687,18 @@ export class PaymentsService {
           code: ErrorCode.BILL_VOIDED,
           message: 'Voided bill cannot accept online payments.',
         });
+      }
+      if (bill.splitType !== PrismaSplitType.NONE && !bill.parentBillId && tx.bill?.count) {
+        const activeChildren = await tx.bill.count({
+          where: { parentBillId: bill.id, status: { not: PrismaBillStatus.VOID } },
+        });
+        if (activeChildren > 0) {
+          throw new ConflictException({
+            code: ErrorCode.CONFLICT,
+            message:
+              'This bill has been split into sub-bills. Collect payments on the individual child shares.',
+          });
+        }
       }
 
       const duePaise = Math.max(
@@ -884,17 +921,20 @@ export class PaymentsService {
       billId: ctx.billId,
       requestedAmountPaise: dto.amountPaise,
       idempotencyKey,
-      actorUserId: ctx.guestId,
+      actorUserId: null,
       actorRole: 'GUEST',
+      actorGuestId: ctx.guestId,
     });
   }
 
   private async verifyGatewayCheckoutInternal(params: {
     tenantId: string;
     outletId: string;
+    expectedBillId?: string;
     dto: VerifyRazorpayPaymentDto;
-    actorUserId: string;
+    actorUserId: string | null;
     actorRole: string;
+    actorGuestId?: string | null;
     confirmedByMembershipId?: string | null;
   }) {
     const sigOk = this.razorpayClient.verifyCheckoutSignature(
@@ -914,6 +954,7 @@ export class PaymentsService {
         where: {
           gatewayOrderId: params.dto.razorpayOrderId,
           outletId: params.outletId,
+          ...(params.expectedBillId ? { billId: params.expectedBillId } : {}),
         },
       });
       if (!attempt) {
@@ -932,6 +973,7 @@ export class PaymentsService {
         confirmedByMembershipId: params.confirmedByMembershipId ?? null,
         actorUserId: params.actorUserId,
         actorRole: params.actorRole,
+        actorGuestId: params.actorGuestId ?? null,
         ipAddress: null,
       });
     }, params.tenantId);
@@ -958,9 +1000,11 @@ export class PaymentsService {
     return this.verifyGatewayCheckoutInternal({
       tenantId: ctx.tenantId,
       outletId: ctx.outletId,
+      expectedBillId: ctx.billId,
       dto,
-      actorUserId: ctx.guestId,
+      actorUserId: null,
       actorRole: 'GUEST',
+      actorGuestId: ctx.guestId,
       confirmedByMembershipId: null,
     });
   }
@@ -986,8 +1030,9 @@ export class PaymentsService {
         outletId: ctx.outletId,
         attemptId: attempt.id,
         failureReason: dto.reason?.trim() || 'Customer cancelled or payment declined',
-        actorUserId: ctx.guestId,
+        actorUserId: null,
         actorRole: 'GUEST',
+        actorGuestId: ctx.guestId,
         ipAddress: null,
       });
     }, ctx.tenantId);
@@ -1049,8 +1094,16 @@ export class PaymentsService {
       (typeof paymentEntity?.order_id === 'string' && paymentEntity.order_id) ||
       (typeof orderEntity?.id === 'string' && orderEntity.id) ||
       null;
-    const gatewayPaymentId = typeof paymentEntity?.id === 'string' ? paymentEntity.id : null;
+    const gatewayPaymentId =
+      (typeof paymentEntity?.id === 'string' && paymentEntity.id) ||
+      (typeof refundEntity?.payment_id === 'string' && refundEntity.payment_id) ||
+      null;
     const gatewayRefundId = typeof refundEntity?.id === 'string' ? refundEntity.id : null;
+    const refundNotesRaw = refundEntity?.notes as Record<string, unknown> | undefined;
+    const webhookRefundIdNote =
+      typeof refundNotesRaw?.refundId === 'string' ? refundNotesRaw.refundId : null;
+    const webhookRefundIdempotencyNote =
+      typeof refundNotesRaw?.idempotencyKey === 'string' ? refundNotesRaw.idempotencyKey : null;
 
     const providerEventId =
       params.eventIdHeader?.trim() ||
@@ -1152,7 +1205,7 @@ export class PaymentsService {
           gatewayPaymentId: gatewayPaymentId ?? undefined,
           receiptRef: gatewayPaymentId ?? gatewayOrderId ?? undefined,
           confirmedByMembershipId: null,
-          actorUserId: attempt.tenantId,
+          actorUserId: null,
           actorRole: 'WEBHOOK',
           ipAddress: null,
         });
@@ -1168,18 +1221,58 @@ export class PaymentsService {
           outletId: attempt.outletId,
           attemptId: attempt.id,
           failureReason,
-          actorUserId: attempt.tenantId,
+          actorUserId: null,
           actorRole: 'WEBHOOK',
           ipAddress: null,
         });
-      } else if (eventType === 'refund.processed' && gatewayRefundId) {
+      } else if (
+        eventType === 'refund.processed' &&
+        (gatewayRefundId || webhookRefundIdNote || webhookRefundIdempotencyNote)
+      ) {
         const refundRow = await tx.refund.findFirst({
-          where: { gatewayRefundId },
+          where: {
+            OR: [
+              ...(gatewayRefundId ? [{ gatewayRefundId }] : []),
+              ...(webhookRefundIdNote ? [{ id: webhookRefundIdNote }] : []),
+              ...(webhookRefundIdempotencyNote
+                ? [{ idempotencyKey: webhookRefundIdempotencyNote }]
+                : []),
+            ],
+          },
         });
-        if (refundRow && refundRow.status !== PrismaRefundStatus.SUCCEEDED) {
+        if (refundRow && refundRow.status === PrismaRefundStatus.PENDING) {
+          await this.completePendingGatewayRefundTx(tx, {
+            refundId: refundRow.id,
+            gatewayRefundId: gatewayRefundId ?? refundRow.gatewayRefundId ?? null,
+            tenantId: attempt.tenantId,
+            actorUserId: null,
+            actorRole: 'WEBHOOK',
+            ipAddress: null,
+          });
+        }
+      } else if (
+        eventType === 'refund.failed' &&
+        (gatewayRefundId || webhookRefundIdNote || webhookRefundIdempotencyNote)
+      ) {
+        const refundRow = await tx.refund.findFirst({
+          where: {
+            OR: [
+              ...(gatewayRefundId ? [{ gatewayRefundId }] : []),
+              ...(webhookRefundIdNote ? [{ id: webhookRefundIdNote }] : []),
+              ...(webhookRefundIdempotencyNote
+                ? [{ idempotencyKey: webhookRefundIdempotencyNote }]
+                : []),
+            ],
+          },
+        });
+        if (refundRow && refundRow.status === PrismaRefundStatus.PENDING) {
           await tx.refund.update({
             where: { id: refundRow.id },
-            data: { status: PrismaRefundStatus.SUCCEEDED, processedAt: new Date() },
+            data: {
+              status: PrismaRefundStatus.FAILED,
+              ...(gatewayRefundId && !refundRow.gatewayRefundId ? { gatewayRefundId } : {}),
+              processedAt: new Date(),
+            },
           });
         }
       } else {
@@ -1201,7 +1294,12 @@ export class PaymentsService {
     return { received: true, status: finalWebhookStatus };
   }
 
-  async issueRefund(principal: AuthenticatedPrincipal, billId: string, dto: CreateRefundDto) {
+  async issueRefund(
+    principal: AuthenticatedPrincipal,
+    billId: string,
+    dto: CreateRefundDto,
+    rawIdempotencyKey?: string,
+  ) {
     const ctx = requireOutletContext(principal);
     if (!PAYMENT_STAFF_ROLES.has(ctx.role)) {
       throw new ForbiddenException({
@@ -1209,157 +1307,665 @@ export class PaymentsService {
         message: 'Only Owner, Manager, or Cashier can issue refunds.',
       });
     }
+    const idempotencyKey = this.assertIdempotencyKey(rawIdempotencyKey);
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
 
-    const pre = await this.prisma.runInTenantTx(async (tx) => {
-      const bill = await tx.bill.findFirst({
-        where: { id: billId, outletId: ctx.outletId },
-        include: {
-          session: { select: { id: true, status: true, tableId: true } },
-        },
-      });
-      if (!bill) {
-        throw new NotFoundException({
-          code: ErrorCode.BILL_NOT_FOUND,
-          message: 'Bill not found.',
+    if (ctx.role === StaffRole.CASHIER) {
+      if (!dto.managerPin) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Manager approval PIN is required for cashiers to issue refunds.',
         });
       }
-
-      const attempt = await tx.paymentAttempt.findFirst({
-        where: { id: dto.paymentAttemptId, billId: bill.id },
-        include: {
-          refunds: { where: { status: { not: PrismaRefundStatus.FAILED } } },
-        },
-      });
-      if (!attempt || attempt.status !== PrismaPaymentStatus.SUCCEEDED) {
-        throw new ConflictException({
-          code: ErrorCode.CONFLICT,
-          message: 'Only succeeded payment attempts on this bill can be refunded.',
+      if (!this.managerApproval) {
+        throw new ForbiddenException({
+          code: ErrorCode.FORBIDDEN,
+          message: 'Manager approval service is unavailable.',
         });
       }
-
-      const alreadyRefundedOnAttempt = attempt.refunds.reduce((s, r) => s + r.amountPaise, 0);
-      const refundableAttemptPaise = Math.max(0, attempt.amountPaise - alreadyRefundedOnAttempt);
-      const netPaidBillPaise = Math.max(0, bill.paidPaise - bill.refundedPaise);
-      const maxAllowed = Math.min(refundableAttemptPaise, netPaidBillPaise);
-      const refundAmount = dto.amountPaise ?? maxAllowed;
-
-      if (refundAmount <= 0 || refundAmount > maxAllowed) {
-        throw new BadRequestException({
-          code: ErrorCode.REFUND_EXCEEDS_PAID,
-          message: `Refund amount (${refundAmount} paise) exceeds refundable balance (${maxAllowed} paise).`,
-        });
-      }
-
-      return { bill, attempt, refundAmount };
-    }, ctx.tenantId);
-
-    let gatewayRefundId: string | null = null;
-    if (pre.attempt.provider === PrismaPaymentProvider.RAZORPAY && pre.attempt.gatewayPaymentId) {
-      const gwRefund = await this.razorpayClient.createRefund(
-        pre.attempt.gatewayPaymentId,
-        pre.refundAmount,
-        dto.reason.trim(),
-      );
-      gatewayRefundId = gwRefund.gatewayRefundId;
     }
 
-    const createdRefund = await this.prisma.runInTenantTx(async (tx) => {
-      const now = new Date();
-      const refundRow = await tx.refund.create({
-        data: {
-          tenantId: ctx.tenantId,
-          billId: pre.bill.id,
-          paymentAttemptId: pre.attempt.id,
-          amountPaise: pre.refundAmount,
-          reason: dto.reason.trim(),
-          status: PrismaRefundStatus.SUCCEEDED,
-          gatewayRefundId,
-          initiatedByMembershipId: ctx.membershipId ?? null,
-          processedAt: now,
-        },
-      });
-
-      const nextRefundedPaise = pre.bill.refundedPaise + pre.refundAmount;
-      const progress = computeBillPaymentProgress({
-        totalPaise: pre.bill.totalPaise,
-        succeededAllocatedPaise: pre.bill.paidPaise,
-        refundedPaise: nextRefundedPaise,
-      });
-
-      await tx.bill.update({
-        where: { id: pre.bill.id },
-        data: {
-          refundedPaise: nextRefundedPaise,
-          status: progress.status as unknown as PrismaBillStatus,
-          ...(progress.status !== BillStatus.PAID ? { paidAt: null } : {}),
-        },
-      });
-
-      if (this.customersService) {
-        await this.customersService.processBillLoyaltyReversal(tx, pre.bill.tenantId, pre.bill.id);
-      }
-
-      if (
-        progress.status !== BillStatus.PAID &&
-        pre.bill.session.status === PrismaDiningSessionStatus.SETTLED
-      ) {
-        await tx.diningSession.update({
-          where: { id: pre.bill.sessionId },
-          data: {
-            status: PrismaDiningSessionStatus.BILL_REQUESTED,
-            settledAt: null,
-            settledByMembershipId: null,
-          },
+    // Check idempotent replay first so replays do not re-check manager PIN or re-charge
+    const existingByKey = await this.prisma.runInTenantTx(
+      (tx) =>
+        tx.refund.findFirst({
+          where: { idempotencyKey },
+        }),
+      ctx.tenantId,
+    );
+    if (existingByKey) {
+      if (existingByKey.billId !== billId) {
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Idempotency-Key was already used for another bill refund.',
         });
-
-        if (pre.bill.session.tableId) {
-          await tx.restaurantTable?.update?.({
-            where: { id: pre.bill.session.tableId },
-            data: { status: PrismaTableStatus.OCCUPIED },
-          });
-        }
       }
-
-      await tx.auditLog.create({
-        data: {
+      if (existingByKey.status === PrismaRefundStatus.SUCCEEDED) {
+        const updatedBill = await this.billingService.getBill(principal, billId);
+        return { refund: existingByKey, bill: updatedBill, idempotentReplay: true };
+      }
+      if (existingByKey.status === PrismaRefundStatus.PENDING) {
+        const recovered = await this.tryRecoverPendingRefundFromGateway({
+          principal,
           tenantId: ctx.tenantId,
           actorUserId: ctx.userId,
           actorRole: ctx.role,
-          action: 'BILL_REFUND_ISSUED',
-          entityType: 'Refund',
-          entityId: refundRow.id,
-          afterJson: {
-            billId: pre.bill.id,
-            paymentAttemptId: pre.attempt.id,
-            refundAmountPaise: pre.refundAmount,
-            reason: dto.reason.trim(),
-            billStatusAfter: progress.status,
-          },
           ipAddress,
-        },
+          refundRow: existingByKey,
+        });
+        if (recovered) {
+          return recovered;
+        }
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'A refund with this Idempotency-Key is already in progress.',
+        });
+      }
+      throw new ConflictException({
+        code: ErrorCode.CONFLICT,
+        message: 'Previous refund with this Idempotency-Key failed; please retry with a new key.',
       });
+    }
 
-      await this.emitPaymentOutbox(tx, {
+    if (ctx.role === StaffRole.CASHIER) {
+      await this.managerApproval!.authorizeAction({
         tenantId: ctx.tenantId,
         outletId: ctx.outletId,
-        topic: 'refund.processed',
-        aggregateType: 'Bill',
-        aggregateId: pre.bill.id,
-        payload: {
-          billId: pre.bill.id,
-          sessionId: pre.bill.sessionId,
-          tableId: pre.bill.session.tableId,
-          refundId: refundRow.id,
-          amountPaise: pre.refundAmount,
-          billStatus: progress.status,
+        actionType: ManagerApprovalAction.REFUND_BILL,
+        managerPin: dto.managerPin!,
+        reason: dto.reason.trim(),
+        requestedByMembershipId: ctx.membershipId,
+        metadata: {
+          billId,
+          paymentAttemptId: dto.paymentAttemptId,
+          requestedAmountPaise: dto.amountPaise ?? null,
+        },
+      });
+    }
+
+    try {
+      const pre = await this.prisma.runInTenantTx(async (tx) => {
+        await this.lockBillRow(tx, billId);
+
+        const concurrentSameKey = await tx.refund.findFirst({
+          where: { idempotencyKey },
+        });
+        if (concurrentSameKey) {
+          if (concurrentSameKey.billId !== billId) {
+            throw new ConflictException({
+              code: ErrorCode.CONFLICT,
+              message: 'Idempotency-Key was already used for another bill refund.',
+            });
+          }
+          if (concurrentSameKey.status === PrismaRefundStatus.SUCCEEDED) {
+            return { replayRefund: concurrentSameKey, pendingRefund: null };
+          }
+          throw new ConflictException({
+            code: ErrorCode.CONFLICT,
+            message: 'A refund with this Idempotency-Key is already in progress or failed.',
+          });
+        }
+
+        const bill = await tx.bill.findFirst({
+          where: { id: billId, outletId: ctx.outletId },
+          include: {
+            session: { select: { id: true, status: true, tableId: true } },
+            refunds: { where: { status: PrismaRefundStatus.PENDING } },
+          },
+        });
+        if (!bill) {
+          throw new NotFoundException({
+            code: ErrorCode.BILL_NOT_FOUND,
+            message: 'Bill not found.',
+          });
+        }
+
+        const attempt = await tx.paymentAttempt.findFirst({
+          where: { id: dto.paymentAttemptId, billId: bill.id },
+          include: {
+            refunds: { where: { status: { not: PrismaRefundStatus.FAILED } } },
+          },
+        });
+        if (!attempt || attempt.status !== PrismaPaymentStatus.SUCCEEDED) {
+          throw new ConflictException({
+            code: ErrorCode.CONFLICT,
+            message: 'Only succeeded payment attempts on this bill can be refunded.',
+          });
+        }
+
+        const alreadyRefundedOnAttempt = attempt.refunds.reduce((s, r) => s + r.amountPaise, 0);
+        const pendingBillRefunds = (bill.refunds ?? []).reduce((s, r) => s + r.amountPaise, 0);
+        const refundableAttemptPaise = Math.max(0, attempt.amountPaise - alreadyRefundedOnAttempt);
+        const netPaidBillPaise = Math.max(
+          0,
+          bill.paidPaise - bill.refundedPaise - pendingBillRefunds,
+        );
+        const maxAllowed = Math.min(refundableAttemptPaise, netPaidBillPaise);
+        const refundAmount = dto.amountPaise ?? maxAllowed;
+
+        if (refundAmount <= 0 || refundAmount > maxAllowed) {
+          throw new BadRequestException({
+            code: ErrorCode.REFUND_EXCEEDS_PAID,
+            message: `Refund amount (${refundAmount} paise) exceeds refundable balance (${maxAllowed} paise).`,
+          });
+        }
+
+        const isRazorpay =
+          attempt.provider === PrismaPaymentProvider.RAZORPAY && Boolean(attempt.gatewayPaymentId);
+
+        if (!isRazorpay) {
+          const now = new Date();
+          const completedRefund = await tx.refund.create({
+            data: {
+              tenantId: ctx.tenantId,
+              billId: bill.id,
+              paymentAttemptId: attempt.id,
+              amountPaise: refundAmount,
+              reason: dto.reason.trim(),
+              status: PrismaRefundStatus.SUCCEEDED,
+              idempotencyKey,
+              gatewayRefundId: null,
+              initiatedByMembershipId: ctx.membershipId ?? null,
+              processedAt: now,
+            },
+          });
+
+          const progress = await this.finalizeBillRefundTx(tx, {
+            bill,
+            refundRow: completedRefund,
+            refundAmount,
+            reason: dto.reason.trim(),
+            tenantId: ctx.tenantId,
+            outletId: ctx.outletId,
+            actorUserId: ctx.userId,
+            actorRole: ctx.role,
+            ipAddress,
+          });
+
+          return {
+            replayRefund: null,
+            completedRefund,
+            pendingRefund: null,
+            bill,
+            attempt,
+            refundAmount,
+            progressStatus: progress.status,
+          };
+        }
+
+        const pendingRefund = await tx.refund.create({
+          data: {
+            tenantId: ctx.tenantId,
+            billId: bill.id,
+            paymentAttemptId: attempt.id,
+            amountPaise: refundAmount,
+            reason: dto.reason.trim(),
+            status: PrismaRefundStatus.PENDING,
+            idempotencyKey,
+            gatewayRefundId: null,
+            initiatedByMembershipId: ctx.membershipId ?? null,
+            processedAt: null,
+          },
+        });
+
+        return {
+          replayRefund: null,
+          completedRefund: null,
+          pendingRefund,
+          bill,
+          attempt,
+          refundAmount,
+        };
+      }, ctx.tenantId);
+
+      if (pre.replayRefund) {
+        const updatedBill = await this.billingService.getBill(principal, billId);
+        return { refund: pre.replayRefund, bill: updatedBill, idempotentReplay: true };
+      }
+      if (pre.completedRefund) {
+        const updatedBill = await this.billingService.getBill(principal, pre.bill.id);
+        return { refund: pre.completedRefund, bill: updatedBill };
+      }
+
+      const pendingRefund = pre.pendingRefund!;
+      let gatewayRefundId: string | null = null;
+      let gatewayRefundStatus: string = 'processed';
+      try {
+        const gwRefund = await this.razorpayClient.createRefund(
+          pre.attempt!.gatewayPaymentId!,
+          pre.refundAmount!,
+          dto.reason.trim(),
+          {
+            refundId: pendingRefund.id,
+            idempotencyKey,
+          },
+        );
+        gatewayRefundId = gwRefund.gatewayRefundId;
+        gatewayRefundStatus = gwRefund.status ?? 'processed';
+      } catch (gwErr) {
+        await this.prisma.runInTenantTx(
+          (tx) =>
+            tx.refund.update({
+              where: { id: pendingRefund.id },
+              data: { status: PrismaRefundStatus.FAILED, processedAt: new Date() },
+            }),
+          ctx.tenantId,
+        );
+        throw gwErr;
+      }
+
+      if (gatewayRefundStatus !== 'processed') {
+        const updatedPending = await this.prisma.runInTenantTx(
+          (tx) =>
+            tx.refund.update({
+              where: { id: pendingRefund.id },
+              data: { gatewayRefundId },
+            }),
+          ctx.tenantId,
+        );
+        const updatedBill = await this.billingService.getBill(principal, pre.bill!.id);
+        return { refund: updatedPending, bill: updatedBill, pendingReconciliation: true };
+      }
+
+      let createdRefund;
+      try {
+        createdRefund = await this.prisma.runInTenantTx(async (tx) => {
+          const result = await this.completePendingGatewayRefundTx(tx, {
+            refundId: pendingRefund.id,
+            gatewayRefundId,
+            tenantId: ctx.tenantId,
+            actorUserId: ctx.userId,
+            actorRole: ctx.role,
+            ipAddress,
+            knownBillId: pre.bill!.id,
+            knownOutletId: ctx.outletId,
+            knownPendingRefund: {
+              id: pendingRefund.id,
+              billId: pre.bill!.id,
+              paymentAttemptId: pendingRefund.paymentAttemptId,
+              amountPaise: pre.refundAmount!,
+              reason: dto.reason.trim(),
+              gatewayRefundId: pendingRefund.gatewayRefundId ?? null,
+            },
+          });
+          return result.refund;
+        }, ctx.tenantId);
+      } catch (txErr) {
+        // Gateway refund already succeeded externally; preserve PENDING status for reconciliation
+        // and attempt best-effort correlation write of gatewayRefundId without failing it back.
+        this.logger.error(
+          `Post-gateway refund completion DB write failed for refund ${pendingRefund.id} (gatewayRefundId=${gatewayRefundId}): ${txErr instanceof Error ? txErr.message : String(txErr)}`,
+        );
+        if (gatewayRefundId) {
+          try {
+            await this.prisma.runInTenantTx(
+              (tx) =>
+                tx.refund.update({
+                  where: { id: pendingRefund.id },
+                  data: { gatewayRefundId },
+                }),
+              ctx.tenantId,
+            );
+          } catch {
+            // Reconciliation job can still match by notes.refundId / notes.idempotencyKey
+          }
+        }
+        throw txErr;
+      }
+
+      const updatedBill = await this.billingService.getBill(principal, pre.bill!.id);
+      return { refund: createdRefund, bill: updatedBill };
+    } catch (err) {
+      if ((err as { code?: string })?.code === 'P2002') {
+        const replay = await this.prisma.runInTenantTx(
+          (tx) => tx.refund.findFirst({ where: { idempotencyKey } }),
+          ctx.tenantId,
+        );
+        if (replay && replay.billId === billId && replay.status === PrismaRefundStatus.SUCCEEDED) {
+          const updatedBill = await this.billingService.getBill(principal, billId);
+          return { refund: replay, bill: updatedBill, idempotentReplay: true };
+        }
+        throw new ConflictException({
+          code: ErrorCode.CONFLICT,
+          message: 'Concurrent duplicate Idempotency-Key refund detected.',
+        });
+      }
+      throw err;
+    }
+  }
+
+  async completePendingGatewayRefund(params: {
+    tenantId: string;
+    refundId: string;
+    gatewayRefundId?: string | null;
+    actorUserId?: string | null;
+    actorRole?: string;
+    ipAddress?: string | null;
+  }) {
+    return this.prisma.runInTenantTx(
+      (tx) =>
+        this.completePendingGatewayRefundTx(tx, {
+          refundId: params.refundId,
+          gatewayRefundId: params.gatewayRefundId ?? null,
+          tenantId: params.tenantId,
+          actorUserId: params.actorUserId ?? null,
+          actorRole: params.actorRole ?? 'RECONCILER',
+          ipAddress: params.ipAddress ?? null,
+        }),
+      params.tenantId,
+    );
+  }
+
+  private async tryRecoverPendingRefundFromGateway(params: {
+    principal: AuthenticatedPrincipal;
+    tenantId: string;
+    actorUserId: string;
+    actorRole: string;
+    ipAddress: string | null;
+    refundRow: {
+      id: string;
+      billId: string;
+      paymentAttemptId: string;
+      idempotencyKey: string | null;
+      gatewayRefundId: string | null;
+    };
+  }) {
+    if (typeof this.razorpayClient?.fetchPaymentRefunds !== 'function') {
+      return null;
+    }
+    const attempt = await this.prisma.runInTenantTx(
+      (tx) =>
+        tx.paymentAttempt.findFirst({
+          where: { id: params.refundRow.paymentAttemptId },
+          select: { gatewayPaymentId: true },
+        }),
+      params.tenantId,
+    );
+    if (!attempt?.gatewayPaymentId) {
+      return null;
+    }
+
+    const fetchRes = await this.razorpayClient.fetchPaymentRefunds(attempt.gatewayPaymentId);
+    if (!fetchRes.ok) {
+      return null;
+    }
+
+    const matched = fetchRes.refunds.find(
+      (r) =>
+        (params.refundRow.gatewayRefundId &&
+          r.gatewayRefundId === params.refundRow.gatewayRefundId) ||
+        r.notes?.refundId === params.refundRow.id ||
+        (params.refundRow.idempotencyKey &&
+          r.notes?.idempotencyKey === params.refundRow.idempotencyKey),
+    );
+    if (!matched) {
+      return null;
+    }
+
+    if (matched.status === 'processed') {
+      const completed = await this.completePendingGatewayRefund({
+        tenantId: params.tenantId,
+        refundId: params.refundRow.id,
+        gatewayRefundId: matched.gatewayRefundId,
+        actorUserId: params.actorUserId,
+        actorRole: params.actorRole,
+        ipAddress: params.ipAddress,
+      });
+      const updatedBill = await this.billingService.getBill(
+        params.principal,
+        params.refundRow.billId,
+      );
+      return {
+        refund: completed.refund,
+        bill: updatedBill,
+        recoveredFromGateway: true,
+        idempotentReplay: true,
+      };
+    }
+
+    if (matched.status === 'failed') {
+      await this.prisma.runInTenantTx(
+        (tx) =>
+          tx.refund.update({
+            where: { id: params.refundRow.id },
+            data: {
+              status: PrismaRefundStatus.FAILED,
+              gatewayRefundId: matched.gatewayRefundId,
+              processedAt: new Date(),
+            },
+          }),
+        params.tenantId,
+      );
+      throw new BadGatewayException({
+        code: ErrorCode.GATEWAY_ERROR,
+        message: 'Razorpay reported that the refund failed. Initiate a fresh refund.',
+      });
+    }
+
+    return null;
+  }
+
+  private async completePendingGatewayRefundTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      refundId: string;
+      gatewayRefundId: string | null;
+      tenantId: string;
+      actorUserId: string | null;
+      actorRole: string;
+      ipAddress: string | null;
+      knownBillId?: string;
+      knownOutletId?: string;
+      knownPendingRefund?: {
+        id: string;
+        billId: string;
+        paymentAttemptId: string;
+        amountPaise: number;
+        reason: string;
+        gatewayRefundId: string | null;
+      };
+    },
+  ) {
+    let targetBillId = params.knownBillId;
+    if (!targetBillId) {
+      const initialRefund = await tx.refund.findFirst({
+        where: { id: params.refundId },
+      });
+      if (!initialRefund) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Pending refund record not found during completion.',
+        });
+      }
+      targetBillId = initialRefund.billId;
+    }
+
+    await this.lockBillRow(tx, targetBillId);
+
+    const freshRefund = params.knownPendingRefund
+      ? {
+          ...params.knownPendingRefund,
+          status: PrismaRefundStatus.PENDING,
+        }
+      : await tx.refund.findFirst({ where: { id: params.refundId } });
+    const freshBill = await tx.bill.findFirst({
+      where: { id: targetBillId },
+      include: {
+        session: { select: { id: true, status: true, tableId: true } },
+      },
+    });
+
+    if (!freshRefund || !freshBill) {
+      throw new NotFoundException({
+        code: ErrorCode.BILL_NOT_FOUND,
+        message: 'Bill or refund not found during completion.',
+      });
+    }
+
+    if (freshRefund.status === PrismaRefundStatus.SUCCEEDED) {
+      return { finalized: false, alreadySucceeded: true, refund: freshRefund };
+    }
+    if (freshRefund.status !== PrismaRefundStatus.PENDING) {
+      return { finalized: false, alreadySucceeded: false, refund: freshRefund };
+    }
+
+    const now = new Date();
+    const resolvedGatewayRefundId = params.gatewayRefundId ?? freshRefund.gatewayRefundId ?? null;
+    const refundRow = await tx.refund.update({
+      where: { id: freshRefund.id },
+      data: {
+        status: PrismaRefundStatus.SUCCEEDED,
+        ...(resolvedGatewayRefundId ? { gatewayRefundId: resolvedGatewayRefundId } : {}),
+        processedAt: now,
+      },
+    });
+
+    const resolvedOutletId =
+      (freshBill as { outletId?: string }).outletId ?? params.knownOutletId ?? params.tenantId;
+    await this.finalizeBillRefundTx(tx, {
+      bill: freshBill,
+      refundRow,
+      refundAmount: freshRefund.amountPaise,
+      reason: freshRefund.reason,
+      tenantId: params.tenantId,
+      outletId: resolvedOutletId,
+      actorUserId: params.actorUserId,
+      actorRole: params.actorRole,
+      ipAddress: params.ipAddress,
+    });
+
+    return { finalized: true, alreadySucceeded: false, refund: refundRow };
+  }
+
+  private async finalizeBillRefundTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      bill: {
+        id: string;
+        sessionId: string;
+        totalPaise: number;
+        paidPaise: number;
+        refundedPaise: number;
+        session: { id: string; status: PrismaDiningSessionStatus; tableId: string | null };
+      };
+      refundRow: { id: string; paymentAttemptId: string };
+      refundAmount: number;
+      reason: string;
+      tenantId: string;
+      outletId: string;
+      actorUserId: string | null;
+      actorRole: string;
+      ipAddress: string | null;
+    },
+  ) {
+    const { bill, refundRow, refundAmount } = params;
+    const nextRefundedPaise = bill.refundedPaise + refundAmount;
+    const progress = computeBillPaymentProgress({
+      totalPaise: bill.totalPaise,
+      succeededAllocatedPaise: bill.paidPaise,
+      refundedPaise: nextRefundedPaise,
+    });
+
+    await tx.bill.update({
+      where: { id: bill.id },
+      data: {
+        refundedPaise: nextRefundedPaise,
+        status: progress.status as unknown as PrismaBillStatus,
+        ...(progress.status !== BillStatus.PAID ? { paidAt: null } : {}),
+      },
+    });
+
+    const billWithParent = bill as { parentBillId?: string | null };
+    if (billWithParent.parentBillId && tx.bill?.findFirst && tx.bill?.findMany) {
+      await this.lockBillRow(tx, billWithParent.parentBillId);
+      const [parentBill, siblings] = await Promise.all([
+        tx.bill.findFirst({ where: { id: billWithParent.parentBillId } }),
+        tx.bill.findMany({
+          where: {
+            parentBillId: billWithParent.parentBillId,
+            status: { not: PrismaBillStatus.VOID },
+          },
+          select: { id: true, paidPaise: true, refundedPaise: true, status: true },
+        }),
+      ]);
+      if (parentBill && siblings.length > 0) {
+        const aggregatedPaidPaise = siblings.reduce((sum, c) => sum + c.paidPaise, 0);
+        const aggregatedRefundedPaise = siblings.reduce(
+          (sum, c) => sum + (c.id === bill.id ? nextRefundedPaise : c.refundedPaise),
+          0,
+        );
+        const parentProgress = computeBillPaymentProgress({
+          totalPaise: parentBill.totalPaise,
+          succeededAllocatedPaise: aggregatedPaidPaise,
+          refundedPaise: aggregatedRefundedPaise,
+        });
+        await tx.bill.update({
+          where: { id: parentBill.id },
+          data: {
+            refundedPaise: aggregatedRefundedPaise,
+            status: parentProgress.status as unknown as PrismaBillStatus,
+            ...(parentProgress.status !== BillStatus.PAID ? { paidAt: null } : {}),
+          },
+        });
+      }
+    }
+
+    if (
+      progress.status !== BillStatus.PAID &&
+      bill.session.status === PrismaDiningSessionStatus.SETTLED
+    ) {
+      await tx.diningSession.update({
+        where: { id: bill.sessionId },
+        data: {
+          status: PrismaDiningSessionStatus.BILL_REQUESTED,
+          settledAt: null,
+          settledByMembershipId: null,
         },
       });
 
-      return refundRow;
-    }, ctx.tenantId);
+      if (bill.session.tableId) {
+        await tx.restaurantTable?.update?.({
+          where: { id: bill.session.tableId },
+          data: { status: PrismaTableStatus.OCCUPIED },
+        });
+      }
+    }
 
-    const updatedBill = await this.billingService.getBill(principal, pre.bill.id);
-    return { refund: createdRefund, bill: updatedBill };
+    await tx.auditLog.create({
+      data: {
+        tenantId: params.tenantId,
+        actorUserId: params.actorUserId,
+        actorRole: params.actorRole,
+        action: 'BILL_REFUND_ISSUED',
+        entityType: 'Refund',
+        entityId: refundRow.id,
+        afterJson: {
+          billId: bill.id,
+          paymentAttemptId: refundRow.paymentAttemptId,
+          refundAmountPaise: refundAmount,
+          reason: params.reason,
+          billStatusAfter: progress.status,
+        },
+        ipAddress: params.ipAddress,
+      },
+    });
+
+    await this.emitPaymentOutbox(tx, {
+      tenantId: params.tenantId,
+      outletId: params.outletId,
+      topic: 'refund.processed',
+      aggregateType: 'Bill',
+      aggregateId: bill.id,
+      payload: {
+        billId: bill.id,
+        sessionId: bill.sessionId,
+        tableId: bill.session.tableId,
+        refundId: refundRow.id,
+        amountPaise: refundAmount,
+        billStatus: progress.status,
+      },
+    });
+
+    return progress;
   }
 }

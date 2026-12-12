@@ -5,7 +5,7 @@ import { TENANT_SCOPED_MODELS, TenantIsolationError, applyTenantQueryGuard } fro
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';
 
-test('TENANT_SCOPED_MODELS covers Milestone 1 and Phase 1-7 tenant-owned tables', () => {
+test('TENANT_SCOPED_MODELS covers retained V1, historical, and investigation tenant-owned tables and excludes Wave 1 drops', () => {
   for (const model of [
     'Outlet',
     'TenantSettings',
@@ -17,16 +17,45 @@ test('TENANT_SCOPED_MODELS covers Milestone 1 and Phase 1-7 tenant-owned tables'
     'PaymentAttempt',
     'Subscription',
     'SupportCase',
+    'CashDrawerSession',
+    'ServiceRequest',
+    'Customer',
     'DailyTokenSequence',
     'ManagerApproval',
     'FoodWasteLog',
     'PrinterDevice',
-    'ChannelIntegration',
-    'CentralKitchenIndent',
-    'ProductionBatch',
-    'FranchiseSettlement',
   ]) {
     assert.equal(TENANT_SCOPED_MODELS.has(model), true, `Missing ${model}`);
+  }
+
+  for (const droppedModel of [
+    'InventoryCategory',
+    'InventoryItem',
+    'OutletStock',
+    'StockMovement',
+    'StockTransfer',
+    'StockTransferItem',
+    'Recipe',
+    'RecipeItem',
+    'RecipeHistory',
+    'OrderStockDeduction',
+    'Reservation',
+    'WaitlistEntry',
+    'CentralKitchenIndent',
+    'CentralKitchenIndentItem',
+    'ProductionBatch',
+    'OutletMenuOverride',
+    'FranchiseSettlement',
+    'ChannelIntegration',
+    'CommunicationConfig',
+    'CommunicationLog',
+    'CustomerConsent',
+  ]) {
+    assert.equal(
+      TENANT_SCOPED_MODELS.has(droppedModel),
+      false,
+      `Stale dropped model ${droppedModel}`,
+    );
   }
 });
 

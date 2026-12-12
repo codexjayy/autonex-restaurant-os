@@ -8,22 +8,18 @@
  * - Background Sync hook ('sync-outbox')
  */
 
-const CACHE_VERSION = 'ordino-v2.0-pwa';
+const CACHE_VERSION = 'ordino-v2.1-pwa';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
 const PRECACHE_ASSETS = [
   '/',
-  '/dashboard/pos',
   '/dashboard/floor',
   '/dashboard/tables',
   '/dashboard/waiter',
-  '/dashboard/staff-order',
   '/dashboard/kds',
   '/dashboard/billing',
-  '/dashboard/reservations',
   '/dashboard/menu',
-  '/dashboard/customers',
   '/manifest.json',
   '/manifest.webmanifest',
   '/branding/ordino-favicon.png',
@@ -102,8 +98,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.includes('/api/v1/menus') ||
     url.pathname.includes('/api/v1/tables') ||
-    url.pathname.includes('/api/v1/sync/bootstrap') ||
-    url.pathname.includes('/api/v1/printers')
+    url.pathname.includes('/api/v1/sync/bootstrap')
   ) {
     event.respondWith(
       caches.open(DYNAMIC_CACHE).then((cache) => {

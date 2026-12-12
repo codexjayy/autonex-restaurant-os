@@ -2,7 +2,7 @@
   "name": "ORDINO — Powered by AutoNex Technologies",
   "short_name": "ORDINO POS",
   "description": "Every Order. Every Operation. One Platform. Enterprise Offline-First Restaurant Operating System.",
-  "start_url": "/dashboard/pos",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
@@ -34,7 +34,7 @@
       "name": "POS Terminal",
       "short_name": "POS",
       "description": "Open high-speed counter POS terminal",
-      "url": "/dashboard/pos",
+      "url": "/dashboard/waiter",
       "icons": [{ "src": "/branding/ordino-favicon.png", "sizes": "256x256" }]
     },
     {

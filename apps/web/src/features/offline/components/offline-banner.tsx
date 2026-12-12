@@ -13,9 +13,15 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
   const { isOnline, isSyncing, pendingCount, conflicts, triggerSync, clearConflicts } =
     useOfflineSync(outletId);
   const [showResolved, setShowResolved] = React.useState(false);
+  const [mounted, setMounted] = React.useState(false);
   const prevOnlineRef = React.useRef(isOnline);
 
   React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!mounted) return;
     // When transitioning from offline to online, show a brief success indicator
     if (!prevOnlineRef.current && isOnline) {
       setShowResolved(true);
@@ -23,16 +29,16 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
       return () => clearTimeout(timer);
     }
     prevOnlineRef.current = isOnline;
-  }, [isOnline]);
+  }, [isOnline, mounted]);
 
-  if (isOnline && pendingCount === 0 && conflicts.length === 0 && !showResolved) {
+  if (!mounted || (isOnline && pendingCount === 0 && conflicts.length === 0 && !showResolved)) {
     return null;
   }
 
   if (showResolved && pendingCount === 0) {
     return (
-      <div className="bg-emerald-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-sm animate-in fade-in slide-in-from-top duration-200">
-        <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
+      <div className="mb-4 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm">
+        <div className="flex w-full items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-100" />
           <span>
             Connection restored. All local transactions and outbox mutations are synchronized.
@@ -44,12 +50,12 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
 
   if (!isOnline) {
     return (
-      <div className="bg-amber-600 text-white px-4 py-2.5 text-xs font-semibold shadow-md animate-in fade-in slide-in-from-top duration-200">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 max-w-7xl mx-auto w-full">
+      <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm">
+        <div className="flex w-full flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5">
-            <WifiOff className="h-4 w-4 shrink-0 text-amber-200 animate-pulse" />
+            <WifiOff className="h-4 w-4 shrink-0 text-amber-100 animate-pulse" />
             <div>
-              <span className="font-bold uppercase tracking-wider text-[11px] bg-amber-700/80 px-2 py-0.5 rounded mr-2">
+              <span className="mr-2 rounded bg-amber-800/70 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider">
                 Offline Mode
               </span>
               <span>
@@ -59,9 +65,9 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             {pendingCount > 0 && (
-              <span className="bg-amber-700/90 text-amber-100 px-2.5 py-1 rounded text-[11px] font-mono">
+              <span className="rounded bg-amber-800/70 px-2.5 py-1 font-mono text-[11px] text-amber-100">
                 {pendingCount} queued action{pendingCount === 1 ? '' : 's'}
               </span>
             )}
@@ -69,7 +75,7 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
               size="sm"
               variant="outline"
               onClick={() => triggerSync()}
-              className="h-7 text-xs bg-white text-amber-900 hover:bg-amber-50 border-none font-bold"
+              className="h-7 border-none bg-white text-xs font-bold text-amber-900 hover:bg-amber-50"
             >
               Retry Connection
             </Button>
@@ -81,10 +87,10 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
 
   if (isSyncing) {
     return (
-      <div className="bg-sky-600 text-white px-4 py-2 text-xs font-semibold shadow-sm animate-in fade-in duration-200">
-        <div className="flex items-center justify-between max-w-7xl mx-auto w-full">
+      <div className="mb-4 rounded-xl border border-sky-500/30 bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm">
+        <div className="flex w-full items-center justify-between">
           <div className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4 shrink-0 text-sky-200 animate-spin" />
+            <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-sky-100" />
             <span>Replaying offline mutations with server... ({pendingCount} remaining)</span>
           </div>
         </div>
@@ -94,10 +100,10 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
 
   if (conflicts.length > 0) {
     return (
-      <div className="bg-rose-600 text-white px-4 py-2.5 text-xs font-semibold shadow-md animate-in fade-in duration-200">
-        <div className="flex items-center justify-between max-w-7xl mx-auto w-full">
+      <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm">
+        <div className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-200 animate-bounce" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-100" />
             <span>
               {conflicts.length} sync conflict{conflicts.length === 1 ? '' : 's'} detected during
               offline replay.
@@ -107,7 +113,7 @@ export function OfflineBanner({ outletId }: OfflineBannerProps) {
             size="sm"
             variant="outline"
             onClick={() => clearConflicts()}
-            className="h-7 text-xs bg-white text-rose-900 hover:bg-rose-50 border-none font-bold"
+            className="h-7 border-none bg-white text-xs font-bold text-rose-900 hover:bg-rose-50"
           >
             Dismiss
           </Button>

@@ -86,3 +86,11 @@ export function formatDailyToken(tokenNumber: number): string {
   }
   return `#${String(tokenNumber).padStart(3, '0')}`;
 }
+
+export function formatTableDisplayName(tableNumber: string): string {
+  const trimmed = tableNumber.trim();
+  if (!trimmed) {
+    return 'Table';
+  }
+  return /^table\b/i.test(trimmed) ? trimmed : `Table ${trimmed}`;
+}

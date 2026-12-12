@@ -4,30 +4,30 @@
 
 @layer base {
   :root {
-    --background: 40 33% 98%;
+    --background: 210 25% 97.5%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --primary: 24 95% 47%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 36 33% 94%;
+    --secondary: 214 25% 94.5%;
     --secondary-foreground: 222 47% 15%;
-    --muted: 36 20% 94%;
-    --muted-foreground: 215 16% 42%;
-    --accent: 36 45% 92%;
+    --muted: 214 20% 94%;
+    --muted-foreground: 215 16% 43%;
+    --accent: 24 90% 95%;
     --accent-foreground: 222 47% 15%;
     --destructive: 0 78% 50%;
     --destructive-foreground: 0 0% 100%;
-    --success: 158 64% 42%;
+    --success: 158 64% 40%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;
+    --warning: 38 92% 48%;
     --warning-foreground: 0 0% 100%;
     --info: 201 96% 32%;
     --info-foreground: 0 0% 100%;
-    --border: 34 22% 88%;
-    --input: 34 22% 86%;
+    --border: 214 20% 89%;
+    --input: 214 20% 85%;
     --ring: 24 95% 47%;
-    --radius: 0.75rem;
+    --radius: 0.625rem;
   }
 
   /* Dark Theme for Kitchen / Night POS operations */
@@ -143,4 +143,14 @@
 
 .animate-kds-expedite {
   animation: kdsExpedite 1.2s infinite ease-in-out;
+}
+
+/* Hide scrollbars cleanly for horizontal mobile chip rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

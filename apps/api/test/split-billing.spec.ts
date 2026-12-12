@@ -215,4 +215,121 @@ describe('Phase 1 Core POS — Split Billing Engine (Equal & Item Split)', () =>
     // Sum of both child bills equals parent total (31500 + 21000 = 52500)
     expect((itemChild0?.totalPaise ?? 0) + (itemChild1?.totalPaise ?? 0)).toBe(52500);
   });
+
+  it('rejects item-splitting an already-split child bill or re-splitting an already-split parent bill', async () => {
+    const childBill = {
+      id: 'child-item-1',
+      tenantId,
+      outletId,
+      status: 'OPEN',
+      parentBillId: 'parent-bill-item',
+      lines: [],
+    };
+    const alreadySplitParent = {
+      id: 'parent-already-split',
+      tenantId,
+      outletId,
+      status: 'OPEN',
+      parentBillId: null,
+      splitType: SplitType.EQUAL_SPLIT,
+      lines: [],
+    };
+
+    const childPrismaMock = {
+      bill: { findFirst: jest.fn().mockResolvedValue(childBill) },
+    } as any;
+    const parentPrismaMock = {
+      bill: { findFirst: jest.fn().mockResolvedValue(alreadySplitParent) },
+    } as any;
+
+    const childService = new SplitBillService(childPrismaMock, {} as any);
+    await expect(
+      childService.itemSplitBill({
+        tenantId,
+        outletId,
+        billId: 'child-item-1',
+        splitCount: 2,
+        assignments: [],
+        staffMembershipId,
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    const parentService = new SplitBillService(parentPrismaMock, {} as any);
+    await expect(
+      parentService.equalSplitBill({
+        tenantId,
+        outletId,
+        billId: 'parent-already-split',
+        splitCount: 2,
+        staffMembershipId,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('executes split queries inside runInTenantTx when available', async () => {
+    const parentBill = {
+      id: 'parent-rls-1',
+      billNumber: 'INV-2026-010',
+      tenantId,
+      outletId,
+      sessionId: 'sess-rls-1',
+      status: 'OPEN',
+      orderType: 'DINE_IN',
+      parentBillId: null,
+      splitType: SplitType.NONE,
+      subtotalPaise: 20000,
+      discountPaise: 0,
+      serviceChargePaise: 0,
+      cgstPaise: 500,
+      sgstPaise: 500,
+      deliveryChargePaise: 0,
+      tipPaise: 0,
+      roundOffPaise: 0,
+      totalPaise: 21000,
+      outlet: { invoiceSeq: 50 },
+      lines: [],
+      session: { table: { tableNumber: 'T1' } },
+    };
+
+    const txMock = {
+      bill: {
+        findFirst: jest.fn().mockResolvedValue(parentBill),
+        update: jest.fn().mockResolvedValue({ ...parentBill, splitType: SplitType.EQUAL_SPLIT }),
+        create: jest
+          .fn()
+          .mockImplementation((args) => ({ id: `c-${args.data.splitShareIndex}`, ...args.data })),
+      },
+      outlet: { update: jest.fn().mockResolvedValue({ id: outletId, invoiceSeq: 52 }) },
+      auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-rls-1' }) },
+    };
+    const runInTenantTx = jest.fn(async (cb: (tx: unknown) => Promise<unknown>, tid: string) => {
+      expect(tid).toBe(tenantId);
+      return cb(txMock);
+    });
+
+    const service = new SplitBillService(
+      { runInTenantTx } as any,
+      { emitToOutlet: jest.fn() } as any,
+    );
+    const res = await service.equalSplitBill({
+      tenantId,
+      outletId,
+      billId: 'parent-rls-1',
+      splitCount: 2,
+      staffMembershipId,
+      actorUserId: '44444444-4444-4444-8444-444444444444',
+      actorRole: 'OWNER',
+    });
+
+    expect(runInTenantTx).toHaveBeenCalledTimes(1);
+    expect(res.childBills).toHaveLength(2);
+    expect(txMock.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          actorUserId: '44444444-4444-4444-8444-444444444444',
+          actorRole: 'OWNER',
+        }),
+      }),
+    );
+  });
 });

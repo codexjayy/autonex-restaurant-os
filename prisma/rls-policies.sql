@@ -51,10 +51,10 @@ CREATE INDEX IF NOT EXISTS idx_orders_kds_unacked
   ON orders (tenant_id, outlet_id, created_at)
   WHERE kitchen_status = 'NEW' AND acknowledged_at IS NULL;
 
--- Enforce only one active (non-VOID) bill per dining session
+-- Enforce only one active (non-VOID) parent bill per dining session (aligned with Step 5A)
 CREATE UNIQUE INDEX IF NOT EXISTS uq_active_bill_per_session
   ON bills (tenant_id, session_id)
-  WHERE status <> 'VOID';
+  WHERE status <> 'VOID' AND parent_bill_id IS NULL;
 
 -- Enforce only one active drawer session per outlet
 CREATE UNIQUE INDEX IF NOT EXISTS uq_active_drawer_session_per_outlet
@@ -107,16 +107,6 @@ DECLARE
     'cash_drawer_sessions',
     'cash_movements',
     'z_reports',
-    'inventory_categories',
-    'inventory_items',
-    'outlet_stocks',
-    'stock_movements',
-    'stock_transfers',
-    'stock_transfer_items',
-    'recipes',
-    'recipe_items',
-    'recipe_histories',
-    'order_stock_deductions',
     'service_requests',
     'customers',
     'customer_loyalty_ledgers',
@@ -127,18 +117,7 @@ DECLARE
     'daily_token_sequences',
     'manager_approvals',
     'food_waste_logs',
-    'printer_devices',
-    'channel_integrations',
-    'communication_configs',
-    'communication_logs',
-    'customer_consents',
-    'reservations',
-    'waitlist_entries',
-    'central_kitchen_indents',
-    'central_kitchen_indent_items',
-    'production_batches',
-    'outlet_menu_overrides',
-    'franchise_settlements'
+    'printer_devices'
   ];
 BEGIN
   FOREACH tbl IN ARRAY strict_tenant_tables LOOP

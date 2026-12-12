@@ -25,36 +25,6 @@ test.describe('Phase 3 Offline-First, PWA & Hardware Layer E2E', () => {
     await expect(page.getByRole('button', { name: /retry reconnect/i })).toBeVisible();
   });
 
-  test('verifies Printers & Hardware Settings screen and Add Printer flow', async ({ page }) => {
-    await page.goto('/dashboard/settings/printers');
-
-    // Header and controls check
-    await expect(page.getByRole('heading', { name: /printers & hardware/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /add printer/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /test cash drawer kick/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /launch cfd window/i })).toBeVisible();
-
-    // Check Barcode diagnostic pad is visible
-    await expect(page.getByText(/handheld scanner diagnostic/i)).toBeVisible();
-
-    // Open Add Printer Modal
-    await page.getByRole('button', { name: /add printer/i }).click();
-    await expect(page.getByRole('heading', { name: /register thermal printer/i })).toBeVisible();
-    await expect(page.getByPlaceholder(/main kitchen 80mm/i)).toBeVisible();
-
-    // Close Modal
-    await page.getByRole('button', { name: /cancel/i }).click();
-  });
-
-  test('verifies Customer Facing Display (CFD) screen renders cleanly with UPI QR', async ({
-    page,
-  }) => {
-    await page.goto('/cfd');
-    await expect(page.getByText(/customer checkout/i)).toBeVisible();
-    await expect(page.getByText(/total payable/i)).toBeVisible();
-    await expect(page.getByText(/ready for payment/i)).toBeVisible();
-  });
-
   test('verifies Sync Status Badge appears in dashboard shell header', async ({ page }) => {
     await page.goto('/dashboard/pos');
     // Verify sync badge is present and shows status

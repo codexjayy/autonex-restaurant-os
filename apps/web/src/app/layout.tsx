@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Noto_Sans_Devanagari, Noto_Sans_Gujarati } from 'next/font/google';
 import './globals.css';
-import { AppProviders } from '../providers/query-provider';
+import { ToastProvider } from '@autonex/ui';
+import { ServiceWorkerProvider } from '../providers/sw-provider';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -46,8 +47,6 @@ export const viewport = {
   themeColor: '#e95509',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -57,7 +56,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${inter.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable} ${notoGujarati.variable}`}
     >
       <body className="min-h-screen font-sans antialiased">
-        <AppProviders>{children}</AppProviders>
+        <ServiceWorkerProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </ServiceWorkerProvider>
       </body>
     </html>
   );

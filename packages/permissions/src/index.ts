@@ -23,12 +23,6 @@ export const Permissions = {
   PAYMENT_MANAGE: 'payment:manage',
   DRAWER_READ: 'drawer:read',
   DRAWER_MANAGE: 'drawer:manage',
-  INVENTORY_READ: 'inventory:read',
-  INVENTORY_MANAGE: 'inventory:manage',
-  INVENTORY_TRANSFER: 'inventory:transfer',
-  RECIPE_READ: 'recipes:read',
-  RECIPE_MANAGE: 'recipes:manage',
-  RECIPE_COST_READ: 'recipes:cost:read',
   CUSTOMER_READ: 'customer:read',
   CUSTOMER_MANAGE: 'customer:manage',
   LOYALTY_READ: 'loyalty:read',
@@ -43,28 +37,6 @@ export const Permissions = {
   PRINTER_READ: 'printers:read',
   PRINTER_MANAGE: 'printers:manage',
   DRAWER_KICK: 'drawer:kick',
-
-  // Phase 4: Channels & Aggregators
-  CHANNEL_READ: 'channels:read',
-  CHANNEL_MANAGE: 'channels:manage',
-
-  // Phase 4B: Customer Communication & WhatsApp
-  COMMUNICATION_READ: 'communication:read',
-  COMMUNICATION_SEND: 'communication:send',
-  COMMUNICATION_MANAGE: 'communication:manage',
-
-  // Phase 4C: Table Reservations & Waitlist
-  RESERVATION_READ: 'reservation:read',
-  RESERVATION_MANAGE: 'reservation:manage',
-  WAITLIST_READ: 'waitlist:read',
-  WAITLIST_MANAGE: 'waitlist:manage',
-
-  // Phase 6: Multi-Store, Central Kitchen & Franchise Management
-  CENTRAL_KITCHEN_READ: 'central_kitchen:read',
-  CENTRAL_KITCHEN_MANAGE: 'central_kitchen:manage',
-  FRANCHISE_READ: 'franchise:read',
-  FRANCHISE_MANAGE: 'franchise:manage',
-  MULTISTORE_CATALOG_MANAGE: 'multistore:catalog:manage',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];
@@ -208,42 +180,6 @@ export const PERMISSION_CATALOG: Array<{
     description: 'Open/close drawer sessions, perform float additions, payouts, and cash drops',
   },
   {
-    code: Permissions.INVENTORY_READ,
-    name: 'View Inventory',
-    module: 'inventory',
-    description: 'View stock levels, valuation, ingredients, and movement history',
-  },
-  {
-    code: Permissions.INVENTORY_MANAGE,
-    name: 'Manage Inventory',
-    module: 'inventory',
-    description: 'Add stock, adjust physical counts, record wastage, and manage ingredients',
-  },
-  {
-    code: Permissions.INVENTORY_TRANSFER,
-    name: 'Transfer Stock',
-    module: 'inventory',
-    description: 'Initiate and receive inter-branch stock transfers between outlets',
-  },
-  {
-    code: Permissions.RECIPE_READ,
-    name: 'View Recipes',
-    module: 'recipes',
-    description: 'Browse menu recipes, ingredients, and prep instructions',
-  },
-  {
-    code: Permissions.RECIPE_MANAGE,
-    name: 'Manage Recipes',
-    module: 'recipes',
-    description: 'Create and update recipes, versions, and prep specifications',
-  },
-  {
-    code: Permissions.RECIPE_COST_READ,
-    name: 'View Food Cost & Margins',
-    module: 'recipes',
-    description: 'Access food cost percentages, gross margins, and cost sensitivity analysis',
-  },
-  {
     code: Permissions.CUSTOMER_READ,
     name: 'View Customers',
     module: 'customers',
@@ -327,92 +263,6 @@ export const PERMISSION_CATALOG: Array<{
     module: 'drawer',
     description: 'Trigger electronic cash drawer kick pulse with audit logging',
   },
-  {
-    code: Permissions.CHANNEL_READ,
-    name: 'View Sales Channels',
-    module: 'channels',
-    description: 'View online ordering and aggregator integrations (Zomato, Swiggy, ONDC)',
-  },
-  {
-    code: Permissions.CHANNEL_MANAGE,
-    name: 'Manage Sales Channels',
-    module: 'channels',
-    description: 'Configure and toggle aggregator integrations, webhooks, and channel pricing',
-  },
-  {
-    code: Permissions.COMMUNICATION_READ,
-    name: 'View Communications',
-    module: 'communication',
-    description: 'Inspect WhatsApp/SMS delivery logs, message history, and templates',
-  },
-  {
-    code: Permissions.COMMUNICATION_SEND,
-    name: 'Send Customer Messages',
-    module: 'communication',
-    description: 'Trigger WhatsApp/SMS digital receipts, order-ready pings, and feedback requests',
-  },
-  {
-    code: Permissions.COMMUNICATION_MANAGE,
-    name: 'Manage Communication Integrations',
-    module: 'communication',
-    description:
-      'Configure WhatsApp BSPs (WATI, Twilio, MSG91, Meta), templates, and auto-dispatch rules',
-  },
-  {
-    code: Permissions.RESERVATION_READ,
-    name: 'View Reservations',
-    module: 'reservations',
-    description: 'View table reservations and upcoming bookings',
-  },
-  {
-    code: Permissions.RESERVATION_MANAGE,
-    name: 'Manage Reservations',
-    module: 'reservations',
-    description: 'Create, confirm, seat, and cancel table reservations',
-  },
-  {
-    code: Permissions.WAITLIST_READ,
-    name: 'View Waitlist',
-    module: 'reservations',
-    description: 'View current waitlist queue and estimated wait times',
-  },
-  {
-    code: Permissions.WAITLIST_MANAGE,
-    name: 'Manage Waitlist',
-    module: 'reservations',
-    description: 'Add guests to waitlist, notify, seat, or remove from queue',
-  },
-  {
-    code: Permissions.CENTRAL_KITCHEN_READ,
-    name: 'View Central Kitchen',
-    module: 'central_kitchen',
-    description: 'View replenishment indents, commissary batch production, and stock transfers',
-  },
-  {
-    code: Permissions.CENTRAL_KITCHEN_MANAGE,
-    name: 'Manage Central Kitchen',
-    module: 'central_kitchen',
-    description: 'Create and dispatch indents, record production batches and quality checks',
-  },
-  {
-    code: Permissions.FRANCHISE_READ,
-    name: 'View Franchise Information',
-    module: 'franchise',
-    description: 'View franchise outlet models, royalty agreements, and billing settlements',
-  },
-  {
-    code: Permissions.FRANCHISE_MANAGE,
-    name: 'Manage Franchise Agreements',
-    module: 'franchise',
-    description:
-      'Configure franchise royalty rates, generate settlement invoices, and record payments',
-  },
-  {
-    code: Permissions.MULTISTORE_CATALOG_MANAGE,
-    name: 'Manage Multi-Store Catalog',
-    module: 'multistore',
-    description: 'Publish central menu items and configure outlet-specific price overrides',
-  },
 ];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
@@ -438,12 +288,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.PAYMENT_MANAGE,
     Permissions.DRAWER_READ,
     Permissions.DRAWER_MANAGE,
-    Permissions.INVENTORY_READ,
-    Permissions.INVENTORY_MANAGE,
-    Permissions.INVENTORY_TRANSFER,
-    Permissions.RECIPE_READ,
-    Permissions.RECIPE_MANAGE,
-    Permissions.RECIPE_COST_READ,
     Permissions.CUSTOMER_READ,
     Permissions.CUSTOMER_MANAGE,
     Permissions.LOYALTY_READ,
@@ -457,19 +301,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.PRINTER_READ,
     Permissions.PRINTER_MANAGE,
     Permissions.DRAWER_KICK,
-    Permissions.CHANNEL_READ,
-    Permissions.CHANNEL_MANAGE,
-    Permissions.COMMUNICATION_READ,
-    Permissions.COMMUNICATION_SEND,
-    Permissions.COMMUNICATION_MANAGE,
-    Permissions.RESERVATION_READ,
-    Permissions.RESERVATION_MANAGE,
-    Permissions.WAITLIST_READ,
-    Permissions.WAITLIST_MANAGE,
-    Permissions.CENTRAL_KITCHEN_READ,
-    Permissions.CENTRAL_KITCHEN_MANAGE,
-    Permissions.FRANCHISE_READ,
-    Permissions.MULTISTORE_CATALOG_MANAGE,
   ],
   [StaffRole.CASHIER]: [
     Permissions.TENANT_READ,
@@ -490,11 +321,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.TABLE_OPERATIONS,
     Permissions.PRINTER_READ,
     Permissions.DRAWER_KICK,
-    Permissions.COMMUNICATION_SEND,
-    Permissions.RESERVATION_READ,
-    Permissions.RESERVATION_MANAGE,
-    Permissions.WAITLIST_READ,
-    Permissions.WAITLIST_MANAGE,
   ],
   [StaffRole.WAITER]: [
     Permissions.USER_READ,
@@ -506,9 +332,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.KITCHEN_UPDATE,
     Permissions.CUSTOMER_READ,
     Permissions.TABLE_OPERATIONS,
-    Permissions.RESERVATION_READ,
-    Permissions.WAITLIST_READ,
-    Permissions.WAITLIST_MANAGE,
   ],
   [StaffRole.KITCHEN]: [
     Permissions.USER_READ,
@@ -516,12 +339,7 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<ActorRole, Permission[]> = {
     Permissions.MENU_WRITE,
     Permissions.ORDER_READ,
     Permissions.KITCHEN_UPDATE,
-    Permissions.INVENTORY_READ,
-    Permissions.INVENTORY_MANAGE,
-    Permissions.RECIPE_READ,
     Permissions.WASTE_MANAGE,
-    Permissions.CENTRAL_KITCHEN_READ,
-    Permissions.CENTRAL_KITCHEN_MANAGE,
   ],
   [SYSTEM_ROLE_SUPER_ADMIN]: Object.values(Permissions),
 };

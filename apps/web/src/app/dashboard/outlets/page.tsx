@@ -11,6 +11,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Input,
   Label,
   Select,
@@ -33,6 +38,8 @@ import {
 export default function OutletsPage() {
   const [outlets, setOutlets] = useState<OutletRecordDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingArchiveOutlet, setPendingArchiveOutlet] = useState<OutletRecordDto | null>(null);
+  const [archivingOutlet, setArchivingOutlet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -313,7 +320,7 @@ export default function OutletsPage() {
                           </span>
                           <code
                             data-testid={`outlet-id-text-${outlet.id}`}
-                            className="rounded-md border border-border bg-secondary/80 px-2 py-0.5 font-mono text-xs font-semibold text-foreground select-all tracking-tight"
+                            className="max-w-full break-all rounded-md border border-border bg-secondary/80 px-2 py-0.5 font-mono text-xs font-semibold text-foreground select-all tracking-tight"
                           >
                             {outlet.id}
                           </code>
@@ -381,8 +388,9 @@ export default function OutletsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            aria-label={`Archive ${outlet.name}`}
                             className="text-destructive hover:text-destructive"
-                            onClick={() => void handleDelete(outlet)}
+                            onClick={() => setPendingArchiveOutlet(outlet)}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -396,6 +404,56 @@ export default function OutletsPage() {
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={Boolean(pendingArchiveOutlet)}
+        onOpenChange={(open) => {
+          if (!open && !archivingOutlet) setPendingArchiveOutlet(null);
+        }}
+      >
+        <DialogContent
+          onClose={() => {
+            if (!archivingOutlet) setPendingArchiveOutlet(null);
+          }}
+          className="max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle>Archive Outlet?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to archive &ldquo;{pendingArchiveOutlet?.name}&rdquo;? Active
+              staff access to this branch will stop immediately while historical billing and order
+              records remain preserved.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={archivingOutlet}
+              onClick={() => setPendingArchiveOutlet(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={archivingOutlet}
+              onClick={async () => {
+                if (!pendingArchiveOutlet) return;
+                setArchivingOutlet(true);
+                try {
+                  await handleDelete(pendingArchiveOutlet);
+                  setPendingArchiveOutlet(null);
+                } finally {
+                  setArchivingOutlet(false);
+                }
+              }}
+            >
+              {archivingOutlet ? 'Archiving...' : 'Archive Outlet'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

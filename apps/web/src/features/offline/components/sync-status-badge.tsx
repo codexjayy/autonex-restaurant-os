@@ -14,8 +14,14 @@ export function SyncStatusBadge({ outletId, className }: SyncStatusBadgeProps) {
   const { isOnline, isSyncing, pendingCount, conflicts, triggerSync, clearConflicts } =
     useOfflineSync(outletId);
   const [conflictDialogOpen, setConflictDialogOpen] = React.useState(false);
+  // Defer dynamic navigator/IndexedDB sync status until mount so SSR and initial hydration HTML match identically.
+  const [mounted, setMounted] = React.useState(false);
 
-  if (!isOnline) {
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (mounted && !isOnline) {
     return (
       <Badge
         variant="warning"
@@ -29,7 +35,7 @@ export function SyncStatusBadge({ outletId, className }: SyncStatusBadgeProps) {
     );
   }
 
-  if (isSyncing) {
+  if (mounted && isSyncing) {
     return (
       <Badge
         variant="info"
@@ -41,7 +47,7 @@ export function SyncStatusBadge({ outletId, className }: SyncStatusBadgeProps) {
     );
   }
 
-  if (conflicts && conflicts.length > 0) {
+  if (mounted && conflicts && conflicts.length > 0) {
     return (
       <>
         <Badge

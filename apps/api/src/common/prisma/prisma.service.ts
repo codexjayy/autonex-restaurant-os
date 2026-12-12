@@ -66,36 +66,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Delegating getters for direct model access on appClient
-  get inventoryCategory() {
-    return this.appClient.inventoryCategory;
-  }
-  get inventoryItem() {
-    return this.appClient.inventoryItem;
-  }
-  get outletStock() {
-    return this.appClient.outletStock;
-  }
-  get stockMovement() {
-    return this.appClient.stockMovement;
-  }
-  get stockTransfer() {
-    return this.appClient.stockTransfer;
-  }
-  get stockTransferItem() {
-    return this.appClient.stockTransferItem;
-  }
-  get recipe() {
-    return this.appClient.recipe;
-  }
-  get recipeItem() {
-    return this.appClient.recipeItem;
-  }
-  get recipeHistory() {
-    return this.appClient.recipeHistory;
-  }
-  get orderStockDeduction() {
-    return this.appClient.orderStockDeduction;
-  }
   get outlet() {
     return this.appClient.outlet;
   }
@@ -156,41 +126,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get printerDevice() {
     return this.appClient.printerDevice;
   }
-  get channelIntegration() {
-    return this.appClient.channelIntegration;
-  }
-  get communicationConfig() {
-    return this.appClient.communicationConfig;
-  }
-  get communicationLog() {
-    return this.appClient.communicationLog;
-  }
-  get customerConsent() {
-    return this.appClient.customerConsent;
-  }
   get customer() {
     return this.appClient.customer;
-  }
-  get reservation() {
-    return this.appClient.reservation;
-  }
-  get waitlistEntry() {
-    return this.appClient.waitlistEntry;
-  }
-  get centralKitchenIndent() {
-    return this.appClient.centralKitchenIndent;
-  }
-  get centralKitchenIndentItem() {
-    return this.appClient.centralKitchenIndentItem;
-  }
-  get productionBatch() {
-    return this.appClient.productionBatch;
-  }
-  get outletMenuOverride() {
-    return this.appClient.outletMenuOverride;
-  }
-  get franchiseSettlement() {
-    return this.appClient.franchiseSettlement;
   }
   get subscription() {
     return this.appClient.subscription;

@@ -283,13 +283,20 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
             this.kitchenGateway.emitKdsEvent(envelope);
             this.realtimeEvents?.emit({
+              id: row.id,
               type: row.topic === 'order.created' ? 'order.created' : 'order.updated',
               tenantId: row.tenantId,
               outletId: ticket.outletId,
+              entityId: ticket.id,
+              tenantWide: false,
+              timestamp: envelope.createdAt,
               payload: {
                 topic: row.topic,
                 orderId: ticket.id,
+                sessionId: ticket.sessionId,
+                tableId: ticket.tableId,
                 kotNumber: ticket.kotNumber,
+                roundNumber: ticket.roundNumber,
                 tableNumber: ticket.tableNumber,
                 kitchenStatus: ticket.kitchenStatus,
               },
@@ -320,6 +327,22 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
             };
 
             this.kitchenGateway.emitFloorEvent(envelope);
+            this.realtimeEvents?.emit({
+              id: row.id,
+              type: row.topic === 'session.closed' ? 'session.closed' : 'session.updated',
+              tenantId: row.tenantId,
+              outletId,
+              entityId: envelope.sessionId,
+              tenantWide: false,
+              timestamp: envelope.createdAt,
+              payload: {
+                topic: row.topic,
+                sessionId: envelope.sessionId,
+                tableId: envelope.tableId,
+                status: envelope.status,
+                lifecycleStage: envelope.lifecycleStage,
+              },
+            });
           } else if (
             row.topic === 'bill.generated' ||
             row.topic === 'bill.updated' ||
@@ -333,6 +356,32 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
               throw new Error(`Missing outletId metadata for billing outbox event ${row.id}`);
             }
 
+            const createdAt =
+              row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt);
+
+            // Resolve tableId if absent on billing/payment payload so guest table streams update
+            let tableId = typeof payload.tableId === 'string' ? payload.tableId : undefined;
+            const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : undefined;
+            if (!tableId && sessionId) {
+              const sessRow = await this.prisma.runAsSystemAdmin((adminDb) =>
+                adminDb.diningSession.findFirst({
+                  where: { id: sessionId, tenantId: row.tenantId },
+                  select: { tableId: true },
+                }),
+              );
+              tableId = sessRow?.tableId ?? undefined;
+            }
+
+            const safePayload: Record<string, unknown> = {
+              topic: row.topic,
+              billId: payload.billId ?? row.aggregateId,
+              sessionId: sessionId ?? null,
+              tableId: tableId ?? null,
+              status: payload.status ?? null,
+              method: payload.method ?? null,
+              amountPaise: typeof payload.amountPaise === 'number' ? payload.amountPaise : null,
+            };
+
             this.kitchenGateway.emitBillingEvent({
               eventId: row.id,
               topic: row.topic,
@@ -340,19 +389,53 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
               outletId,
               aggregateType: row.aggregateType,
               aggregateId: row.aggregateId,
-              payload,
-              createdAt:
-                row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+              payload: safePayload,
+              createdAt,
             });
             this.realtimeEvents?.emit({
+              id: row.id,
               type: 'payment.updated',
               tenantId: row.tenantId,
               outletId,
-              payload: {
-                topic: row.topic,
-                aggregateId: row.aggregateId,
-                ...payload,
-              },
+              entityId: row.aggregateId,
+              tenantWide: false,
+              timestamp: createdAt,
+              payload: safePayload,
+            });
+          } else if (row.topic === 'menu.updated') {
+            const payload = (row.payloadJson ?? {}) as Record<string, unknown>;
+            const outletId = typeof payload.outletId === 'string' ? payload.outletId : '';
+            if (!outletId) {
+              throw new Error(`Missing outletId metadata for menu outbox event ${row.id}`);
+            }
+
+            const createdAt =
+              row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt);
+            const safePayload: Record<string, unknown> = {
+              action: payload.action ?? 'updated',
+              itemId: payload.itemId ?? null,
+              categoryId: payload.categoryId ?? null,
+              inStock: typeof payload.inStock === 'boolean' ? payload.inStock : null,
+            };
+
+            this.kitchenGateway.emitMenuEvent({
+              eventId: row.id,
+              topic: 'menu.updated',
+              tenantId: row.tenantId,
+              outletId,
+              aggregateId: row.aggregateId,
+              payload: safePayload,
+              createdAt,
+            });
+            this.realtimeEvents?.emit({
+              id: row.id,
+              type: 'menu.updated',
+              tenantId: row.tenantId,
+              outletId,
+              entityId: row.aggregateId,
+              tenantWide: false,
+              timestamp: createdAt,
+              payload: safePayload,
             });
           }
 

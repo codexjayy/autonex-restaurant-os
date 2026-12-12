@@ -40,6 +40,12 @@ export interface ResolvedQrTable {
   table_pin_enabled: boolean;
 }
 
+export const DEFAULT_OUTLET_TABLE_COUNT = 12;
+
+export function buildDefaultTableNumbers(count = DEFAULT_OUTLET_TABLE_COUNT): string[] {
+  return Array.from({ length: count }, (_, idx) => `Table ${idx + 1}`);
+}
+
 const RAW_QR_TOKEN_REGEX = /^[A-Za-z0-9_-]{20,128}$/;
 
 function sortTablesNaturally<T extends { tableNumber: string }>(tables: readonly T[]): T[] {
@@ -242,6 +248,204 @@ export class TablesService {
         },
       });
     }
+  }
+
+  async seedDefaultTablesInTx(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      outletId: string;
+      actorUserId: string;
+      actorRole: string;
+      ipAddress?: string | null;
+      enforceFullQuota?: boolean;
+    },
+  ): Promise<{
+    createdCount: number;
+    existingCount: number;
+    totalCount: number;
+    status: 'INITIALIZED' | 'ALREADY_COMPLETE' | 'EXCEEDS_DEFAULT' | 'QUOTA_LIMITED';
+    tables: ReturnType<TablesService['serializeTableWithQr']>[];
+  }> {
+    if (
+      typeof tx.restaurantTable?.findMany !== 'function' ||
+      typeof tx.restaurantTable?.create !== 'function' ||
+      typeof tx.tableQrToken?.create !== 'function'
+    ) {
+      return {
+        createdCount: 0,
+        existingCount: 0,
+        totalCount: 0,
+        status: 'ALREADY_COMPLETE',
+        tables: [],
+      };
+    }
+
+    if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('table_setup:' || ${params.outletId}))`;
+    }
+
+    const existingTables = await tx.restaurantTable.findMany({
+      where: { outletId: params.outletId },
+      select: { id: true, tableNumber: true, isActive: true },
+    });
+
+    const existingCount = existingTables.length;
+    if (existingCount >= DEFAULT_OUTLET_TABLE_COUNT) {
+      return {
+        createdCount: 0,
+        existingCount,
+        totalCount: existingCount,
+        status: existingCount > DEFAULT_OUTLET_TABLE_COUNT ? 'EXCEEDS_DEFAULT' : 'ALREADY_COMPLETE',
+        tables: [],
+      };
+    }
+
+    const missingNeeded = DEFAULT_OUTLET_TABLE_COUNT - existingCount;
+    let allowedToCreate = missingNeeded;
+
+    if (
+      typeof tx.subscription?.findUnique === 'function' &&
+      typeof tx.restaurantTable?.count === 'function'
+    ) {
+      if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('table_quota:' || ${params.tenantId}))`;
+      }
+
+      const subscription = await tx.subscription.findUnique({
+        where: { tenantId: params.tenantId },
+        include: { plan: { select: { maxTables: true, name: true } } },
+      });
+
+      const maxTables = subscription?.plan?.maxTables;
+      if (typeof maxTables === 'number' && maxTables > 0) {
+        const currentTenantActive = await tx.restaurantTable.count({
+          where: { tenantId: params.tenantId, isActive: true },
+        });
+        const remainingQuota = Math.max(0, maxTables - currentTenantActive);
+
+        if (params.enforceFullQuota && remainingQuota < missingNeeded) {
+          const planLabel = subscription?.plan?.name
+            ? `${subscription.plan.name} plan`
+            : 'current plan';
+          throw new ForbiddenException({
+            code: ErrorCode.FORBIDDEN,
+            message: `Table limit reached: your ${planLabel} allows up to ${maxTables} active tables (${currentTenantActive}/${maxTables} in use, need ${missingNeeded} more to reach ${DEFAULT_OUTLET_TABLE_COUNT}).`,
+            details: {
+              quota: 'maxTables',
+              current: currentTenantActive,
+              limit: maxTables,
+              missingNeeded,
+              planName: subscription?.plan?.name ?? null,
+            },
+          });
+        }
+
+        allowedToCreate = Math.min(missingNeeded, remainingQuota);
+      }
+    }
+
+    if (allowedToCreate <= 0) {
+      return {
+        createdCount: 0,
+        existingCount,
+        totalCount: existingCount,
+        status: 'QUOTA_LIMITED',
+        tables: [],
+      };
+    }
+
+    const existingNormalized = new Set(
+      existingTables.map((t) => t.tableNumber.trim().toLowerCase()),
+    );
+
+    const candidates: string[] = [];
+    for (
+      let i = 1;
+      candidates.length < allowedToCreate && i <= DEFAULT_OUTLET_TABLE_COUNT + 50;
+      i += 1
+    ) {
+      const candidate = `Table ${i}`;
+      if (!existingNormalized.has(candidate.toLowerCase())) {
+        candidates.push(candidate);
+        existingNormalized.add(candidate.toLowerCase());
+      }
+    }
+
+    const createdSerialized: ReturnType<TablesService['serializeTableWithQr']>[] = [];
+    for (const tableNumber of candidates) {
+      const created = await tx.restaurantTable.create({
+        data: {
+          tenantId: params.tenantId,
+          outletId: params.outletId,
+          tableNumber,
+          label: null,
+          floorSection: null,
+          capacity: 4,
+          status: 'AVAILABLE',
+          isActive: true,
+        },
+      });
+      const qrToken = await this.issueQrTokenTx(
+        tx,
+        params.tenantId,
+        params.outletId,
+        created.id,
+        1,
+      );
+      createdSerialized.push(
+        this.serializeTableWithQr({
+          ...created,
+          qrTokens: [qrToken],
+        }),
+      );
+    }
+
+    if (createdSerialized.length > 0 && tx.auditLog?.create) {
+      await tx.auditLog.create({
+        data: {
+          tenantId: params.tenantId,
+          actorUserId: params.actorUserId,
+          actorRole: params.actorRole,
+          action: 'DEFAULT_TABLES_INITIALIZED',
+          entityType: 'Outlet',
+          entityId: params.outletId,
+          afterJson: {
+            createdCount: createdSerialized.length,
+            previousCount: existingCount,
+            totalCount: existingCount + createdSerialized.length,
+            tableNumbers: createdSerialized.map((t) => t.tableNumber),
+          },
+          ipAddress: params.ipAddress ?? null,
+        },
+      });
+    }
+
+    return {
+      createdCount: createdSerialized.length,
+      existingCount,
+      totalCount: existingCount + createdSerialized.length,
+      status: 'INITIALIZED',
+      tables: createdSerialized,
+    };
+  }
+
+  async initializeDefaultTables(principal: AuthenticatedPrincipal) {
+    const ctx = requireOutletContext(principal);
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    return this.prisma.runInTenantTx(
+      (tx) =>
+        this.seedDefaultTablesInTx(tx, {
+          tenantId: ctx.tenantId,
+          outletId: ctx.outletId,
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          ipAddress,
+          enforceFullQuota: true,
+        }),
+      ctx.tenantId,
+    );
   }
 
   async createTable(principal: AuthenticatedPrincipal, dto: CreateTableDto) {

@@ -44,7 +44,7 @@ export function MenuItemTable({
 
   return (
     <div
-      className={cn('overflow-x-auto rounded-xl border border-border bg-card shadow-xs', className)}
+      className={cn('overflow-x-auto rounded-xl border border-border bg-card shadow-sm', className)}
     >
       <table className="w-full text-left text-sm text-foreground">
         <thead className="bg-muted/70 text-xs uppercase font-bold text-muted-foreground border-b border-border">
@@ -70,6 +70,9 @@ export function MenuItemTable({
                     <img
                       src={item.imageUrl}
                       alt={item.name}
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
                       className="h-11 w-11 shrink-0 rounded-lg border border-border object-cover"
                     />
                   ) : (
@@ -175,7 +178,7 @@ export function MenuItemTable({
                       item.inStock ? 'bg-emerald-600' : 'bg-rose-600',
                     )}
                   />
-                  {item.inStock ? 'In Stock' : 'Out of Stock'}
+                  {item.inStock ? 'Available' : 'Out of Stock'}
                 </button>
               </td>
               {canManageMenu && (

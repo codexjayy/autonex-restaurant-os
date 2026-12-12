@@ -8,6 +8,11 @@ import {
   Button,
   Card,
   CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Select,
   useToast,
 } from '@autonex/ui';
@@ -24,6 +29,7 @@ import {
   type UpdateCategoryPayload,
   type UpdateMenuItemPayload,
 } from '@/features/menu';
+import { useRealtimeSync } from '@/lib/use-realtime-sync';
 import {
   ApiError,
   createMenuCategory,
@@ -61,6 +67,10 @@ export default function MenuEditorPage() {
   const [isDishDialogOpen, setIsDishDialogOpen] = React.useState(false);
   const [editingItem, setEditingItem] = React.useState<MenuItemView | null>(null);
   const [togglingItemId, setTogglingItemId] = React.useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<
+    { type: 'category'; target: MenuCategoryItem } | { type: 'item'; target: MenuItemView } | null
+  >(null);
+  const [deletingTarget, setDeletingTarget] = React.useState(false);
 
   const canManageMenu = currentRole === 'OWNER' || currentRole === 'MANAGER';
   const canToggleStock = canManageMenu || currentRole === 'KITCHEN';
@@ -84,6 +94,14 @@ export default function MenuEditorPage() {
   React.useEffect(() => {
     void loadMenu();
   }, [loadMenu]);
+
+  useRealtimeSync({
+    events: ['menu.updated'],
+    onSync: () => {
+      void loadMenu();
+    },
+    fallbackIntervalMs: 45_000,
+  });
 
   const allItems = React.useMemo<MenuItemView[]>(() => {
     return categories.flatMap((cat) =>
@@ -305,7 +323,7 @@ export default function MenuEditorPage() {
                   onClick={() => setSelectedCatId('ALL')}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     selectedCatId === 'ALL'
-                      ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                       : 'bg-card border-border text-foreground hover:bg-muted'
                   }`}
                 >
@@ -319,7 +337,7 @@ export default function MenuEditorPage() {
                     onClick={() => setSelectedCatId(c.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center gap-1.5 ${
                       selectedCatId === c.id
-                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
                         : 'bg-card border-border text-foreground hover:bg-muted'
                     }`}
                   >
@@ -354,7 +372,7 @@ export default function MenuEditorPage() {
                     size="sm"
                     variant="outline"
                     data-testid="delete-selected-category-btn"
-                    onClick={() => void handleDeleteCategory(selectedCategory)}
+                    onClick={() => setPendingDelete({ type: 'category', target: selectedCategory })}
                     className="text-destructive hover:text-destructive"
                   >
                     <Trash2 className="mr-1 h-3.5 w-3.5" />
@@ -440,7 +458,7 @@ export default function MenuEditorPage() {
               setEditingItem(item);
               setIsDishDialogOpen(true);
             }}
-            onDeleteItem={(item) => void handleDeleteItem(item)}
+            onDeleteItem={(item) => setPendingDelete({ type: 'item', target: item })}
           />
         )}
       </div>
@@ -467,6 +485,65 @@ export default function MenuEditorPage() {
         }}
         onSave={handleSaveDish}
       />
+
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deletingTarget) setPendingDelete(null);
+        }}
+      >
+        <DialogContent
+          onClose={() => {
+            if (!deletingTarget) setPendingDelete(null);
+          }}
+          className="max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {pendingDelete?.type === 'category' ? 'Delete Category?' : 'Remove Menu Dish?'}
+            </DialogTitle>
+            <DialogDescription>
+              {pendingDelete?.type === 'category'
+                ? `Are you sure you want to delete "${pendingDelete.target.name}"? This action only succeeds when the category has no active dishes.`
+                : pendingDelete?.type === 'item'
+                  ? `Are you sure you want to delete "${pendingDelete.target.name}"? Dishes referenced by past orders are safely archived instead of permanently removed.`
+                  : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={deletingTarget}
+              onClick={() => setPendingDelete(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="confirm-menu-delete-btn"
+              disabled={deletingTarget}
+              onClick={async () => {
+                if (!pendingDelete) return;
+                setDeletingTarget(true);
+                try {
+                  if (pendingDelete.type === 'category') {
+                    await handleDeleteCategory(pendingDelete.target);
+                  } else {
+                    await handleDeleteItem(pendingDelete.target);
+                  }
+                  setPendingDelete(null);
+                } finally {
+                  setDeletingTarget(false);
+                }
+              }}
+            >
+              {deletingTarget ? 'Removing...' : 'Confirm Delete'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   );
 }

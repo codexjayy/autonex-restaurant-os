@@ -1,7 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { DynamicModule, Global, Module, Provider } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { COMMUNICATION_QUEUE, ONBOARDING_QUEUE } from './queue.constants';
+import { ONBOARDING_QUEUE } from './queue.constants';
 import { OnboardingJobsProcessor } from './onboarding-jobs.processor';
 import { OnboardingJobsService } from './onboarding-jobs.service';
 import { RedisHealthService } from './redis-health.service';
@@ -40,7 +40,7 @@ export class QueueModule {
             };
           },
         }),
-        BullModule.registerQueue({ name: ONBOARDING_QUEUE }, { name: COMMUNICATION_QUEUE }),
+        BullModule.registerQueue({ name: ONBOARDING_QUEUE }),
       );
       providers.push(OnboardingJobsProcessor);
     }

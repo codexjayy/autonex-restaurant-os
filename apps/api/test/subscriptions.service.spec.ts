@@ -491,4 +491,149 @@ describe('SubscriptionsService, SupportCasesService & Read-Only Lock Lifecycle (
     expect(adminDetail.notes).toHaveLength(2);
     expect(adminDetail.notes?.some((n) => n.isInternal)).toBe(true);
   });
+
+  it('Step 14: falls back safely to global-sequence admin-assisted invoice when KYC pending, and activates requested plan on markInvoicePaid', async () => {
+    const subId = 'sub-pilot-1';
+    const proPlanId = 'plan-pro-pilot';
+    const starterPlanId = 'plan-starter-pilot';
+    const createdInvoices: any[] = [];
+    const subUpdates: any[] = [];
+    const tenantUpdates: any[] = [];
+
+    const periodStart = new Date();
+    const periodEnd = new Date(periodStart.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    const txMock = {
+      tenant: {
+        findUnique: jest.fn(async () => ({
+          id: tenantId,
+          name: 'Spice Pilot',
+          status: 'LOCKED',
+          pendingSuspensionAfterService: false,
+          outlets: [{ id: outletId }],
+        })),
+        findUniqueOrThrow: jest.fn(async () => ({
+          id: tenantId,
+          name: 'Spice Pilot',
+          status: 'ACTIVE',
+        })),
+        update: jest.fn(async (args: any) => {
+          tenantUpdates.push(args.data);
+          return { id: tenantId, ...args.data };
+        }),
+      },
+      plan: {
+        findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
+          where.id === proPlanId
+            ? {
+                id: proPlanId,
+                code: 'PRO',
+                name: 'Pro Plan',
+                monthlyPricePaise: 299900,
+                yearlyPricePaise: 2999000,
+                graceDays: 5,
+                isActive: true,
+              }
+            : null,
+        ),
+      },
+      subscription: {
+        findUnique: jest.fn(async () => ({
+          id: subId,
+          tenantId,
+          planId: subUpdates[0]?.planId ?? starterPlanId,
+          status: subUpdates[0]?.status ?? SubscriptionStatus.EXPIRED,
+          billingCycle: subUpdates[0]?.billingCycle ?? SubscriptionBillingCycle.MONTHLY,
+          startedAt: periodStart,
+          trialEndsAt: null,
+          currentPeriodStart: subUpdates[0]?.currentPeriodStart ?? periodStart,
+          currentPeriodEnd: subUpdates[0]?.currentPeriodEnd ?? periodEnd,
+          graceEndsAt: subUpdates[0]?.graceEndsAt ?? periodEnd,
+          autoRenew: true,
+          plan: subUpdates[0]?.planId
+            ? { id: proPlanId, code: 'PRO', name: 'Pro Plan', graceDays: 5 }
+            : { id: starterPlanId, code: 'STARTER', name: 'Starter', graceDays: 3 },
+        })),
+        update: jest.fn(async (args: any) => {
+          subUpdates.push(args.data);
+          return {
+            id: subId,
+            tenantId,
+            startedAt: periodStart,
+            trialEndsAt: null,
+            autoRenew: true,
+            ...args.data,
+            plan: { id: proPlanId, code: 'PRO', name: 'Pro Plan', graceDays: 5 },
+          };
+        }),
+      },
+      user: {
+        findUnique: jest.fn(async () => ({ email: 'owner@pilot.in', phone: '+919900001111' })),
+      },
+      subscriptionInvoice: {
+        count: jest.fn(async () => 41),
+        create: jest.fn(async ({ data }: any) => {
+          const row = {
+            id: 'inv-pilot-42',
+            createdAt: new Date(),
+            ...data,
+            plan: { name: 'Pro Plan' },
+          };
+          createdInvoices.push(row);
+          return row;
+        }),
+        findUnique: jest.fn(async () => ({
+          ...createdInvoices[0],
+          plan: { name: 'Pro Plan' },
+        })),
+        update: jest.fn(async ({ data }: any) => ({
+          ...createdInvoices[0],
+          ...data,
+          plan: { name: 'Pro Plan' },
+        })),
+      },
+      diningSession: { count: jest.fn(async () => 0) },
+      auditLog: { create: jest.fn(async ({ data }: any) => data) },
+    };
+
+    const dbWrapper = {
+      ...txMock,
+      $transaction: jest.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+    };
+    const prismaMock = {
+      runInTenantTx: jest.fn(async (cb: (tx: typeof txMock) => Promise<unknown>) => cb(txMock)),
+      runAsSystemAdmin: jest.fn(async (cb: (db: typeof dbWrapper) => Promise<unknown>) =>
+        cb(dbWrapper),
+      ),
+    } as unknown as PrismaService;
+
+    const paymentServiceMock = {
+      createCheckout: jest.fn().mockRejectedValue(new Error('PAYMENT_GATEWAY_PENDING_ACTIVATION')),
+    } as any;
+
+    const service = new SubscriptionsService(
+      prismaMock,
+      new TenantContextService(),
+      paymentServiceMock,
+    );
+
+    const changeRes = await service.ownerChangePlan(ownerPrincipal, {
+      planId: proPlanId,
+      billingCycle: SubscriptionBillingCycle.MONTHLY,
+    });
+    expect(changeRes.action).toBe('INVOICE_GENERATED');
+    expect((changeRes.checkoutSession as any)?.provider).toBe('manual_admin');
+    expect(changeRes.invoice?.invoiceNumber).toMatch(/-00042$/);
+
+    const paidDto = await service.markInvoicePaid(
+      superAdminPrincipal,
+      'inv-pilot-42',
+      'NEFT-PILOT-999',
+      'Verified pilot NEFT',
+    );
+    expect(paidDto.status).toBe('PAID');
+    expect(subUpdates[0]?.planId).toBe(proPlanId);
+    expect(subUpdates[0]?.status).toBe('ACTIVE');
+    expect(tenantUpdates.some((u) => u.status === 'ACTIVE')).toBe(true);
+  });
 });

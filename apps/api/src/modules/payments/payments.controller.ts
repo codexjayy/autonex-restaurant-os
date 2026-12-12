@@ -1,10 +1,12 @@
 import { Body, Controller, Headers, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Permissions } from '@autonex/permissions';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
   CreateRazorpayOrderDto,
@@ -24,6 +26,7 @@ export class PaymentsController {
   ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.PAYMENT_MANAGE)
   @Post('bills/:billId/manual')
   recordManualPayment(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -35,6 +38,7 @@ export class PaymentsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.PAYMENT_MANAGE)
   @Post('bills/:billId/razorpay/order')
   createRazorpayOrder(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -46,6 +50,7 @@ export class PaymentsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.PAYMENT_MANAGE)
   @Post('razorpay/verify')
   verifyRazorpayPayment(
     @CurrentUser() principal: AuthenticatedPrincipal,
@@ -55,16 +60,19 @@ export class PaymentsController {
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.PAYMENT_MANAGE)
   @Post('bills/:billId/refunds')
   issueRefund(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('billId', ParseUUIDPipe) billId: string,
     @Body() dto: CreateRefundDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.paymentsService.issueRefund(principal, billId, dto);
+    return this.paymentsService.issueRefund(principal, billId, dto, idempotencyKey);
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.PAYMENT_MANAGE)
   @Post('reconcile')
   runManualReconcile(@CurrentUser() principal: AuthenticatedPrincipal) {
     return this.reconciliationService.runManualReconcile(principal);

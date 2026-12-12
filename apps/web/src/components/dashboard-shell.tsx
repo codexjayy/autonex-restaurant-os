@@ -1,37 +1,30 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BrandLogo } from './brand-logo';
-import { Badge, Button, Select, Separator, cn } from '@autonex/ui';
+import { Badge, Button, Select, cn } from '@autonex/ui';
 import { StaffRole } from '@autonex/shared';
 import {
   BarChart3,
-  Boxes,
   Building2,
-  CalendarDays,
   ChefHat,
   ChevronDown,
   ConciergeBell,
   CreditCard,
-  Globe,
-  HeartHandshake,
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
-  Network,
-  Printer,
+  PanelLeftClose,
+  PanelLeftOpen,
   QrCode,
   ReceiptIndianRupee,
-  ScrollText,
   Settings,
-  ShieldCheck,
   Store,
+  UserCircle2,
   Users,
   UtensilsCrossed,
-  Wallet,
   X,
 } from 'lucide-react';
 import { SubscriptionBanner } from '@/components/subscription-banner';
@@ -71,8 +64,8 @@ const ALL_MANAGERS: StaffRole[] = [StaffRole.OWNER, StaffRole.MANAGER];
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    id: 'overview',
-    label: 'Overview',
+    id: 'workspace',
+    label: 'Workspace',
     items: [
       {
         label: 'Overview',
@@ -83,19 +76,13 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'restaurant_floor',
-    label: 'Restaurant Floor',
+    id: 'restaurant_operations',
+    label: 'Restaurant Operations',
     items: [
       {
         label: 'Dining Floor',
         href: '/dashboard/floor',
         icon: Building2,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
-      },
-      {
-        label: 'Reservations & Waitlist',
-        href: '/dashboard/reservations',
-        icon: CalendarDays,
         roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
       },
       {
@@ -108,13 +95,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'Waiter Station',
         href: '/dashboard/waiter',
         icon: ConciergeBell,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER],
-      },
-      {
-        label: 'Quick Order',
-        href: '/dashboard/staff-order',
-        icon: UtensilsCrossed,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.WAITER],
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER],
       },
       {
         label: 'Kitchen KDS',
@@ -131,8 +112,8 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'orders_billing',
-    label: 'Orders & Billing',
+    id: 'billing',
+    label: 'Billing',
     items: [
       {
         label: 'Billing & Payments',
@@ -140,41 +121,23 @@ const NAV_GROUPS: NavGroup[] = [
         icon: ReceiptIndianRupee,
         roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
       },
-      {
-        label: 'Cash Drawer',
-        href: '/dashboard/drawer',
-        icon: Wallet,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
-      },
     ],
   },
   {
-    id: 'menu_inventory',
-    label: 'Menu & Inventory',
+    id: 'menu_management',
+    label: 'Menu Management',
     items: [
       {
-        label: 'Menu Editor',
+        label: 'Menu',
         href: '/dashboard/menu',
         icon: UtensilsCrossed,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
-      },
-      {
-        label: 'Inventory & Stock',
-        href: '/dashboard/inventory',
-        icon: Boxes,
-        roles: ALL_MANAGERS,
-      },
-      {
-        label: 'Recipes & Costing',
-        href: '/dashboard/recipes',
-        icon: ScrollText,
-        roles: ALL_MANAGERS,
+        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.KITCHEN],
       },
     ],
   },
   {
-    id: 'reports',
-    label: 'Reports',
+    id: 'business_insights',
+    label: 'Business Insights',
     items: [
       {
         label: 'Analytics & Reports',
@@ -182,24 +145,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: BarChart3,
         roles: ALL_MANAGERS,
       },
-      {
-        label: 'Customers & Loyalty',
-        href: '/dashboard/customers',
-        icon: HeartHandshake,
-        roles: [StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER],
-      },
     ],
   },
   {
-    id: 'settings',
-    label: 'Settings',
+    id: 'management',
+    label: 'Management',
     items: [
-      {
-        label: 'Multi-Store & Central Kitchen',
-        href: '/dashboard/multistore',
-        icon: Network,
-        roles: ALL_MANAGERS,
-      },
       {
         label: 'Outlets',
         href: '/dashboard/outlets',
@@ -219,24 +170,6 @@ const NAV_GROUPS: NavGroup[] = [
         roles: ALL_MANAGERS,
       },
       {
-        label: 'Printers & Hardware',
-        href: '/dashboard/settings/printers',
-        icon: Printer,
-        roles: ALL_MANAGERS,
-      },
-      {
-        label: 'Sales Channels',
-        href: '/dashboard/settings/channels',
-        icon: Globe,
-        roles: ALL_MANAGERS,
-      },
-      {
-        label: 'Communication & WhatsApp',
-        href: '/dashboard/settings/communication',
-        icon: MessageSquare,
-        roles: ALL_MANAGERS,
-      },
-      {
         label: 'Plan & Support',
         href: '/dashboard/plan',
         icon: CreditCard,
@@ -245,6 +178,39 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+function shouldShowSidebarStatus(status?: string, role?: string | null): boolean {
+  if (!status) return false;
+  if (
+    status === 'PENDING_APPROVAL' ||
+    status === 'LOCKED' ||
+    status === 'SUSPENDED' ||
+    status === 'REJECTED'
+  ) {
+    return true;
+  }
+  if ((status === 'GRACE' || status === 'TRIAL') && role === StaffRole.OWNER) {
+    return true;
+  }
+  return false;
+}
+
+function formatRoleLabel(role?: string | null): string {
+  switch (role) {
+    case StaffRole.OWNER:
+      return 'Owner';
+    case StaffRole.MANAGER:
+      return 'Manager';
+    case StaffRole.CASHIER:
+      return 'Cashier';
+    case StaffRole.WAITER:
+      return 'Waiter';
+    case StaffRole.KITCHEN:
+      return 'Kitchen';
+    default:
+      return role ?? 'Staff';
+  }
+}
 
 function statusVariant(status?: string) {
   switch (status) {
@@ -284,6 +250,8 @@ export interface DashboardShellProps {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  fullWidth?: boolean;
+  hideSubscriptionBanner?: boolean;
   onOutletChanged?: (outletId: string) => void;
   children: React.ReactNode;
 }
@@ -292,29 +260,39 @@ export function DashboardShell({
   title,
   subtitle,
   actions,
+  fullWidth = false,
+  hideSubscriptionBanner = false,
   onOutletChanged,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
 
+  const [hydrated, setHydrated] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [me, setMe] = useState<UserMeProfileDto | null>(null);
   const [tenant, setTenant] = useState<TenantCurrentDto | null>(null);
   const [outlets, setOutlets] = useState<OutletRecordDto[]>([]);
   const [activeOutletId, setActiveOutletId] = useState<string>('');
+  const activeOutletIdRef = useRef<string>('');
   const [switchingOutlet, setSwitchingOutlet] = useState(false);
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    overview: true,
-    restaurant_floor: true,
-    orders_billing: true,
-    menu_inventory: true,
-    reports: true,
-    settings: true,
+    workspace: true,
+    restaurant_operations: true,
+    billing: true,
+    menu_management: true,
+    business_insights: true,
+    management: true,
   });
 
   useEffect(() => {
+    activeOutletIdRef.current = activeOutletId;
+  }, [activeOutletId]);
+
+  useEffect(() => {
+    setHydrated(true);
     try {
       const saved = localStorage.getItem('autonex_sidebar_groups');
       if (saved) {
@@ -323,10 +301,26 @@ export function DashboardShell({
           setExpandedGroups((prev) => ({ ...prev, ...parsed }));
         }
       }
+      const savedCollapse = localStorage.getItem('ordino_sidebar_collapsed');
+      if (savedCollapse === '1') {
+        setSidebarCollapsed(true);
+      }
     } catch {
       // Ignore storage parse error
     }
   }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('ordino_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage write error
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     for (const group of NAV_GROUPS) {
@@ -361,10 +355,10 @@ export function DashboardShell({
     });
   };
 
-  const userRole = me?.role ?? getStoredSession('tenant')?.user?.role;
+  const userRole = me?.role ?? (hydrated ? getStoredSession('tenant')?.user?.role : undefined);
 
   const isItemAllowed = (item: NavItem) => {
-    if (!userRole) return true;
+    if (!userRole) return false;
     if (!item.roles || item.roles.length === 0) return true;
     return item.roles.includes(userRole as StaffRole);
   };
@@ -390,10 +384,20 @@ export function DashboardShell({
       setActiveOutletId(stored.user.outletId);
     }
 
+    const initialRole = stored.user?.role;
+    const canReadTenant =
+      initialRole === StaffRole.OWNER ||
+      initialRole === StaffRole.MANAGER ||
+      initialRole === StaffRole.CASHIER;
+    const canReadOutlets =
+      initialRole === StaffRole.OWNER ||
+      initialRole === StaffRole.MANAGER ||
+      initialRole === StaffRole.CASHIER;
+
     const [meRes, tenantRes, outletsRes] = await Promise.allSettled([
       getUsersMe(),
-      getCurrentTenant(),
-      listOutlets(),
+      canReadTenant ? getCurrentTenant() : Promise.resolve(null),
+      canReadOutlets ? listOutlets() : Promise.resolve([]),
     ]);
 
     if (meRes.status === 'fulfilled') {
@@ -422,16 +426,17 @@ export function DashboardShell({
       setMe((prev) => (prev ? { ...prev, tenantStatus: 'SUSPENDED' } : prev));
     }
 
-    if (tenantRes.status === 'fulfilled') {
+    if (tenantRes.status === 'fulfilled' && tenantRes.value) {
       setTenant(tenantRes.value);
     }
-    if (outletsRes.status === 'fulfilled') {
+    if (outletsRes.status === 'fulfilled' && Array.isArray(outletsRes.value)) {
       const fetchedOutlets = outletsRes.value;
       setOutlets(fetchedOutlets);
 
       if (fetchedOutlets.length > 0) {
+        const currentActive = activeOutletIdRef.current;
         const candidateId =
-          activeOutletId ||
+          currentActive ||
           stored.user.outletId ||
           (meRes.status === 'fulfilled' ? meRes.value.outletId : '') ||
           '';
@@ -441,7 +446,7 @@ export function DashboardShell({
           fetchedOutlets.find((o) => o.isActive) ??
           fetchedOutlets[0];
 
-        if (validMatch && validMatch.id !== activeOutletId) {
+        if (validMatch && validMatch.id !== currentActive) {
           setActiveOutletId(validMatch.id);
         }
 
@@ -464,7 +469,7 @@ export function DashboardShell({
     }
 
     const liveStatus =
-      (tenantRes.status === 'fulfilled' ? tenantRes.value.status : undefined) ??
+      (tenantRes.status === 'fulfilled' && tenantRes.value ? tenantRes.value.status : undefined) ??
       (meRes.status === 'fulfilled' ? meRes.value.tenantStatus : undefined);
 
     if (liveStatus && stored.user.tenantStatus !== liveStatus) {
@@ -475,7 +480,7 @@ export function DashboardShell({
             ...stored.user,
             tenantStatus: liveStatus,
           },
-          ...(tenantRes.status === 'fulfilled'
+          ...(tenantRes.status === 'fulfilled' && tenantRes.value
             ? {
                 tenant: {
                   id: tenantRes.value.id,
@@ -558,6 +563,15 @@ export function DashboardShell({
     return () => window.clearInterval(timer);
   }, [tenant?.status, me?.tenantStatus, loadWorkspaceContext]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const handleOutletChange = async (nextOutletId: string) => {
     if (!nextOutletId || nextOutletId === activeOutletId) return;
     setSwitchingOutlet(true);
@@ -579,39 +593,52 @@ export function DashboardShell({
     router.replace('/login');
   };
 
-  const renderNavGroup = (group: NavGroup) => {
+  const renderNavGroup = (group: NavGroup, compact: boolean) => {
     const visibleItems = group.items.filter(isItemAllowed);
     if (visibleItems.length === 0) return null;
 
-    const isExpanded = expandedGroups[group.id] ?? true;
+    const isCollapsible = visibleItems.length > 1;
+    const isExpanded = compact || !isCollapsible || (expandedGroups[group.id] ?? true);
     const hasActiveItem = visibleItems.some((item) =>
       item.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(item.href),
     );
 
     return (
-      <div key={group.id} className="space-y-1" data-testid={`nav-group-${group.id}`}>
-        <button
-          type="button"
-          onClick={() => toggleGroup(group.id)}
-          aria-expanded={isExpanded}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors',
-            hasActiveItem
-              ? 'text-primary font-bold'
-              : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
-          )}
-        >
-          <span className="truncate">{group.label}</span>
-          <ChevronDown
+      <div
+        key={group.id}
+        className={cn(compact ? 'space-y-1' : 'space-y-1')}
+        data-testid={`nav-group-${group.id}`}
+      >
+        {!compact && isCollapsible && (
+          <button
+            type="button"
+            onClick={() => toggleGroup(group.id)}
+            aria-expanded={isExpanded}
             className={cn(
-              'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200',
-              !isExpanded && '-rotate-90',
+              'flex w-full items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors',
+              hasActiveItem ? 'text-orange-400/90' : 'text-slate-500 hover:text-slate-300',
             )}
-          />
-        </button>
+          >
+            <span className="truncate">{group.label}</span>
+            <ChevronDown
+              className={cn(
+                'h-3 w-3 shrink-0 text-slate-500 transition-transform duration-200',
+                !isExpanded && '-rotate-90',
+              )}
+            />
+          </button>
+        )}
+
+        {!compact && !isCollapsible && (
+          <div className="px-3 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+            {group.label}
+          </div>
+        )}
+
+        {compact && <div className="mx-3 my-1.5 h-px bg-white/[0.07]" />}
 
         {isExpanded && (
-          <div className="space-y-0.5 pt-0.5">
+          <div className="space-y-0.5">
             {visibleItems.map((item) => {
               const Icon = item.icon;
               const active =
@@ -622,17 +649,25 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={compact ? item.label : undefined}
+                  aria-label={item.label}
                   data-testid={`nav-item-${group.id}-${item.href.replace('/dashboard', '').replace('/', '') || 'root'}`}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                    'group relative flex items-center rounded-lg text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70',
+                    compact ? 'mx-auto h-10 w-10 justify-center' : 'gap-2.5 px-3 py-2',
                     active
-                      ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-                      : 'text-foreground/80 hover:bg-secondary hover:text-foreground',
+                      ? 'bg-orange-500 text-white shadow-sm shadow-orange-950/30 font-semibold'
+                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white',
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <Icon
+                    className={cn(
+                      'h-[18px] w-[18px] shrink-0 transition-colors',
+                      active ? 'text-white' : 'text-slate-400 group-hover:text-slate-200',
+                    )}
+                  />
+                  {!compact && <span className="truncate">{item.label}</span>}
                 </Link>
               );
             })}
@@ -642,143 +677,223 @@ export function DashboardShell({
     );
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-card">
-      <div className="flex items-center justify-between px-4 py-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <BrandLogo
-            variant="sidebar-light"
-            className="h-9 w-auto max-w-[130px] object-contain dark:hidden"
-            alt="ORDINO — Powered by AutoNex Technologies"
-          />
-          <BrandLogo
-            variant="sidebar-dark"
-            className="hidden h-9 w-auto max-w-[130px] object-contain dark:block"
-            alt="ORDINO — Powered by AutoNex Technologies"
-          />
+  const effectiveRole = me?.role ?? userRole ?? null;
+  const effectiveStatus = tenant?.status ?? me?.tenantStatus;
+  const restaurantName = tenant?.name ?? 'Restaurant Workspace';
+  const restaurantInitial = restaurantName.trim().charAt(0).toUpperCase() || 'O';
+  const showStatusBadge = shouldShowSidebarStatus(effectiveStatus, effectiveRole);
+
+  const renderSidebar = (compact: boolean) => (
+    <div className="flex h-full flex-col bg-[#0E1525] text-slate-200">
+      {/* Brand Header */}
+      <div
+        className={cn(
+          'flex items-center border-b border-white/[0.07]',
+          compact ? 'flex-col gap-2.5 px-2 py-3.5' : 'justify-between px-4 py-3.5',
+        )}
+      >
+        <Link
+          href="/dashboard"
+          className={cn(
+            'flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70 rounded-md',
+            compact ? 'justify-center' : 'min-w-0',
+          )}
+          title="ORDINO — Restaurant OS"
+          data-testid="sidebar-brand-link"
+        >
+          {compact ? (
+            <BrandLogo
+              variant="app-icon-dark"
+              className="h-9 w-9 rounded-lg object-contain"
+              alt="ORDINO"
+            />
+          ) : (
+            <BrandLogo
+              variant="dark-background"
+              className="h-10 w-auto max-w-[168px] object-contain"
+              alt="ORDINO — Powered by AutoNex Technologies"
+            />
+          )}
         </Link>
+
         <button
           type="button"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-md p-1 text-muted-foreground hover:bg-secondary lg:hidden"
-          aria-label="Close navigation"
+          onClick={toggleSidebarCollapsed}
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white lg:inline-flex"
+          title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+          data-testid="sidebar-collapse-toggle"
         >
-          <X className="h-5 w-5" />
+          {compact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
+
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white lg:hidden"
+            aria-label="Close navigation"
+            data-testid="mobile-drawer-close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
-      <div className="px-4 pb-3">
-        <div className="rounded-xl border border-border bg-secondary/40 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p
-                data-testid="sidebar-restaurant-name"
-                className="truncate text-sm font-semibold text-foreground"
-              >
-                {tenant?.name ?? 'Restaurant Workspace'}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {me?.name ?? 'Team Member'} • {me?.role ?? 'STAFF'}
-              </p>
-            </div>
-            <Badge
-              data-testid="sidebar-tenant-status"
-              variant={statusVariant(tenant?.status ?? me?.tenantStatus)}
-            >
-              {statusDisplayLabel(tenant?.status ?? me?.tenantStatus)}
-            </Badge>
+      {/* Compact Restaurant Identity & User Profile */}
+      {compact ? (
+        <div className="flex justify-center border-b border-white/[0.07] py-3">
+          <div
+            title={`${restaurantName} · ${me?.name ?? 'Team Member'} (${formatRoleLabel(effectiveRole)})`}
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.08] text-xs font-bold text-orange-400 select-none"
+          >
+            {restaurantInitial}
           </div>
         </div>
-      </div>
-
-      <Separator />
-
-      <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
-        {NAV_GROUPS.map((group) => renderNavGroup(group))}
-        {me?.isSuperAdmin && (
-          <div className="space-y-1 pt-2 border-t border-border/50">
-            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Platform
-            </p>
-            <Link
-              href="/super-admin"
-              className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium text-foreground/80 hover:bg-secondary"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span>Super Admin</span>
-            </Link>
+      ) : (
+        <div className="border-b border-white/[0.07] px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.08] text-xs font-bold text-orange-400 select-none">
+              {restaurantInitial}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p
+                  data-testid="sidebar-restaurant-name"
+                  className="truncate text-[13px] font-semibold text-white leading-tight"
+                >
+                  {restaurantName}
+                </p>
+                {showStatusBadge && (
+                  <Badge
+                    data-testid="sidebar-tenant-status"
+                    variant={statusVariant(effectiveStatus)}
+                    className="shrink-0 px-1.5 py-0 text-[9px] font-bold uppercase tracking-wide"
+                  >
+                    {statusDisplayLabel(effectiveStatus)}
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-slate-400 leading-tight">
+                {me?.name ?? 'Team Member'} · {formatRoleLabel(effectiveRole)}
+              </p>
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* Navigation Groups */}
+      <nav
+        aria-label="Primary Sidebar"
+        className={cn(
+          'flex-1 overflow-y-auto py-3',
+          compact ? 'space-y-1 px-1.5' : 'space-y-4 px-2.5',
+        )}
+      >
+        {!hydrated && !me ? (
+          <div className="space-y-2 px-1.5">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div key={n} className="h-8 animate-pulse rounded-lg bg-white/[0.06]" />
+            ))}
+          </div>
+        ) : (
+          NAV_GROUPS.map((group) => renderNavGroup(group, compact))
         )}
       </nav>
 
-      <Separator />
-
-      <div className="p-3">
+      {/* Fixed Bottom Sign Out */}
+      <div className="border-t border-white/[0.07] p-2.5">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           data-testid="logout-button"
           onClick={handleLogout}
-          className="w-full justify-start gap-2"
+          title={compact ? 'Sign Out' : undefined}
+          className={cn(
+            'w-full rounded-lg text-[13.5px] font-medium text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white',
+            compact ? 'h-10 justify-center px-0' : 'h-9 justify-start gap-2.5 px-3',
+          )}
         >
-          <LogOut className="h-4 w-4" />
-          <span>Sign Out</span>
+          <LogOut className="h-4 w-4 shrink-0 text-slate-400" />
+          {!compact && <span>Sign Out</span>}
         </Button>
       </div>
     </div>
   );
 
+  const containerWidthClass = fullWidth ? 'max-w-[1480px]' : 'max-w-7xl';
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-card lg:block">
-        {sidebarContent}
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        data-testid="desktop-sidebar"
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden border-r border-slate-800/80 bg-[#0E1525] transition-all duration-200 lg:block',
+          sidebarCollapsed ? 'w-[72px]' : 'w-64',
+        )}
+      >
+        {renderSidebar(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden" data-testid="mobile-sidebar-drawer">
           <div
-            className="fixed inset-0 bg-foreground/40 backdrop-blur-xs"
+            data-testid="mobile-sidebar-backdrop"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-64 border-r border-border bg-card shadow-xl">
-            {sidebarContent}
+          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-800/80 bg-[#0E1525] shadow-2xl">
+            {renderSidebar(false)}
           </aside>
         </div>
       )}
 
       {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-border bg-card/90 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-            <div className="flex items-center gap-3">
+      <div
+        className={cn(
+          'flex min-h-screen flex-col transition-all duration-200',
+          sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64',
+        )}
+      >
+        <header className="sticky top-0 z-20 border-b border-border/80 bg-card/95 backdrop-blur-sm">
+          <div
+            className={cn(
+              'mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-3 sm:px-6',
+              containerWidthClass,
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="rounded-lg border border-border p-2 text-foreground hover:bg-secondary lg:hidden"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:bg-secondary lg:hidden"
                 aria-label="Open menu"
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <BrandLogo
-                variant="icon-only"
-                className="h-7 w-auto object-contain lg:hidden"
-                alt="ORDINO"
-              />
-              <div>
-                <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+              <Link href="/dashboard" className="shrink-0 lg:hidden" aria-label="ORDINO Home">
+                <BrandLogo variant="icon-only" className="h-7 w-auto object-contain" alt="ORDINO" />
+              </Link>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold tracking-tight text-foreground sm:text-xl">
                   {title}
                 </h1>
-                {subtitle && <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>}
+                {subtitle && (
+                  <p className="hidden truncate text-xs text-muted-foreground sm:block">
+                    {subtitle}
+                  </p>
+                )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <SyncStatusBadge outletId={activeOutletId} />
               {outlets.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
+                <div className="flex items-center gap-1.5">
+                  <span className="hidden text-xs font-medium text-muted-foreground xl:inline">
                     Outlet:
                   </span>
                   <Select
@@ -787,7 +902,7 @@ export function DashboardShell({
                     value={activeOutletId || outlets[0]?.id || ''}
                     disabled={switchingOutlet}
                     onChange={(e) => void handleOutletChange(e.target.value)}
-                    className="h-9 min-w-[180px] text-xs font-medium"
+                    className="h-9 min-w-[140px] max-w-[200px] text-xs font-medium sm:min-w-[175px]"
                   >
                     {outlets.map((o) => (
                       <option key={o.id} value={o.id}>
@@ -797,14 +912,27 @@ export function DashboardShell({
                   </Select>
                 </div>
               )}
+              {me && (
+                <div className="hidden items-center gap-1.5 rounded-lg border border-border bg-secondary/50 px-2.5 py-1.5 text-xs xl:flex">
+                  <UserCircle2 className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="max-w-[120px] truncate font-medium text-foreground">
+                    {me.name}
+                  </span>
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                    {me.role}
+                  </span>
+                </div>
+              )}
               {actions}
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <main
+          className={cn('mx-auto w-full flex-1 px-4 py-5 sm:px-6 sm:py-6', containerWidthClass)}
+        >
           <OfflineBanner outletId={activeOutletId} />
-          <SubscriptionBanner />
+          {!hideSubscriptionBanner && <SubscriptionBanner />}
           {children}
         </main>
       </div>

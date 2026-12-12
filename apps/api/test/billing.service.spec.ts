@@ -10,9 +10,10 @@ import {
   TaxMode,
   TenantStatus,
 } from '@autonex/shared';
+import { ManagerApprovalService } from '../src/modules/auth/manager-approval.service';
 import { BillingService } from '../src/modules/billing/billing.service';
 import { ReceiptPdfService } from '../src/modules/billing/receipt-pdf.service';
-import { sha256Hex } from '../src/common/security/crypto.util';
+import { hashSecret, sha256Hex } from '../src/common/security/crypto.util';
 
 describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, Tax, Discounts, Void & PDF', () => {
   const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -35,6 +36,7 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
 
   const cashierPrincipal = makePrincipal(StaffRole.CASHIER, 'u-cashier', 'm-cashier');
   const waiterPrincipal = makePrincipal(StaffRole.WAITER, 'u-waiter', 'm-waiter');
+  const managerPin = '2468';
 
   function createBillingHarness(overrides?: {
     taxMode?: TaxMode;
@@ -325,6 +327,33 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
         }),
         findMany: jest.fn(async () => [...state.auditLogs].reverse()),
       },
+      outletSettings: {
+        findUnique: jest.fn(async () => ({
+          maxCashierDiscountPercent: 5,
+          maxManagerDiscountPercent: 20,
+        })),
+      },
+      membership: {
+        findMany: jest.fn(async () => [
+          {
+            id: 'm-manager',
+            tenantId,
+            outletId,
+            isActive: true,
+            role: StaffRole.MANAGER,
+            staffPinHash: hashSecret(managerPin),
+            lockedUntil: null,
+            user: { id: 'u-manager', name: 'Outlet Manager' },
+          },
+        ]),
+      },
+      managerApproval: {
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+          id: nextUuid(),
+          createdAt: new Date(),
+          ...data,
+        })),
+      },
       outboxEvent: {
         create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           state.outboxEvents.push({ id: nextUuid(), ...data });
@@ -335,6 +364,7 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
 
     const prismaService = {
       runInTenantTx: jest.fn(async <T>(fn: (client: typeof tx) => Promise<T>) => fn(tx)),
+      runAsSystemAdmin: jest.fn(async <T>(fn: (client: typeof tx) => Promise<T>) => fn(tx)),
     };
     const tenantContext = {
       get: jest.fn(() => ({ ipAddress: '10.0.0.15' })),
@@ -348,15 +378,17 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
       }),
     };
     const receiptPdfService = new ReceiptPdfService();
+    const managerApprovalService = new ManagerApprovalService(prismaService as never);
 
     const service = new BillingService(
       prismaService as never,
       tenantContext as never,
       tablesService as never,
       receiptPdfService,
+      managerApprovalService,
     );
 
-    return { state, service, receiptPdfService };
+    return { state, service, receiptPdfService, prisma: prismaService };
   }
 
   it('consolidates multi-round active orders (excluding cancelled), enforces integer paise, assigns sequential billNumber, and locks session', async () => {
@@ -418,10 +450,19 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
       }),
     ).rejects.toThrow(ForbiddenException);
 
-    // Cashier applies ₹40.00 (4000 paise) goodwill discount -> taxable = 40000, 5% GST = 2000 -> total = 42000
+    // Cashier exceeding 5% without manager PIN is blocked
+    await expect(
+      service.applyAuditedDiscount(cashierPrincipal, bill.id, {
+        discountPaise: 4000,
+        reason: 'Festival regular customer discount',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Cashier applies ₹40.00 (4000 paise) goodwill discount with manager PIN -> taxable = 40000, 5% GST = 2000 -> total = 42000
     const updated = await service.applyAuditedDiscount(cashierPrincipal, bill.id, {
       discountPaise: 4000,
       reason: 'Festival regular customer discount',
+      managerPin,
     });
 
     expect(updated.discountPaise).toBe(4000);
@@ -441,6 +482,7 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
       service.applyAuditedDiscount(cashierPrincipal, bill.id, {
         discountPaise: 30000,
         reason: 'Too high after partial payment',
+        managerPin,
       }),
     ).rejects.toThrow(ConflictException);
   });
@@ -456,13 +498,21 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
     // Paid bill cannot be voided
     state.bills[0]!.paidPaise = 10000;
     await expect(
-      service.voidBill(cashierPrincipal, firstBill.id, { reason: 'Wrong GST rate' }),
+      service.voidBill(cashierPrincipal, firstBill.id, { reason: 'Wrong GST rate', managerPin }),
     ).rejects.toThrow(ConflictException);
 
-    // Unpaid bill can be voided with reason, and next bill increments invoiceSeq cleanly
+    // Unpaid bill void without manager PIN is blocked for cashier
     state.bills[0]!.paidPaise = 0;
+    await expect(
+      service.voidBill(cashierPrincipal, firstBill.id, {
+        reason: 'Wrong table tax configuration',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Unpaid bill can be voided with reason + manager PIN, and next bill increments invoiceSeq cleanly
     const voided = await service.voidBill(cashierPrincipal, firstBill.id, {
       reason: 'Wrong table tax configuration',
+      managerPin,
     });
     expect(voided.status).toBe(BillStatus.VOID);
     expect(voided.voidReason).toBe('Wrong table tax configuration');
@@ -529,10 +579,11 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
     });
     expect(refreshed.bill.subtotalPaise).toBe(first.bill.subtotalPaise + 10000);
 
-    // Apply 10% percentage discount (1000 bps)
+    // Apply 10% percentage discount (1000 bps) with manager approval PIN
     const discounted = await service.applyAuditedDiscount(cashierPrincipal, refreshed.bill.id, {
       discountPercentBps: 1000,
       reason: 'Festival 10% offer',
+      managerPin,
     });
     expect(discounted.discountPaise).toBe(Math.round(refreshed.bill.subtotalPaise * 0.1));
     expect((discounted.itemGstBreakdown ?? []).reduce((s, r) => s + r.cgstPaise, 0)).toBe(
@@ -559,5 +610,56 @@ describe('BillingService & ReceiptPdfService — Phase 6 Consolidated Billing, T
     expect(analytics.daily).toHaveLength(14);
     expect(analytics.weekly.length).toBeGreaterThanOrEqual(7);
     expect(analytics.monthly).toHaveLength(6);
+  });
+
+  it('decouples bill generation and voiding from CRM, coupons, and loyalty without losing V1 discounts or existing snapshots', async () => {
+    const { state, service, prisma } = createBillingHarness();
+    const crmTrap = jest.fn(() => {
+      throw new Error('CRM/Coupon/Loyalty table must not be queried by V1 BillingService');
+    });
+    const originalRun = prisma.runInTenantTx.getMockImplementation()!;
+    prisma.runInTenantTx.mockImplementation(async (cb) =>
+      originalRun((tx) =>
+        cb({
+          ...tx,
+          customer: { findUnique: crmTrap, findFirst: crmTrap, update: crmTrap },
+          coupon: { findUnique: crmTrap, findFirst: crmTrap, update: crmTrap },
+          couponRedemption: { findMany: crmTrap, create: crmTrap },
+          loyaltyProgramConfig: { findUnique: crmTrap },
+          customerLoyaltyLedger: { create: crmTrap, findMany: crmTrap },
+        } as typeof tx),
+      ),
+    );
+
+    const existingCustomerId = '99999999-9999-4999-8999-999999999999';
+    (state.session as Record<string, unknown>).customerId = existingCustomerId;
+
+    // Even if legacy optional couponCode/redeemLoyaltyPoints fields arrive, V1 bill consolidation ignores them
+    // and applies only V1 manual discount + GST without touching CRM/coupon/loyalty tables
+    const gen = await service.generateOrRefreshBill(cashierPrincipal, sessionId, {
+      discountPaise: 5000,
+      discountReason: 'Manager courtesy',
+      couponCode: 'LEGACY50',
+      redeemLoyaltyPoints: 200,
+      managerPin,
+    });
+
+    expect(crmTrap).not.toHaveBeenCalled();
+    expect(gen.bill.customerId).toBe(existingCustomerId);
+    expect(gen.bill.couponId).toBeNull();
+    expect(gen.bill.couponDiscountPaise).toBe(0);
+    expect(gen.bill.loyaltyPointsRedeemed).toBe(0);
+    expect(gen.bill.loyaltyDiscountPaise).toBe(0);
+    expect(gen.bill.discountPaise).toBe(5000);
+    expect(gen.bill.discountReason).toBe('Manager courtesy');
+
+    // Voiding bill succeeds without calling any loyalty reversal service
+    const voided = await service.voidBill(cashierPrincipal, gen.bill.id, {
+      reason: 'Guest cancelled before payment',
+      managerPin,
+    });
+    expect(crmTrap).not.toHaveBeenCalled();
+    expect(voided.status).toBe(BillStatus.VOID);
+    expect(voided.voidReason).toBe('Guest cancelled before payment');
   });
 });

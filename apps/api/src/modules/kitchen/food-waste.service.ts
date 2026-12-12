@@ -1,8 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ErrorCode } from '@autonex/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ManagerApprovalService } from '../auth/manager-approval.service';
 import { ManagerApprovalAction } from '@prisma/client';
-import type { FoodWasteLogInput } from '@autonex/validation';
+import { LogFoodWasteDto } from './dto/kds.dto';
+
+export interface LogWasteParams {
+  tenantId: string;
+  outletId: string;
+  userId: string;
+  role: string;
+  staffMembershipId: string;
+  dto: LogFoodWasteDto;
+}
 
 @Injectable()
 export class FoodWasteService {
@@ -15,11 +25,18 @@ export class FoodWasteService {
 
   /**
    * Logs kitchen food waste with reason, quantity, and waste cost in integer paise.
-   * If manager PIN is provided, records ManagerApproval linkage.
+   * If manager PIN is provided, records ManagerApproval linkage before entering the tenant transaction.
    */
-  async logWaste(params: { tenantId: string; staffMembershipId: string; dto: FoodWasteLogInput }) {
-    const { tenantId, staffMembershipId, dto } = params;
-    const { outletId, menuItemId, orderItemId, quantity, reason, wasteCostPaise, managerPin } = dto;
+  async logWaste(params: LogWasteParams) {
+    const { tenantId, outletId, userId, role, staffMembershipId, dto } = params;
+    const { menuItemId, orderItemId, quantity, wasteCostPaise, managerPin } = dto;
+    const reason = dto.reason.trim();
+    if (!reason) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Waste reason must not be blank.',
+      });
+    }
 
     let managerApprovalId: string | undefined;
     if (managerPin) {
@@ -35,42 +52,72 @@ export class FoodWasteService {
       managerApprovalId = approval.approvalId;
     }
 
-    const wasteLog = await this.prisma.foodWasteLog.create({
-      data: {
-        tenantId,
-        outletId,
-        menuItemId,
-        orderItemId,
-        quantity,
-        reason,
-        wasteCostPaise,
-        loggedByMembershipId: staffMembershipId,
-        managerApprovalId,
-      },
-      include: {
-        loggedBy: { include: { user: true } },
-      },
-    });
+    const wasteLog = await this.prisma.runInTenantTx(async (tx) => {
+      if (menuItemId) {
+        const menuItem = await tx.menuItem.findFirst({
+          where: { id: menuItemId, tenantId, outletId },
+          select: { id: true },
+        });
+        if (!menuItem) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Menu item not found in this outlet.',
+          });
+        }
+      }
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        actorUserId: staffMembershipId,
-        actorRole: 'KITCHEN',
-        action: 'FOOD_WASTE_LOGGED',
-        entityType: 'FoodWasteLog',
-        entityId: wasteLog.id,
-        afterJson: {
+      if (orderItemId) {
+        const orderItem = await tx.orderItem.findFirst({
+          where: { id: orderItemId, order: { tenantId, outletId } },
+          select: { id: true },
+        });
+        if (!orderItem) {
+          throw new NotFoundException({
+            code: ErrorCode.NOT_FOUND,
+            message: 'Order item not found in this outlet.',
+          });
+        }
+      }
+
+      const created = await tx.foodWasteLog.create({
+        data: {
+          tenantId,
           outletId,
           menuItemId,
           orderItemId,
           quantity,
           reason,
           wasteCostPaise,
+          loggedByMembershipId: staffMembershipId,
           managerApprovalId,
         },
-      },
-    });
+        include: {
+          loggedBy: { include: { user: true } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId: userId,
+          actorRole: role,
+          action: 'FOOD_WASTE_LOGGED',
+          entityType: 'FoodWasteLog',
+          entityId: created.id,
+          afterJson: {
+            outletId,
+            menuItemId,
+            orderItemId,
+            quantity,
+            reason,
+            wasteCostPaise,
+            managerApprovalId,
+          },
+        },
+      });
+
+      return created;
+    }, tenantId);
 
     this.logger.log(
       `Food waste recorded: id=${wasteLog.id} cost=${wasteCostPaise}p reason="${reason}"`,
@@ -94,14 +141,18 @@ export class FoodWasteService {
    * Lists recent food waste entries for an outlet.
    */
   async listWasteLogs(tenantId: string, outletId: string) {
-    const logs = await this.prisma.foodWasteLog.findMany({
-      where: { tenantId, outletId },
-      include: {
-        loggedBy: { include: { user: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
+    const logs = await this.prisma.runInTenantTx(
+      (tx) =>
+        tx.foodWasteLog.findMany({
+          where: { tenantId, outletId },
+          include: {
+            loggedBy: { include: { user: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        }),
+      tenantId,
+    );
 
     return logs.map((l) => ({
       id: l.id,

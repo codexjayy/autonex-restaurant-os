@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { PublicQrController } from './public-qr.controller';
 import { QrPdfService } from './qr-pdf.service';
@@ -7,7 +7,7 @@ import { TablesController } from './tables.controller';
 import { TablesService } from './tables.service';
 
 @Module({
-  imports: [AuthModule],
+  imports: [forwardRef(() => AuthModule)],
   controllers: [TablesController, PublicQrController],
   providers: [TablesService, QrPdfService, TableOperationsService],
   exports: [TablesService, QrPdfService, TableOperationsService],

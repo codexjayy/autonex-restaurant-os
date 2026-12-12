@@ -649,38 +649,7 @@ async function main() {
       );
     }
 
-    // -------------------------------------------------------------------------
-    // Scenario 13: Inventory and stock quantities update correctly
-    // -------------------------------------------------------------------------
-    console.log('\n--- Scenario 13: Inventory and stock quantities update correctly ---');
-    const invDashboardRes = await requestJson(
-      'GET',
-      `${API_BASE}/inventory/dashboard`,
-      null,
-      ownerAuth,
-    );
-    const recipePreviewRes = await requestJson(
-      'GET',
-      `${API_BASE}/recipes/consumption/preview/${waiterOrderId}`,
-      null,
-      ownerAuth,
-    );
-
-    if (invDashboardRes.status === 200) {
-      recordTest(
-        'SCENARIO-13',
-        'Inventory and stock quantities update correctly',
-        'PASS',
-        `Inventory active: ${invDashboardRes.data.totalItemsCount || 0} items tracked. Stock valuation: ₹${((invDashboardRes.data.totalStockValuationPaise || 0) / 100).toFixed(2)}. Recipe preview: HTTP ${recipePreviewRes.status}`,
-      );
-    } else {
-      recordTest(
-        'SCENARIO-13',
-        'Inventory and stock quantities update correctly',
-        'FAIL',
-        `Inv status: ${invDashboardRes.status}`,
-      );
-    }
+    // Scenario 13 (Inventory/Recipes) removed in Step 8 / Step 9C Wave 1 cleanup.
 
     // -------------------------------------------------------------------------
     // Scenario 14: End-of-day cash closing works correctly (Z-Report)
@@ -818,8 +787,6 @@ async function main() {
       '/dashboard/billing',
       '/dashboard/drawer',
       '/dashboard/menu',
-      '/dashboard/inventory',
-      '/dashboard/recipes',
       '/dashboard/reports',
       '/dashboard/customers',
       '/dashboard/outlets',

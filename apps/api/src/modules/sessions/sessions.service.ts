@@ -43,11 +43,7 @@ const SETTLEMENT_ALLOWED_ROLES = new Set<string>([
   StaffRole.CASHIER,
 ]);
 
-const PREPARING_OVERRIDE_ROLES = new Set<string>([
-  StaffRole.OWNER,
-  StaffRole.MANAGER,
-  StaffRole.CASHIER,
-]);
+const PREPARING_OVERRIDE_ROLES = new Set<string>([StaffRole.OWNER, StaffRole.MANAGER]);
 
 @Injectable()
 export class SessionsService {
@@ -97,8 +93,10 @@ export class SessionsService {
       outletId: string;
       sessionId: string;
       actorType: 'STAFF' | 'CUSTOMER';
-      actorUserId: string;
+      actorUserId: string | null;
       actorRole: string;
+      actorGuestId?: string | null;
+      actorGuestName?: string | null;
       ipAddress: string | null;
     },
   ) {
@@ -170,6 +168,12 @@ export class SessionsService {
           status: updated.status,
           requestedBy: params.actorType,
           subtotalPaise: balance.subtotalPaise,
+          ...(params.actorGuestId
+            ? {
+                guestId: params.actorGuestId,
+                guestName: params.actorGuestName ?? null,
+              }
+            : {}),
         },
         ipAddress: params.ipAddress,
       },
@@ -362,7 +366,7 @@ export class SessionsService {
           throw new ForbiddenException({
             code: ErrorCode.FORBIDDEN,
             message:
-              'Kitchen has already started preparing this order. Ask a Manager or Cashier to override.',
+              'Kitchen has already started preparing this order. Ask a Manager or Owner to override.',
           });
         }
         if (!dto.reason || dto.reason.trim().length < 3) {
@@ -395,6 +399,9 @@ export class SessionsService {
       let remainingActiveItems = 0;
 
       for (const item of order.items) {
+        if (item.status === 'CANCELLED') {
+          continue;
+        }
         const requestedQty = requestedByItemId.get(item.id);
         const nextQty = requestedQty !== undefined ? requestedQty : item.quantity;
         const nextLineStatus = nextQty === 0 ? 'CANCELLED' : 'ACTIVE';
@@ -410,7 +417,8 @@ export class SessionsService {
           await tx.orderItem.update({
             where: { id: item.id },
             data: {
-              quantity: nextQty,
+              // Preserve original quantity (> 0) to satisfy DB CHECK ("quantity" > 0) on cancellation
+              quantity: nextQty > 0 ? nextQty : item.quantity,
               lineTotalPaise: nextLineTotal,
               status: nextLineStatus,
             },
@@ -575,8 +583,10 @@ export class SessionsService {
         outletId: resolved.outlet_id,
         sessionId: session.id,
         actorType: 'CUSTOMER',
-        actorUserId: guest.id,
+        actorUserId: null,
         actorRole: 'GUEST',
+        actorGuestId: guest.id,
+        actorGuestName: guest.displayLabel,
         ipAddress: null,
       });
     }, resolved.tenant_id);
