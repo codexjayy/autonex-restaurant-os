@@ -133,6 +133,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
     taxPaise: number;
     totalPaise: number;
     status: string;
+    paymentMethod?: string;
     periodStart: Date;
     periodEnd: Date;
     paidAt: Date | null;
@@ -140,7 +141,38 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
     notes: string | null;
     createdAt: Date;
     plan?: { name: string } | null;
-  }): SubscriptionInvoiceDto {
+    paymentSubmissions?: Array<{
+      id: string;
+      utrReference: string;
+      submittedAmountPaise: number;
+      status: string;
+      upiApp: string | null;
+      payerName: string | null;
+      screenshotKey: string | null;
+      rejectionReason: string | null;
+      infoRequestMessage: string | null;
+      reviewNotes: string | null;
+      reviewedAt: Date | null;
+      createdAt: Date;
+    }>;
+  }): SubscriptionInvoiceDto & {
+    paymentMethod?: string;
+    latestSubmission?: {
+      id: string;
+      utrReference: string;
+      submittedAmountPaise: number;
+      status: string;
+      upiApp: string | null;
+      payerName: string | null;
+      hasScreenshot: boolean;
+      rejectionReason: string | null;
+      infoRequestMessage: string | null;
+      reviewNotes: string | null;
+      reviewedAt: string | null;
+      createdAt: string;
+    } | null;
+  } {
+    const latest = inv.paymentSubmissions?.[0] ?? null;
     return {
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
@@ -151,12 +183,29 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       taxPaise: inv.taxPaise,
       totalPaise: inv.totalPaise,
       status: inv.status as SubscriptionInvoiceStatus,
+      ...(inv.paymentMethod ? { paymentMethod: inv.paymentMethod } : {}),
       periodStart: inv.periodStart.toISOString(),
       periodEnd: inv.periodEnd.toISOString(),
       paidAt: inv.paidAt?.toISOString() ?? null,
       paymentRef: inv.paymentRef,
       notes: inv.notes,
       createdAt: inv.createdAt.toISOString(),
+      latestSubmission: latest
+        ? {
+            id: latest.id,
+            utrReference: latest.utrReference,
+            submittedAmountPaise: latest.submittedAmountPaise,
+            status: latest.status,
+            upiApp: latest.upiApp,
+            payerName: latest.payerName,
+            hasScreenshot: Boolean(latest.screenshotKey),
+            rejectionReason: latest.rejectionReason,
+            infoRequestMessage: latest.infoRequestMessage,
+            reviewNotes: latest.reviewNotes,
+            reviewedAt: latest.reviewedAt?.toISOString() ?? null,
+            createdAt: latest.createdAt.toISOString(),
+          }
+        : null,
     };
   }
 
@@ -614,16 +663,59 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
     return this.toPlanDto(updated);
   }
 
-  async getOwnerCurrentSubscription(principal: AuthenticatedPrincipal) {
+  async getOwnerCurrentSubscription(principal: AuthenticatedPrincipal, summaryOnly = false) {
     const ctx = requireOutletContext(principal);
-    const plans = await this.listPlans(false);
+    if (summaryOnly) {
+      return this.prisma.runInTenantTx(async (tx) => {
+        await this.provisionDefaultTrialTx(tx, { tenantId: ctx.tenantId });
+        const [subscription, tenant] = await Promise.all([
+          this.evaluateAndSyncTenantSubscription(tx, ctx.tenantId, {
+            userId: ctx.userId,
+            role: ctx.role,
+          }),
+          tx.tenant.findUniqueOrThrow({
+            where: { id: ctx.tenantId },
+            select: {
+              id: true,
+              name: true,
+              status: true,
+              pendingSuspensionAfterService: true,
+              suspensionReason: true,
+            },
+          }),
+        ]);
+        return { tenant, subscription };
+      }, ctx.tenantId);
+    }
+
+    const [plans, platformSettings] = await Promise.all([
+      this.listPlans(false),
+      typeof this.prisma.runAsSystemAdmin === 'function'
+        ? this.prisma
+            .runAsSystemAdmin((db) =>
+              db.platformSettings?.findUnique
+                ? db.platformSettings.findUnique({ where: { id: 'default' } })
+                : Promise.resolve(null),
+            )
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const razorpaySubscriptionsEnabled = Boolean(platformSettings?.razorpaySubscriptionsEnabled);
+    const renewalMode = razorpaySubscriptionsEnabled ? 'RAZORPAY_AUTO' : 'MANUAL_UPI';
 
     return this.prisma.runInTenantTx(async (tx) => {
       await this.provisionDefaultTrialTx(tx, { tenantId: ctx.tenantId });
-      const subscription = await this.evaluateAndSyncTenantSubscription(tx, ctx.tenantId, {
+      const rawSubscription = await this.evaluateAndSyncTenantSubscription(tx, ctx.tenantId, {
         userId: ctx.userId,
         role: ctx.role,
       });
+      const subscription = rawSubscription
+        ? {
+            ...rawSubscription,
+            autoRenew: razorpaySubscriptionsEnabled ? rawSubscription.autoRenew : false,
+          }
+        : null;
 
       const [tenant, invoices, telemetry, openSupportCasesCount] = await Promise.all([
         tx.tenant.findUniqueOrThrow({
@@ -640,7 +732,13 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
           where: { tenantId: ctx.tenantId },
           orderBy: { createdAt: 'desc' },
           take: 25,
-          include: { plan: { select: { name: true } } },
+          include: {
+            plan: { select: { name: true } },
+            paymentSubmissions: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+          },
         }),
         this.computeTenantTelemetry(tx, ctx.tenantId),
         tx.supportCase.count({
@@ -651,9 +749,30 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         }),
       ]);
 
+      const paymentConfig = {
+        isConfigured: Boolean(
+          platformSettings?.upiId?.trim() &&
+          platformSettings?.upiMerchantName?.trim() &&
+          platformSettings?.upiQrImageKey,
+        ),
+        upiId: platformSettings?.upiId?.trim() || null,
+        upiMerchantName: platformSettings?.upiMerchantName?.trim() || null,
+        upiQrImageUrl: platformSettings?.upiQrImageKey
+          ? `/uploads/${platformSettings.upiQrImageKey}`
+          : null,
+        upiPaymentInstructions: platformSettings?.upiPaymentInstructions || null,
+        supportEmail: platformSettings?.supportEmail ?? 'support@autonex.in',
+        supportPhone: platformSettings?.supportPhone ?? '+919999999999',
+        razorpaySubscriptionsEnabled,
+        renewalMode,
+        saasGstRateBps: platformSettings?.saasGstRateBps ?? SAAS_GST_RATE_BPS,
+      };
+
       return {
         tenant,
         subscription,
+        renewalMode,
+        paymentConfig,
         telemetry,
         openSupportCasesCount,
         invoices: invoices.map((inv) => this.toInvoiceDto(inv)),
@@ -1000,10 +1119,14 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         allTimeBillsAgg,
       ] = await Promise.all([
         db.tenant.findMany({
+          where: { deletedAt: null, offboardedAt: null },
           orderBy: { createdAt: 'desc' },
           select: { id: true, name: true, status: true },
         }),
-        db.subscription.findMany({ include: { plan: true } }),
+        db.subscription.findMany({
+          where: { tenant: { deletedAt: null, offboardedAt: null } },
+          include: { plan: true },
+        }),
         db.order.groupBy({
           by: ['tenantId'],
           where: { createdAt: { gte: thirtyDaysAgo } },
@@ -1558,8 +1681,8 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       const billingCycle =
         (dto.billingCycle as PrismaSubscriptionBillingCycle) ?? currentSub.billingCycle;
 
-      // In trial status: owners can freely switch between plans to test features
-      if (currentSub.status === PrismaSubscriptionStatus.TRIAL) {
+      // In trial status: owners can switch trial plans for free unless they explicitly initiate paid UPI checkout
+      if (currentSub.status === PrismaSubscriptionStatus.TRIAL && !dto.initiatePayment) {
         await tx.subscription.update({
           where: { id: currentSub.id },
           data: {
@@ -1598,15 +1721,26 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       }
 
       // For paid subscription upgrade/downgrade: use global invoice count to avoid cross-tenant SUB-* collisions under RLS
-      const invoiceCountBefore =
+      const [invoiceCountBefore, platformSettings] = await Promise.all([
         typeof this.prisma.runAsSystemAdmin === 'function'
-          ? await this.prisma.runAsSystemAdmin((db) => db.subscriptionInvoice.count())
-          : await tx.subscriptionInvoice.count();
+          ? this.prisma.runAsSystemAdmin((db) => db.subscriptionInvoice.count())
+          : tx.subscriptionInvoice.count(),
+        typeof this.prisma.runAsSystemAdmin === 'function'
+          ? this.prisma
+              .runAsSystemAdmin((db) =>
+                db.platformSettings?.findUnique
+                  ? db.platformSettings.findUnique({ where: { id: 'default' } })
+                  : Promise.resolve(null),
+              )
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const gstRateBps = platformSettings?.saasGstRateBps ?? SAAS_GST_RATE_BPS;
       const basePaise =
         billingCycle === PrismaSubscriptionBillingCycle.YEARLY
           ? targetPlan.yearlyPricePaise
           : targetPlan.monthlyPricePaise;
-      const taxPaise = Math.round((basePaise * SAAS_GST_RATE_BPS) / 10000);
+      const taxPaise = Math.round((basePaise * gstRateBps) / 10000);
       const totalPaise = basePaise + taxPaise;
 
       const invoiceNumber = formatSubscriptionInvoiceNumber(invoiceCountBefore + 1, now);

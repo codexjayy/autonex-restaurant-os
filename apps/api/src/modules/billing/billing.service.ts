@@ -877,11 +877,6 @@ export class BillingService {
   async getBill(principal: AuthenticatedPrincipal, billId: string): Promise<BillSummaryDto> {
     const ctx = requireOutletContext(principal);
     return this.prisma.runInTenantTx(async (tx) => {
-      // Step 16A: Serialize concurrent discount, payment, and refund mutations on the bill row.
-      if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === 'function') {
-        await tx.$queryRaw(Prisma.sql`SELECT id FROM bills WHERE id = ${billId}::uuid FOR UPDATE`);
-      }
-
       const bill = await tx.bill.findFirst({
         where: { id: billId, outletId: ctx.outletId },
         include: BILL_INCLUDE,
@@ -930,7 +925,7 @@ export class BillingService {
           ...(query.status ? { status: query.status as PrismaBillStatus } : {}),
         },
         orderBy: { createdAt: 'desc' },
-        take: query.limit ?? 40,
+        take: query.limit ?? 25,
         include: BILL_INCLUDE,
       });
       return bills.map(serializeBillSummary);

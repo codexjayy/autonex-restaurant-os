@@ -63,16 +63,31 @@ export class AdminService {
 
   async listRestaurants(status?: string) {
     const normalized = status?.trim().toUpperCase();
-    let whereClause: Prisma.TenantWhereInput | undefined;
-    if (normalized === 'APPROVED') {
+    let whereClause: Prisma.TenantWhereInput;
+    if (normalized === 'ARCHIVED') {
       whereClause = {
+        OR: [{ deletedAt: { not: null } }, { offboardedAt: { not: null } }],
+      };
+    } else if (normalized === 'APPROVED') {
+      whereClause = {
+        deletedAt: null,
+        offboardedAt: null,
         status: { in: [PrismaTenantStatus.ACTIVE, PrismaTenantStatus.TRIAL] },
       };
     } else if (
       normalized &&
       Object.values(PrismaTenantStatus).includes(normalized as PrismaTenantStatus)
     ) {
-      whereClause = { status: normalized as PrismaTenantStatus };
+      whereClause = {
+        deletedAt: null,
+        offboardedAt: null,
+        status: normalized as PrismaTenantStatus,
+      };
+    } else {
+      whereClause = {
+        deletedAt: null,
+        offboardedAt: null,
+      };
     }
 
     return this.prisma.runAsSystemAdmin(async (db) => {
@@ -780,6 +795,71 @@ export class AdminService {
         reason: dto.reason?.trim() ?? null,
       },
     });
+    return result;
+  }
+
+  async restoreRestaurant(principal: AuthenticatedPrincipal, tenantId: string) {
+    const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
+
+    const result = await this.prisma.runAsSystemAdmin(async (db) => {
+      const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
+      if (!tenant) {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Restaurant tenant not found.',
+        });
+      }
+
+      return db.$transaction(async (tx) => {
+        const updated = await tx.tenant.update({
+          where: { id: tenantId },
+          data: {
+            status: PrismaTenantStatus.ACTIVE,
+            deletedAt: null,
+            offboardedAt: null,
+            suspendedAt: null,
+            suspensionReason: null,
+            pendingSuspensionAfterService: false,
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            actorUserId: principal.userId,
+            actorRole: SYSTEM_ROLE_SUPER_ADMIN,
+            action: 'RESTAURANT_RESTORED',
+            entityType: 'Tenant',
+            entityId: tenantId,
+            beforeJson: {
+              status: tenant.status,
+              deletedAt: tenant.deletedAt?.toISOString() ?? null,
+              offboardedAt: tenant.offboardedAt?.toISOString() ?? null,
+            },
+            afterJson: {
+              status: updated.status,
+              deletedAt: null,
+              offboardedAt: null,
+            },
+            ipAddress,
+          },
+        });
+
+        return updated;
+      });
+    });
+
+    this.realtimeEvents?.emit({
+      type: 'restaurant.reactivated',
+      tenantId,
+      tenantWide: true,
+      payload: {
+        tenantId,
+        status: result.status,
+        restored: true,
+      },
+    });
+
     return result;
   }
 

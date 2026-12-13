@@ -175,6 +175,15 @@ export default function KdsBoardPage() {
   const inFlightSyncRef = React.useRef(false);
   const activeOutletIdRef = React.useRef<string | undefined>(undefined);
   const wakeLockSentinelRef = React.useRef<{ release: () => Promise<void> } | null>(null);
+  const playChimeRef = React.useRef(playChime);
+  const syncBoardRef = React.useRef<
+    ((opts?: { full?: boolean; allowChime?: boolean }) => Promise<void>) | null
+  >(null);
+  const hasSocketConnectedOnceRef = React.useRef(false);
+
+  React.useEffect(() => {
+    playChimeRef.current = playChime;
+  }, [playChime]);
 
   const session = typeof window !== 'undefined' ? getStoredSession('tenant') : null;
   const userRole = session?.user?.role;
@@ -315,17 +324,22 @@ export default function KdsBoardPage() {
     [playChime],
   );
 
+  React.useEffect(() => {
+    syncBoardRef.current = syncBoard;
+  }, [syncBoard]);
+
   // Initial board load + outlet change reset
   React.useEffect(() => {
     cursorRef.current = undefined;
+    hasSocketConnectedOnceRef.current = false;
     seenEventIdsRef.current.clear();
     chimedOrderIdsRef.current.clear();
     setTickets([]);
     setServedTickets([]);
     setLoading(true);
     setLoadError(null);
-    void syncBoard({ full: true, allowChime: false });
-  }, [outletGeneration, syncBoard]);
+    void syncBoardRef.current?.({ full: true, allowChime: false });
+  }, [outletGeneration]);
 
   // Socket.IO `/kds` connection scoped to authenticated staff JWT
   React.useEffect(() => {
@@ -355,7 +369,14 @@ export default function KdsBoardPage() {
       socket.on('kds:connected', () => {
         if (cancelled) return;
         setConnectionState('CONNECTED');
-        void syncBoard({ full: !cursorRef.current, allowChime: Boolean(cursorRef.current) });
+        // Avoid duplicate full fetch immediately on first mount; always resync on reconnects
+        if (hasSocketConnectedOnceRef.current) {
+          void syncBoardRef.current?.({
+            full: !cursorRef.current,
+            allowChime: Boolean(cursorRef.current),
+          });
+        }
+        hasSocketConnectedOnceRef.current = true;
       });
 
       socket.on('kds:error', (payload: { code?: string; message?: string }) => {
@@ -438,7 +459,7 @@ export default function KdsBoardPage() {
       socket?.disconnect();
       socketRef.current = null;
     };
-  }, [outletGeneration, playChime, syncBoard]);
+  }, [outletGeneration]);
 
   // 4-second cursor polling fallback whenever realtime WS is not CONNECTED (plus 30s reconciliation)
   React.useEffect(() => {

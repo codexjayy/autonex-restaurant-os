@@ -33,7 +33,7 @@ export function SubscriptionBanner() {
       // Only show subscription/renewal notices to Owners; keep Cashier, Waiter, Kitchen, and Manager screens focused on operations
       if (role !== 'OWNER') return;
 
-      apiRequest<OwnerSubscriptionState>('/subscriptions/current')
+      apiRequest<OwnerSubscriptionState>('/subscriptions/current?summaryOnly=true')
         .then((res) => {
           if (active) setState(res);
         })

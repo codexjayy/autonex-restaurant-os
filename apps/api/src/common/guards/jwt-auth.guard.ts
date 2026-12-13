@@ -103,6 +103,13 @@ export class JwtAuthGuard implements CanActivate {
           familyId: payload.familyId,
         };
 
+    let verifiedOutletForPrincipal: {
+      id: string;
+      tenantId: string;
+      isActive?: boolean;
+      deletedAt?: Date | null;
+    } | null = null;
+
     // Keep tenantStatus, user/session validity, membership role, and Super Admin state synchronized with live DB state
     if (this.prisma?.runAsSystemAdmin) {
       if (principal.isSuperAdmin || principal.role === SYSTEM_ROLE_SUPER_ADMIN) {
@@ -138,22 +145,8 @@ export class JwtAuthGuard implements CanActivate {
       } else if (principal.tenantId) {
         const [liveTenant, liveUser, liveSession, liveMembership] =
           await this.prisma.runAsSystemAdmin(async (db) => {
-            const tenant = await db.tenant?.findUnique?.({
-              where: { id: principal.tenantId },
-              select: { status: true },
-            });
-            const user = await db.user?.findUnique?.({
-              where: { id: principal.userId },
-              select: { isActive: true, deletedAt: true, passwordChangedAt: true },
-            });
-            const session = payload.familyId
-              ? await db.session?.findFirst?.({
-                  where: { familyId: payload.familyId },
-                  select: { revokedAt: true, expiresAt: true },
-                })
-              : undefined;
-            const membership = principal.membershipId
-              ? await db.membership?.findUnique?.({
+            const membershipQuery = principal.membershipId
+              ? db.membership?.findUnique?.({
                   where: { id: principal.membershipId },
                   select: {
                     id: true,
@@ -163,10 +156,12 @@ export class JwtAuthGuard implements CanActivate {
                     role: true,
                     isActive: true,
                     deletedAt: true,
-                    outlet: { select: { isActive: true, deletedAt: true } },
+                    outlet: {
+                      select: { id: true, tenantId: true, isActive: true, deletedAt: true },
+                    },
                   },
                 })
-              : await db.membership?.findFirst?.({
+              : db.membership?.findFirst?.({
                   where: {
                     tenantId: principal.tenantId,
                     userId: principal.userId,
@@ -181,12 +176,37 @@ export class JwtAuthGuard implements CanActivate {
                     role: true,
                     isActive: true,
                     deletedAt: true,
-                    outlet: { select: { isActive: true, deletedAt: true } },
+                    outlet: {
+                      select: { id: true, tenantId: true, isActive: true, deletedAt: true },
+                    },
                   },
                 });
-            return [tenant, user, session, membership] as const;
+
+            return Promise.all([
+              db.tenant?.findUnique?.({
+                where: { id: principal.tenantId },
+                select: { status: true, deletedAt: true, offboardedAt: true },
+              }),
+              db.user?.findUnique?.({
+                where: { id: principal.userId },
+                select: { isActive: true, deletedAt: true, passwordChangedAt: true },
+              }),
+              payload.familyId
+                ? db.session?.findFirst?.({
+                    where: { familyId: payload.familyId },
+                    select: { revokedAt: true, expiresAt: true },
+                  })
+                : Promise.resolve(undefined),
+              membershipQuery,
+            ]);
           });
 
+        if (liveTenant?.deletedAt || liveTenant?.offboardedAt) {
+          throw new ForbiddenException({
+            code: ErrorCode.TENANT_SUSPENDED,
+            message: 'This restaurant account has been archived.',
+          });
+        }
         if (liveTenant?.status) {
           principal.tenantStatus = liveTenant.status as TenantStatus;
         }
@@ -239,9 +259,24 @@ export class JwtAuthGuard implements CanActivate {
             });
           }
           const liveOutlet = (
-            liveMembership as { outlet?: { isActive?: boolean; deletedAt?: Date | null } | null }
+            liveMembership as {
+              outlet?: {
+                id?: string;
+                tenantId?: string;
+                isActive?: boolean;
+                deletedAt?: Date | null;
+              } | null;
+            }
           ).outlet;
           if (liveOutlet) {
+            if (liveOutlet.id && liveOutlet.tenantId) {
+              verifiedOutletForPrincipal = {
+                id: liveOutlet.id,
+                tenantId: liveOutlet.tenantId,
+                isActive: liveOutlet.isActive,
+                deletedAt: liveOutlet.deletedAt,
+              };
+            }
             if (liveOutlet.deletedAt) {
               throw new ForbiddenException({
                 code: ErrorCode.FORBIDDEN,
@@ -271,29 +306,41 @@ export class JwtAuthGuard implements CanActivate {
         });
       }
 
-      if (this.prisma?.runAsSystemAdmin) {
+      // Fast-path: when headerOutletId matches the already-verified membership outlet, skip redundant DB round-trip
+      const alreadyVerifiedSameOutlet =
+        headerOutletId === principal.outletId &&
+        Boolean(
+          verifiedOutletForPrincipal &&
+          verifiedOutletForPrincipal.id === headerOutletId &&
+          !verifiedOutletForPrincipal.deletedAt,
+        );
+
+      if (this.prisma?.runAsSystemAdmin && !alreadyVerifiedSameOutlet) {
         const { targetOutlet, targetOutletMembership } = await this.prisma.runAsSystemAdmin(
           async (db) => {
-            const outlet = await db.outlet?.findFirst?.({
-              where: {
-                id: headerOutletId,
-                tenantId: principal.tenantId,
-                deletedAt: null,
-              },
-              select: { id: true, tenantId: true, isActive: true },
-            });
-            const membership = outlet
-              ? await db.membership?.findFirst?.({
-                  where: {
-                    tenantId: principal.tenantId,
-                    userId: principal.userId,
-                    outletId: outlet.id,
-                    deletedAt: null,
-                  },
-                  select: { id: true, role: true, isActive: true },
-                })
-              : undefined;
-            return { targetOutlet: outlet, targetOutletMembership: membership };
+            const [outlet, membership] = await Promise.all([
+              db.outlet?.findFirst?.({
+                where: {
+                  id: headerOutletId,
+                  tenantId: principal.tenantId,
+                  deletedAt: null,
+                },
+                select: { id: true, tenantId: true, isActive: true },
+              }),
+              db.membership?.findFirst?.({
+                where: {
+                  tenantId: principal.tenantId,
+                  userId: principal.userId,
+                  outletId: headerOutletId,
+                  deletedAt: null,
+                },
+                select: { id: true, role: true, isActive: true },
+              }),
+            ]);
+            return {
+              targetOutlet: outlet,
+              targetOutletMembership: outlet ? membership : undefined,
+            };
           },
         );
         if (!targetOutlet) {

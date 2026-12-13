@@ -78,6 +78,7 @@ import {
   PlatformSettingsDto,
   reactivateAdminRestaurant,
   rejectAdminRestaurant,
+  restoreAdminRestaurant,
   runAdminSubscriptionSweep,
   subscribeRealtimeStream,
   subscribeWorkspaceSync,
@@ -98,6 +99,7 @@ import {
   PaymentsRevenuePanel,
   TrialManagementPanel,
 } from '@/components/super-admin/trials-payments-panel';
+import { SuperAdminUpiWorkspace } from '@/components/super-admin/upi-verification-panel';
 import {
   PlatformSettingsPanel,
   UsersAdminsPanel,
@@ -115,7 +117,8 @@ type AdminTab =
   | 'AUDIT'
   | 'SUPPORT'
   | 'SECURITY';
-type RestaurantFilter = 'ALL' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+type RestaurantFilter =
+  'ALL' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'ARCHIVED';
 
 function formatInr(paise: number): string {
   return `₹${(paise / 100).toLocaleString('en-IN', {
@@ -974,6 +977,7 @@ export default function SuperAdminDashboardPage() {
                       id: 'SUSPENDED',
                       label: `Suspended (${ov?.restaurantsByStatus?.SUSPENDED ?? 0})`,
                     },
+                    { id: 'ARCHIVED', label: 'Archived' },
                   ] as const
                 ).map((f) => (
                   <Button
@@ -1103,6 +1107,23 @@ export default function SuperAdminDashboardPage() {
 
                         {/* Actions */}
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {statusFilter === 'ARCHIVED' && (
+                            <Button
+                              size="sm"
+                              data-testid={`restore-btn-${rest.slug}`}
+                              disabled={busyAction}
+                              onClick={() =>
+                                void runAction(
+                                  `Restored "${rest.name}" to active restaurants.`,
+                                  () => restoreAdminRestaurant(rest.id),
+                                )
+                              }
+                              className="bg-emerald-600 text-white hover:bg-emerald-700"
+                            >
+                              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                              Restore
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -1398,15 +1419,18 @@ export default function SuperAdminDashboardPage() {
 
         {/* PAYMENTS & REVENUE TAB */}
         {activeTab === 'PAYMENTS' && (
-          <PaymentsRevenuePanel
-            paymentsData={paymentsData}
-            busyAction={busyAction}
-            onMarkPaid={async (invoiceId, paymentRef) => {
-              await runAction('Subscription invoice marked as PAID.', () =>
-                markAdminInvoicePaid(invoiceId, { paymentRef }),
-              );
-            }}
-          />
+          <div className="space-y-6">
+            <SuperAdminUpiWorkspace plans={plans} onDataChanged={loadAll} />
+            <PaymentsRevenuePanel
+              paymentsData={paymentsData}
+              busyAction={busyAction}
+              onMarkPaid={async (invoiceId, paymentRef) => {
+                await runAction('Subscription invoice marked as PAID.', () =>
+                  markAdminInvoicePaid(invoiceId, { paymentRef }),
+                );
+              }}
+            />
+          </div>
         )}
 
         {/* TRIAL MANAGEMENT TAB */}

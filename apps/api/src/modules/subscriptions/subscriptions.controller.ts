@@ -8,8 +8,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { StaffRole } from '@autonex/shared';
 import { AllowDuringLockOrSettlement } from '../../common/decorators/allow-during-lock.decorator';
 import { AllowPendingTenant } from '../../common/decorators/allow-pending-tenant.decorator';
@@ -26,7 +32,9 @@ import {
   ChangePlanDto,
   CreateSupportCaseDto,
 } from './dto/subscriptions.dto';
+import { SubmitUpiPaymentProofDto } from './dto/subscription-upi.dto';
 import { SubscriptionsService } from './subscriptions.service';
+import { SubscriptionUpiService, UploadedImageFile } from './subscription-upi.service';
 import { SupportCasesService } from './support-cases.service';
 
 @AllowPendingTenant()
@@ -35,14 +43,21 @@ import { SupportCasesService } from './support-cases.service';
 export class SubscriptionsController {
   constructor(
     private readonly subscriptionsService: SubscriptionsService,
+    private readonly subscriptionUpiService: SubscriptionUpiService,
     private readonly supportCasesService: SupportCasesService,
   ) {}
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
   @RequirePermissions(Permissions.TENANT_READ)
   @Get('current')
-  getCurrentSubscription(@CurrentUser() principal: AuthenticatedPrincipal) {
-    return this.subscriptionsService.getOwnerCurrentSubscription(principal);
+  getCurrentSubscription(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Query('summaryOnly') summaryOnly?: string,
+  ) {
+    return this.subscriptionsService.getOwnerCurrentSubscription(
+      principal,
+      summaryOnly === 'true' || summaryOnly === '1',
+    );
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER, StaffRole.WAITER)
@@ -84,6 +99,70 @@ export class SubscriptionsController {
     @Param('id', ParseUUIDPipe) invoiceId: string,
   ) {
     return this.subscriptionsService.getOwnerInvoiceReceipt(principal, invoiceId);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
+  @Get('invoices/:id/receipt/pdf')
+  async downloadInvoiceReceiptPdf(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) invoiceId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.subscriptionUpiService.generateOwnerInvoicePdf(
+      principal,
+      invoiceId,
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
+  @Get('payment-config')
+  getPublicPaymentConfig() {
+    return this.subscriptionUpiService.getPublicPaymentConfig();
+  }
+
+  @Roles(StaffRole.OWNER)
+  @RequirePermissions(Permissions.TENANT_UPDATE)
+  @Post('invoices/:id/upi-submission')
+  @UseInterceptors(
+    FileInterceptor('screenshot', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  submitUpiPaymentProof(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) invoiceId: string,
+    @Body() dto: SubmitUpiPaymentProofDto,
+    @UploadedFile() screenshot?: UploadedImageFile,
+  ) {
+    return this.subscriptionUpiService.submitOwnerUpiPaymentProof(
+      principal,
+      invoiceId,
+      dto,
+      screenshot,
+    );
+  }
+
+  @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)
+  @RequirePermissions(Permissions.TENANT_READ)
+  @Get('payment-submissions/:id/screenshot')
+  async getOwnerSubmissionScreenshot(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', ParseUUIDPipe) submissionId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, mime } = await this.subscriptionUpiService.getOwnerSubmissionScreenshot(
+      principal,
+      submissionId,
+    );
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
   }
 
   @Public()

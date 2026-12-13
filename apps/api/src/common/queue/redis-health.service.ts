@@ -55,11 +55,24 @@ export class RedisHealthService implements OnModuleInit, OnModuleDestroy {
     if (this.client) return this.client;
 
     const redisUrl = this.configService.get<string>('REDIS_URL') ?? 'redis://127.0.0.1:6379';
+    const isTls =
+      redisUrl.toLowerCase().startsWith('rediss://') ||
+      String(this.configService.get<string>('REDIS_TLS') ?? '').toLowerCase() === 'true';
+    const rejectUnauthorized =
+      String(
+        this.configService.get<string>('REDIS_TLS_REJECT_UNAUTHORIZED') ?? 'true',
+      ).toLowerCase() !== 'false';
+
     const client = new Redis(redisUrl, {
       lazyConnect: true,
       maxRetriesPerRequest: 1,
       connectTimeout: 1000,
-      retryStrategy: () => null,
+      ...(isTls ? { tls: { rejectUnauthorized } } : {}),
+      retryStrategy: (times: number) =>
+        this.isMultiInstanceProduction() && times <= 10 ? Math.min(times * 250, 3_000) : null,
+    });
+    client.on('ready', () => {
+      this.loggedConnectionError = false;
     });
     client.on('error', (err) => {
       if (!this.loggedConnectionError) {

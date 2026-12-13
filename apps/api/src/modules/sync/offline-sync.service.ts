@@ -548,7 +548,7 @@ export class OfflineSyncService {
 
           case OfflineMutationType.TRANSFER_TABLE: {
             const parsed = this.parseTransferTablePayload(item.payload);
-            const resolvedFromTableId = await this.prisma.runInTenantTx(async (tx: any) => {
+            const resolution = await this.prisma.runInTenantTx(async (tx: any) => {
               if (parsed.sourceSessionId) {
                 const session = await tx.diningSession.findFirst({
                   where: {
@@ -576,21 +576,72 @@ export class OfflineSyncService {
                       'Counter or takeaway sessions cannot be transferred to a dining table.',
                   });
                 }
+                // Idempotent replay ONLY when a prior committed TABLE_TRANSFERRED audit log
+                // confirms this exact session was already transferred to the destination table.
+                if (session.tableId === parsed.toTableId && tx.auditLog?.findFirst) {
+                  const priorTransfer = await tx.auditLog.findFirst({
+                    where: {
+                      tenantId: scopedPrincipal.tenantId,
+                      action: 'TABLE_TRANSFERRED',
+                      entityId: session.id,
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    select: { id: true, afterJson: true },
+                  });
+                  const after = (priorTransfer?.afterJson ?? null) as Record<
+                    string,
+                    unknown
+                  > | null;
+                  if (
+                    priorTransfer &&
+                    (!after?.toTableId || after.toTableId === parsed.toTableId)
+                  ) {
+                    return {
+                      alreadyTransferred: true as const,
+                      sessionId: session.id as string,
+                      fromTableId: parsed.fromTableId ?? (session.tableId as string),
+                      toTableId: session.tableId as string,
+                    };
+                  }
+                }
                 if (parsed.fromTableId && session.tableId !== parsed.fromTableId) {
                   throw new ConflictException({
                     code: ErrorCode.CONFLICT,
-                    message: 'Source session does not belong to the specified source table.',
+                    message: `Source session has already moved to another table (${session.tableId}); refusing to overwrite newer server state.`,
                   });
                 }
-                return session.tableId as string;
+                return {
+                  alreadyTransferred: false as const,
+                  fromTableId: session.tableId as string,
+                };
               }
-              return parsed.fromTableId!;
+              return {
+                alreadyTransferred: false as const,
+                fromTableId: parsed.fromTableId!,
+              };
             }, scopedPrincipal.tenantId);
+
+            if (resolution.alreadyTransferred) {
+              results.push({
+                mutationId: item.id,
+                idempotencyKey: item.idempotencyKey,
+                status: 'SUCCESS',
+                data: {
+                  sessionId: resolution.sessionId,
+                  fromTableId: resolution.fromTableId,
+                  targetTableId: resolution.toTableId,
+                  status: 'TRANSFERRED',
+                  idempotentReplay: true,
+                },
+              });
+              successCount++;
+              break;
+            }
 
             const transferResult = await this.tableOperationsService.transferTable({
               tenantId: scopedPrincipal.tenantId!,
               outletId: scopedPrincipal.outletId!,
-              fromTableId: resolvedFromTableId,
+              fromTableId: resolution.fromTableId,
               toTableId: parsed.toTableId,
               staffMembershipId: scopedPrincipal.membershipId!,
               staffUserId: scopedPrincipal.userId,

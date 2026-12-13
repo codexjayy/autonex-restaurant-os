@@ -102,6 +102,7 @@ DECLARE
     'refunds',
     'subscriptions',
     'subscription_invoices',
+    'subscription_payment_submissions',
     'support_cases',
     'support_case_notes',
     'cash_drawer_sessions',

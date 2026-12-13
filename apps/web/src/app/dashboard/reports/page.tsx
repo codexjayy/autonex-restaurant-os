@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { formatInrFromPaise, StaffRole } from '@autonex/shared';
 import {
@@ -43,12 +44,22 @@ import {
   Wallet,
 } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard-shell';
-import {
-  CategoryShareBars,
-  DailySalesChart,
-  HourlyActivityChart,
-  PaymentMixBar,
-} from '@/features/reports/components/report-charts';
+const DailySalesChart = dynamic(
+  () => import('@/features/reports/components/report-charts').then((m) => m.DailySalesChart),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-100" /> },
+);
+const CategoryShareBars = dynamic(
+  () => import('@/features/reports/components/report-charts').then((m) => m.CategoryShareBars),
+  { ssr: false, loading: () => <div className="h-52 animate-pulse rounded-xl bg-slate-100" /> },
+);
+const HourlyActivityChart = dynamic(
+  () => import('@/features/reports/components/report-charts').then((m) => m.HourlyActivityChart),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-xl bg-slate-100" /> },
+);
+const PaymentMixBar = dynamic(
+  () => import('@/features/reports/components/report-charts').then((m) => m.PaymentMixBar),
+  { ssr: false, loading: () => <div className="h-10 animate-pulse rounded-xl bg-slate-100" /> },
+);
 import {
   buildDailyPaymentSummary,
   getTopDishesByQuantity,
@@ -185,21 +196,37 @@ export default function OwnerReportsPage() {
       };
 
       try {
-        const [ov, sl, it, hr, tx, drf] = await Promise.all([
-          getOwnerOverviewReport(params),
-          getSalesReport(params),
-          getItemPerformanceReport(params),
-          getHourlyTrendReport(params),
-          getGstTaxReport(params),
-          getDiscountsRefundsReport(params),
-        ]);
-
-        setOverview(ov);
-        setSales(sl);
-        setItems(it);
-        setHourly(hr);
-        setGst(tx);
-        setDiscountsRefunds(drf);
+        if (activeTab === 'overview' || activeTab === 'sales' || activeTab === 'items') {
+          const [ov, sl, it] = await Promise.all([
+            getOwnerOverviewReport(params),
+            getSalesReport(params),
+            getItemPerformanceReport(params),
+          ]);
+          setOverview(ov);
+          setSales(sl);
+          setItems(it);
+        } else if (activeTab === 'hourly') {
+          const [ov, hr] = await Promise.all([
+            overview ? Promise.resolve(overview) : getOwnerOverviewReport(params),
+            getHourlyTrendReport(params),
+          ]);
+          setOverview(ov);
+          setHourly(hr);
+        } else if (activeTab === 'gst') {
+          const [ov, tx] = await Promise.all([
+            overview ? Promise.resolve(overview) : getOwnerOverviewReport(params),
+            getGstTaxReport(params),
+          ]);
+          setOverview(ov);
+          setGst(tx);
+        } else if (activeTab === 'discounts-refunds') {
+          const [ov, drf] = await Promise.all([
+            overview ? Promise.resolve(overview) : getOwnerOverviewReport(params),
+            getDiscountsRefundsReport(params),
+          ]);
+          setOverview(ov);
+          setDiscountsRefunds(drf);
+        }
         setSalesPage(1);
         setAuditPage(1);
       } catch (err: unknown) {
@@ -210,7 +237,7 @@ export default function OwnerReportsPage() {
         setRefreshing(false);
       }
     },
-    [canViewReports, preset, customFrom, customTo, selectedOutletId],
+    [canViewReports, preset, customFrom, customTo, selectedOutletId, activeTab],
   );
 
   useEffect(() => {

@@ -569,6 +569,7 @@ export function setStoredSession(session: AuthSession, scope?: SessionScope): vo
     (session.user?.isSuperAdmin && !session.user?.tenantId ? 'super-admin' : resolveSessionScope());
   const storageKey = resolved === 'super-admin' ? SUPER_ADMIN_STORAGE_KEY : STORAGE_KEY;
   window.localStorage.setItem(storageKey, JSON.stringify(session));
+  invalidateSafeGetCache();
 }
 
 export function clearStoredSession(scope?: SessionScope): void {
@@ -576,6 +577,7 @@ export function clearStoredSession(scope?: SessionScope): void {
   const resolved = resolveSessionScope(scope);
   const storageKey = resolved === 'super-admin' ? SUPER_ADMIN_STORAGE_KEY : STORAGE_KEY;
   window.localStorage.removeItem(storageKey);
+  invalidateSafeGetCache();
 }
 
 export async function ensureFreshAccessToken(scope?: SessionScope): Promise<string | null> {
@@ -703,20 +705,57 @@ function readCookie(name: string): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
+const SAFE_GET_CACHE_TTL_MS: Record<string, number> = {
+  '/users/me': 30_000,
+  '/tenants/current': 30_000,
+  '/outlets': 30_000,
+  '/subscriptions/current?summaryOnly=true': 45_000,
+};
+
+const safeGetCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inFlightGetRequests = new Map<string, Promise<unknown>>();
+
+export function invalidateSafeGetCache(): void {
+  safeGetCache.clear();
+}
+
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit & { auth?: boolean } = {},
+  options: RequestInit & { auth?: boolean; bypassCache?: boolean } = {},
 ): Promise<T> {
-  const { auth = true, headers, ...rest } = options;
+  const { auth = true, bypassCache = false, headers, ...rest } = options;
+  const method = (rest.method ?? 'GET').toUpperCase();
   const scope = resolveSessionScope(path);
   const session = auth ? getStoredSession(scope) : null;
+  const activeOutletId =
+    scope === 'tenant' ? session?.user?.outletId || session?.outlet?.id || '' : '';
+
+  if (method !== 'GET') {
+    // Any mutating request clears workspace metadata cache so role/outlet/subscription state stays fresh
+    safeGetCache.clear();
+  }
+
+  const cacheKey = `${scope}:${activeOutletId}:${path}`;
+  const ttlMs = method === 'GET' && !bypassCache ? SAFE_GET_CACHE_TTL_MS[path] : undefined;
+
+  if (ttlMs) {
+    const cached = safeGetCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+  }
+
+  if (method === 'GET' && !bypassCache) {
+    const inflight = inFlightGetRequests.get(cacheKey);
+    if (inflight) {
+      return inflight as Promise<T>;
+    }
+  }
 
   const buildHeaders = (token?: string): HeadersInit => {
     const isFormData = typeof FormData !== 'undefined' && rest.body instanceof FormData;
     const csrfCookieName = scope === 'super-admin' ? 'anx_sa_csrf' : 'anx_csrf';
     const csrfToken = readCookie(csrfCookieName);
-    const activeOutletId =
-      scope === 'tenant' ? session?.user?.outletId || session?.outlet?.id : undefined;
 
     return {
       ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
@@ -743,42 +782,59 @@ export async function apiRequest<T>(
     }
   };
 
-  let res = await performFetch(session?.accessToken);
+  const execute = (async (): Promise<T> => {
+    let res = await performFetch(session?.accessToken);
 
-  if (auth && res.status === 401) {
-    const nextToken = await tryRefreshAccessToken(scope);
-    if (nextToken) {
-      res = await performFetch(nextToken);
-    } else {
-      clearStoredSession(scope);
+    if (auth && res.status === 401) {
+      const nextToken = await tryRefreshAccessToken(scope);
+      if (nextToken) {
+        res = await performFetch(nextToken);
+      } else {
+        clearStoredSession(scope);
+      }
     }
+
+    if (!res.ok) {
+      let errBody: { message?: string; code?: string; details?: unknown } = {};
+      try {
+        errBody = (await res.json()) as { message?: string; code?: string; details?: unknown };
+      } catch {
+        errBody = {};
+      }
+      const rawDetail =
+        Array.isArray(errBody.details) && errBody.details.length > 0 ? errBody.details[0] : null;
+      const firstDetail =
+        typeof rawDetail === 'string'
+          ? rawDetail
+          : rawDetail &&
+              typeof rawDetail === 'object' &&
+              'message' in rawDetail &&
+              typeof (rawDetail as { message?: unknown }).message === 'string'
+            ? (rawDetail as { message: string }).message
+            : null;
+      const baseMessage = errBody.message || `Request failed (${res.status})`;
+      const message =
+        firstDetail && firstDetail !== baseMessage ? `${baseMessage}: ${firstDetail}` : baseMessage;
+      throw new ApiError(message, res.status, errBody.code, errBody.details);
+    }
+
+    const parsed = (await res.json()) as T;
+    if (ttlMs) {
+      safeGetCache.set(cacheKey, { data: parsed, expiresAt: Date.now() + ttlMs });
+    }
+    return parsed;
+  })();
+
+  if (method === 'GET' && !bypassCache) {
+    inFlightGetRequests.set(cacheKey, execute);
+    execute.finally(() => {
+      if (inFlightGetRequests.get(cacheKey) === execute) {
+        inFlightGetRequests.delete(cacheKey);
+      }
+    });
   }
 
-  if (!res.ok) {
-    let errBody: { message?: string; code?: string; details?: unknown } = {};
-    try {
-      errBody = (await res.json()) as { message?: string; code?: string; details?: unknown };
-    } catch {
-      errBody = {};
-    }
-    const rawDetail =
-      Array.isArray(errBody.details) && errBody.details.length > 0 ? errBody.details[0] : null;
-    const firstDetail =
-      typeof rawDetail === 'string'
-        ? rawDetail
-        : rawDetail &&
-            typeof rawDetail === 'object' &&
-            'message' in rawDetail &&
-            typeof (rawDetail as { message?: unknown }).message === 'string'
-          ? (rawDetail as { message: string }).message
-          : null;
-    const baseMessage = errBody.message || `Request failed (${res.status})`;
-    const message =
-      firstDetail && firstDetail !== baseMessage ? `${baseMessage}: ${firstDetail}` : baseMessage;
-    throw new ApiError(message, res.status, errBody.code, errBody.details);
-  }
-
-  return (await res.json()) as T;
+  return execute;
 }
 
 export async function downloadProtectedPdf(path: string, fallbackFilename: string): Promise<void> {
@@ -969,6 +1025,7 @@ function notifyWorkspaceUpdated(): void {
 }
 
 export function broadcastWorkspaceSync(tenantId?: string): void {
+  invalidateSafeGetCache();
   notifyWorkspaceUpdated();
   if (typeof window === 'undefined') return;
   try {
@@ -1586,6 +1643,12 @@ export function offboardAdminRestaurant(tenantId: string, reason: string) {
   });
 }
 
+export function restoreAdminRestaurant(tenantId: string) {
+  return apiRequest(`/admin/restaurants/${tenantId}/restore`, {
+    method: 'POST',
+  });
+}
+
 export interface SuperAdminSetupStatus {
   initialized: boolean;
   requiresSetupToken: boolean;
@@ -1977,6 +2040,24 @@ export interface RealtimeStreamOptions {
   onResyncRequired?: () => void;
 }
 
+interface SharedSseChannel {
+  subscribers: Set<{
+    onEvent: (event: PlatformRealtimeEvent) => void;
+    options?: RealtimeStreamOptions;
+  }>;
+  source: EventSource | null;
+  retryTimer: number | null;
+  graceCloseTimer: number | null;
+  retryAttempt: number;
+  lastEventId: string;
+  hasConnectedOnce: boolean;
+  status: RealtimeConnectionState;
+  seenIds: Set<string>;
+  handleOnlineOrVisible: () => void;
+}
+
+const sharedSseChannels = new Map<SessionScope, SharedSseChannel>();
+
 export function subscribeRealtimeStream(
   scope: SessionScope,
   onEvent: (event: PlatformRealtimeEvent) => void,
@@ -1986,127 +2067,169 @@ export function subscribeRealtimeStream(
     return () => {};
   }
 
-  let closed = false;
-  let source: EventSource | null = null;
-  let retryTimer: number | null = null;
-  let retryAttempt = 0;
-  let lastEventId = '';
-  let hasConnectedOnce = false;
-  const seenIds = new Set<string>();
+  const subscriber = { onEvent, options };
 
-  const claimEventId = (id: string): boolean => {
-    if (!id) return true;
-    if (seenIds.has(id)) return false;
-    if (seenIds.size >= 500) {
-      const oldest = seenIds.values().next().value;
-      if (oldest) seenIds.delete(oldest);
-    }
-    seenIds.add(id);
-    return true;
-  };
+  let channel = sharedSseChannels.get(scope);
+  if (!channel) {
+    const ch: SharedSseChannel = {
+      subscribers: new Set(),
+      source: null,
+      retryTimer: null,
+      graceCloseTimer: null,
+      retryAttempt: 0,
+      lastEventId: '',
+      hasConnectedOnce: false,
+      status: 'connecting',
+      seenIds: new Set<string>(),
+      handleOnlineOrVisible: () => {},
+    };
 
-  const scheduleReconnect = () => {
-    if (closed || retryTimer !== null) return;
-    options?.onStatusChange?.('reconnecting');
-    const delayMs = Math.min(15_000, 1_500 * 2 ** Math.min(retryAttempt, 4));
-    retryAttempt += 1;
-    retryTimer = window.setTimeout(() => {
-      retryTimer = null;
-      void connect(true);
-    }, delayMs);
-  };
+    const emitStatus = (next: RealtimeConnectionState) => {
+      ch.status = next;
+      for (const sub of ch.subscribers) {
+        sub.options?.onStatusChange?.(next);
+      }
+    };
 
-  const connect = async (refreshFirst = false) => {
-    if (closed) return;
-    options?.onStatusChange?.(hasConnectedOnce ? 'reconnecting' : 'connecting');
+    const claimEventId = (id: string): boolean => {
+      if (!id) return true;
+      if (ch.seenIds.has(id)) return false;
+      if (ch.seenIds.size >= 500) {
+        const oldest = ch.seenIds.values().next().value;
+        if (oldest) ch.seenIds.delete(oldest);
+      }
+      ch.seenIds.add(id);
+      return true;
+    };
 
-    const token = refreshFirst
-      ? await ensureFreshAccessToken(scope)
-      : (getStoredSession(scope)?.accessToken ?? (await ensureFreshAccessToken(scope)));
+    const scheduleReconnect = () => {
+      if (ch.subscribers.size === 0 || ch.retryTimer !== null) return;
+      emitStatus('reconnecting');
+      const delayMs = Math.min(15_000, 1_500 * 2 ** Math.min(ch.retryAttempt, 4));
+      ch.retryAttempt += 1;
+      ch.retryTimer = window.setTimeout(() => {
+        ch.retryTimer = null;
+        void connect(true);
+      }, delayMs);
+    };
 
-    if (closed || !token) return;
+    const connect = async (refreshFirst = false) => {
+      if (ch.subscribers.size === 0) return;
+      emitStatus(ch.hasConnectedOnce ? 'reconnecting' : 'connecting');
 
-    try {
-      source?.close();
-      const params = new URLSearchParams({ token });
-      if (lastEventId) params.set('lastEventId', lastEventId);
-      const url = `${API_BASE_URL}/events/stream?${params.toString()}`;
-      const es = new EventSource(url, { withCredentials: true });
-      source = es;
+      const token = refreshFirst
+        ? await ensureFreshAccessToken(scope)
+        : (getStoredSession(scope)?.accessToken ?? (await ensureFreshAccessToken(scope)));
 
-      es.addEventListener('connected', (evt) => {
-        retryAttempt = 0;
-        options?.onStatusChange?.('connected');
-        let resyncRequired = false;
-        try {
-          const parsed = JSON.parse((evt as MessageEvent<string>).data) as {
-            resyncRequired?: boolean;
-          };
-          resyncRequired = Boolean(parsed?.resyncRequired);
-        } catch {
-          // ignore
-        }
-        if (hasConnectedOnce || resyncRequired) {
-          options?.onResyncRequired?.();
-          window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
-        }
-        hasConnectedOnce = true;
-      });
+      if (ch.subscribers.size === 0 || !token) return;
 
-      for (const eventType of REALTIME_EVENT_TYPES) {
-        es.addEventListener(eventType, (evt) => {
+      try {
+        ch.source?.close();
+        const params = new URLSearchParams({ token });
+        if (ch.lastEventId) params.set('lastEventId', ch.lastEventId);
+        const url = `${API_BASE_URL}/events/stream?${params.toString()}`;
+        const es = new EventSource(url, { withCredentials: true });
+        ch.source = es;
+
+        es.addEventListener('connected', (evt) => {
+          ch.retryAttempt = 0;
+          emitStatus('connected');
+          let resyncRequired = false;
           try {
-            const parsed = JSON.parse((evt as MessageEvent<string>).data) as PlatformRealtimeEvent;
-            if (parsed.id) lastEventId = parsed.id;
-            if (!claimEventId(parsed.id)) return;
-            onEvent(parsed);
-            window.dispatchEvent(new CustomEvent('autonex:realtime', { detail: parsed }));
+            const parsed = JSON.parse((evt as MessageEvent<string>).data) as {
+              resyncRequired?: boolean;
+            };
+            resyncRequired = Boolean(parsed?.resyncRequired);
           } catch {
-            // ignore malformed event payload
+            // ignore
           }
+          if (ch.hasConnectedOnce || resyncRequired) {
+            for (const sub of ch.subscribers) {
+              sub.options?.onResyncRequired?.();
+            }
+            window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
+          }
+          ch.hasConnectedOnce = true;
         });
-      }
 
-      es.onerror = () => {
-        es.close();
-        source = null;
+        for (const eventType of REALTIME_EVENT_TYPES) {
+          es.addEventListener(eventType, (evt) => {
+            try {
+              const parsed = JSON.parse(
+                (evt as MessageEvent<string>).data,
+              ) as PlatformRealtimeEvent;
+              if (parsed.id) ch.lastEventId = parsed.id;
+              if (!claimEventId(parsed.id)) return;
+              for (const sub of ch.subscribers) {
+                sub.onEvent(parsed);
+              }
+              window.dispatchEvent(new CustomEvent('autonex:realtime', { detail: parsed }));
+            } catch {
+              // ignore malformed event payload
+            }
+          });
+        }
+
+        es.onerror = () => {
+          es.close();
+          if (ch.source === es) ch.source = null;
+          scheduleReconnect();
+        };
+      } catch {
         scheduleReconnect();
-      };
-    } catch {
-      scheduleReconnect();
-    }
-  };
-
-  const handleOnlineOrVisible = () => {
-    if (closed) return;
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    if (!source || source.readyState === EventSource.CLOSED) {
-      if (retryTimer !== null) {
-        window.clearTimeout(retryTimer);
-        retryTimer = null;
       }
-      retryAttempt = 0;
-      void connect(true);
-    } else {
-      window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
+    };
+
+    ch.handleOnlineOrVisible = () => {
+      if (ch.subscribers.size === 0) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (!ch.source || ch.source.readyState === EventSource.CLOSED) {
+        if (ch.retryTimer !== null) {
+          window.clearTimeout(ch.retryTimer);
+          ch.retryTimer = null;
+        }
+        ch.retryAttempt = 0;
+        void connect(true);
+      } else {
+        window.dispatchEvent(new CustomEvent('autonex:realtime-resync'));
+      }
+    };
+
+    window.addEventListener('online', ch.handleOnlineOrVisible);
+    document.addEventListener('visibilitychange', ch.handleOnlineOrVisible);
+    ch.subscribers.add(subscriber);
+    sharedSseChannels.set(scope, ch);
+    void connect(false);
+    channel = ch;
+  } else {
+    if (channel.graceCloseTimer !== null) {
+      window.clearTimeout(channel.graceCloseTimer);
+      channel.graceCloseTimer = null;
     }
-  };
-
-  window.addEventListener('online', handleOnlineOrVisible);
-  document.addEventListener('visibilitychange', handleOnlineOrVisible);
-
-  void connect(false);
+    channel.subscribers.add(subscriber);
+    options?.onStatusChange?.(channel.status);
+  }
 
   return () => {
-    closed = true;
-    window.removeEventListener('online', handleOnlineOrVisible);
-    document.removeEventListener('visibilitychange', handleOnlineOrVisible);
-    if (retryTimer !== null) {
-      window.clearTimeout(retryTimer);
-      retryTimer = null;
+    const ch = sharedSseChannels.get(scope);
+    if (!ch) return;
+    ch.subscribers.delete(subscriber);
+    if (ch.subscribers.size === 0 && ch.graceCloseTimer === null) {
+      // Grace period preserves the persistent SSE stream seamlessly across Next.js route navigations
+      ch.graceCloseTimer = window.setTimeout(() => {
+        ch.graceCloseTimer = null;
+        if (ch.subscribers.size > 0) return;
+        window.removeEventListener('online', ch.handleOnlineOrVisible);
+        document.removeEventListener('visibilitychange', ch.handleOnlineOrVisible);
+        if (ch.retryTimer !== null) {
+          window.clearTimeout(ch.retryTimer);
+          ch.retryTimer = null;
+        }
+        ch.source?.close();
+        ch.source = null;
+        sharedSseChannels.delete(scope);
+      }, 2_500);
     }
-    source?.close();
-    source = null;
   };
 }
 
@@ -2846,4 +2969,288 @@ export function transitionKdsOrderStatus(orderId: string, status: KitchenStatus,
     method: 'PATCH',
     body: JSON.stringify(reason ? { status, reason } : { status }),
   });
+}
+
+// ──────────────────────────────────────────────────────────────
+// SaaS Subscription Static UPI Payment, Verification & Revenue
+// ──────────────────────────────────────────────────────────────
+
+export interface PlatformPaymentConfigDto {
+  isConfigured: boolean;
+  upiId: string | null;
+  upiMerchantName: string | null;
+  upiQrImageUrl: string | null;
+  upiQrImageKey: string | null;
+  upiPaymentInstructions: string | null;
+  supportEmail: string;
+  supportPhone: string;
+  supportedPaymentMethods: string[];
+  razorpaySubscriptionsEnabled: boolean;
+  renewalMode: 'RAZORPAY_AUTO' | 'MANUAL_UPI';
+  saasGstRateBps: number;
+  updatedAt?: string;
+}
+
+export interface SubscriptionInvoiceLatestSubmissionDto {
+  id: string;
+  utrReference: string;
+  submittedAmountPaise: number;
+  status: 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+  upiApp: string | null;
+  payerName: string | null;
+  hasScreenshot: boolean;
+  rejectionReason: string | null;
+  infoRequestMessage: string | null;
+  reviewNotes: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminPaymentSubmissionRowDto {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  tenantStatus: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  invoiceStatus: string;
+  planId: string;
+  planName: string;
+  billingCycle: SubscriptionBillingCycle;
+  expectedAmountPaise: number;
+  baseAmountPaise: number;
+  taxPaise: number;
+  submittedAmountPaise: number;
+  amountMatches: boolean;
+  paymentMethod: string;
+  utrReference: string;
+  paidAtClient: string;
+  upiApp: string | null;
+  payerName: string | null;
+  hasScreenshot: boolean;
+  status: 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+  submittedBy: { id: string; name: string; email: string | null; phone: string | null } | null;
+  reviewedBy: { id: string; name: string; email: string | null } | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+  rejectionReason: string | null;
+  infoRequestMessage: string | null;
+  subscriptionStatus: string;
+  currentPeriodEnd: string | null;
+  createdAt: string;
+}
+
+export interface AdminPaymentSubmissionsResponse {
+  counts: {
+    SUBMITTED: number;
+    UNDER_REVIEW: number;
+    APPROVED: number;
+    REJECTED: number;
+  };
+  submissions: AdminPaymentSubmissionRowDto[];
+}
+
+export interface AdminRevenueSummaryResponse {
+  summary: {
+    totalCollectedPaise: number;
+    totalTaxCollectedPaise: number;
+    monthlyCollectedPaise: number;
+    yearlyCollectedPaise: number;
+    paidInvoicesCount: number;
+    pendingVerificationCount: number;
+    underReviewCount: number;
+    rejectedPaymentsCount: number;
+    activeSubscriptionsCount: number;
+    expiredOrGraceCount: number;
+    upcomingRenewalsCount: number;
+  };
+  planBreakdown: Array<{
+    planId: string;
+    planName: string;
+    activeSubscriptions: number;
+    paidInvoicesCount: number;
+    collectedPaise: number;
+  }>;
+  transactions: Array<{
+    id: string;
+    invoiceNumber: string;
+    tenantId: string;
+    tenantName: string;
+    planId: string;
+    planName: string;
+    billingCycle: string;
+    paymentMethod: string;
+    amountPaise: number;
+    taxPaise: number;
+    totalPaise: number;
+    status: string;
+    paymentRef: string | null;
+    paidAt: string | null;
+    verifiedBy: string | null;
+    createdAt: string;
+  }>;
+}
+
+export function resolveApiAssetUrl(assetPath?: string | null): string | null {
+  if (!assetPath) return null;
+  if (/^https?:\/\//i.test(assetPath)) return assetPath;
+  const origin = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+  return `${origin}${assetPath.startsWith('/') ? '' : '/'}${assetPath}`;
+}
+
+export async function fetchAuthenticatedBlob(endpointPath: string): Promise<Blob> {
+  const scope = resolveSessionScope(endpointPath);
+  const token = await ensureFreshAccessToken(scope);
+  const session = getStoredSession(scope);
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const outletId = session?.outlet?.id ?? session?.user?.outletId;
+  if (scope === 'tenant' && outletId) headers['x-outlet-id'] = outletId;
+
+  const url = `${API_BASE_URL}${endpointPath.startsWith('/') ? '' : '/'}${endpointPath}`;
+  const res = await fetch(url, { headers, credentials: 'include' });
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      const json = (await res.json()) as { message?: string };
+      if (json?.message) msg = json.message;
+    } catch {
+      // ignore non-json error
+    }
+    throw new ApiError(msg, res.status, 'REQUEST_FAILED');
+  }
+  return res.blob();
+}
+
+export function getOwnerPaymentConfig() {
+  return apiRequest<PlatformPaymentConfigDto>('/subscriptions/payment-config');
+}
+
+export function submitOwnerUpiPaymentProof(
+  invoiceId: string,
+  payload: {
+    utrReference: string;
+    submittedAmountPaise: number;
+    paidAt: string;
+    upiApp?: string;
+    payerName?: string;
+    screenshot?: File | null;
+  },
+) {
+  const formData = new FormData();
+  formData.append('utrReference', payload.utrReference.trim());
+  formData.append('submittedAmountPaise', String(payload.submittedAmountPaise));
+  formData.append('paidAt', payload.paidAt);
+  if (payload.upiApp?.trim()) formData.append('upiApp', payload.upiApp.trim());
+  if (payload.payerName?.trim()) formData.append('payerName', payload.payerName.trim());
+  if (payload.screenshot) formData.append('screenshot', payload.screenshot);
+  return apiRequest<{
+    success: boolean;
+    message: string;
+    submission: {
+      id: string;
+      invoiceId: string;
+      invoiceNumber: string;
+      utrReference: string;
+      submittedAmountPaise: number;
+      status: string;
+    };
+  }>(`/subscriptions/invoices/${invoiceId}/upi-submission`, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export function getAdminPaymentConfig() {
+  return apiRequest<PlatformPaymentConfigDto>('/admin/payment-config');
+}
+
+export function updateAdminPaymentConfig(payload: {
+  upiId?: string;
+  upiMerchantName?: string;
+  upiPaymentInstructions?: string;
+  supportEmail?: string;
+  supportPhone?: string;
+  razorpaySubscriptionsEnabled?: boolean;
+}) {
+  return apiRequest<PlatformPaymentConfigDto>('/admin/payment-config', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function uploadAdminUpiQr(file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<PlatformPaymentConfigDto>('/admin/payment-config/qr', {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export function listAdminPaymentSubmissions(params?: { status?: string; search?: string }) {
+  const qs = new URLSearchParams();
+  if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+  if (params?.search?.trim()) qs.set('search', params.search.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest<AdminPaymentSubmissionsResponse>(`/admin/payment-submissions${suffix}`);
+}
+
+export function approveAdminPaymentSubmission(submissionId: string, reviewNotes?: string) {
+  return apiRequest<{ success: boolean; invoiceNumber: string; invoiceStatus: string }>(
+    `/admin/payment-submissions/${submissionId}/approve`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reviewNotes: reviewNotes?.trim() || undefined }),
+    },
+  );
+}
+
+export function rejectAdminPaymentSubmission(
+  submissionId: string,
+  reason: string,
+  reviewNotes?: string,
+) {
+  return apiRequest<{ success: boolean; status: string; rejectionReason: string }>(
+    `/admin/payment-submissions/${submissionId}/reject`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        reason: reason.trim(),
+        reviewNotes: reviewNotes?.trim() || undefined,
+      }),
+    },
+  );
+}
+
+export function markAdminSubmissionUnderReview(
+  submissionId: string,
+  payload: { reviewNotes?: string; infoRequestMessage?: string },
+) {
+  return apiRequest<{ success: boolean; status: string }>(
+    `/admin/payment-submissions/${submissionId}/review`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getAdminRevenueSummary(params?: {
+  from?: string;
+  to?: string;
+  planId?: string;
+  billingCycle?: string;
+  paymentMethod?: string;
+  status?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.from) qs.set('from', params.from);
+  if (params?.to) qs.set('to', params.to);
+  if (params?.planId) qs.set('planId', params.planId);
+  if (params?.billingCycle) qs.set('billingCycle', params.billingCycle);
+  if (params?.paymentMethod) qs.set('paymentMethod', params.paymentMethod);
+  if (params?.status) qs.set('status', params.status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiRequest<AdminRevenueSummaryResponse>(`/admin/revenue/summary${suffix}`);
 }

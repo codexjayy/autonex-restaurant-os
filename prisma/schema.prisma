@@ -246,9 +246,26 @@ enum SubscriptionBillingCycle {
 
 enum SubscriptionInvoiceStatus {
   PENDING
+  SUBMITTED
+  UNDER_REVIEW
   PAID
+  REJECTED
   FAILED
   VOID
+}
+
+enum SubscriptionPaymentSubmissionStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum SubscriptionPaymentMethod {
+  STATIC_UPI
+  BANK_TRANSFER
+  RAZORPAY
+  ADMIN_ASSISTED
 }
 
 enum SupportCaseStatus {
@@ -370,8 +387,9 @@ model Tenant {
   cashMovements        CashMovement[]
   zReports             ZReport[]
   webhookEvents        WebhookEvent[]
-  subscription         Subscription?
-  subscriptionInvoices SubscriptionInvoice[]
+  subscription                   Subscription?
+  subscriptionInvoices           SubscriptionInvoice[]
+  subscriptionPaymentSubmissions SubscriptionPaymentSubmission[]
   supportCases         SupportCase[]
   supportCaseNotes     SupportCaseNote[]
   serviceRequests      ServiceRequest[]
@@ -472,9 +490,12 @@ model User {
   rejectedTenants      Tenant[]          @relation("TenantRejectedBy")
   auditLogs            AuditLog[]
   generatedZReports    ZReport[]         @relation("ZReportGeneratedBy")
-  createdSupportCases  SupportCase[]     @relation("SupportCreatedBy")
-  assignedSupportCases SupportCase[]     @relation("SupportAssignedTo")
-  supportCaseNotes     SupportCaseNote[]
+  createdSupportCases         SupportCase[]                   @relation("SupportCreatedBy")
+  assignedSupportCases        SupportCase[]                   @relation("SupportAssignedTo")
+  supportCaseNotes            SupportCaseNote[]
+  verifiedSubscriptionInvoices SubscriptionInvoice[]          @relation("SubInvoiceVerifiedBy")
+  submittedSubPayments        SubscriptionPaymentSubmission[] @relation("SubPaymentSubmittedBy")
+  reviewedSubPayments         SubscriptionPaymentSubmission[] @relation("SubPaymentReviewedBy")
 
   @@map("users")
 }
@@ -1408,7 +1429,8 @@ model Subscription {
 
   tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   plan     Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
-  invoices SubscriptionInvoice[]
+  invoices           SubscriptionInvoice[]
+  paymentSubmissions SubscriptionPaymentSubmission[]
 
   @@index([status, trialEndsAt])
   @@index([status, currentPeriodEnd])
@@ -1417,30 +1439,71 @@ model Subscription {
 }
 
 model SubscriptionInvoice {
-  id             String                    @id @default(uuid()) @db.Uuid
-  tenantId       String                    @map("tenant_id") @db.Uuid
-  subscriptionId String                    @map("subscription_id") @db.Uuid
-  planId         String                    @map("plan_id") @db.Uuid
-  invoiceNumber  String                    @unique @map("invoice_number") @db.VarChar(40)
-  billingCycle   SubscriptionBillingCycle  @map("billing_cycle")
-  amountPaise    Int                       @map("amount_paise")
-  taxPaise       Int                       @default(0) @map("tax_paise")
-  totalPaise     Int                       @map("total_paise")
-  status         SubscriptionInvoiceStatus @default(PENDING)
-  periodStart    DateTime                  @map("period_start") @db.Timestamptz()
-  periodEnd      DateTime                  @map("period_end") @db.Timestamptz()
-  paidAt         DateTime?                 @map("paid_at") @db.Timestamptz()
-  paymentRef     String?                   @map("payment_ref") @db.VarChar(120)
-  notes          String?                   @db.VarChar(250)
-  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+  id               String                    @id @default(uuid()) @db.Uuid
+  tenantId         String                    @map("tenant_id") @db.Uuid
+  subscriptionId   String                    @map("subscription_id") @db.Uuid
+  planId           String                    @map("plan_id") @db.Uuid
+  invoiceNumber    String                    @unique @map("invoice_number") @db.VarChar(40)
+  billingCycle     SubscriptionBillingCycle  @map("billing_cycle")
+  amountPaise      Int                       @map("amount_paise")
+  taxPaise         Int                       @default(0) @map("tax_paise")
+  totalPaise       Int                       @map("total_paise")
+  status           SubscriptionInvoiceStatus @default(PENDING)
+  paymentMethod    SubscriptionPaymentMethod @default(STATIC_UPI) @map("payment_method")
+  periodStart      DateTime                  @map("period_start") @db.Timestamptz()
+  periodEnd        DateTime                  @map("period_end") @db.Timestamptz()
+  paidAt           DateTime?                 @map("paid_at") @db.Timestamptz()
+  paymentRef       String?                   @map("payment_ref") @db.VarChar(120)
+  verifiedByUserId String?                   @map("verified_by_user_id") @db.Uuid
+  verifiedAt       DateTime?                 @map("verified_at") @db.Timestamptz()
+  notes            String?                   @db.VarChar(250)
+  createdAt        DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
 
-  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-  plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  tenant             Tenant                          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription       Subscription                    @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  plan               Plan                            @relation(fields: [planId], references: [id], onDelete: Restrict)
+  verifiedByUser     User?                           @relation("SubInvoiceVerifiedBy", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  paymentSubmissions SubscriptionPaymentSubmission[]
 
   @@index([tenantId, createdAt(sort: Desc)])
   @@map("subscription_invoices")
+}
+
+model SubscriptionPaymentSubmission {
+  id                   String                              @id @default(uuid()) @db.Uuid
+  tenantId             String                              @map("tenant_id") @db.Uuid
+  subscriptionId       String                              @map("subscription_id") @db.Uuid
+  invoiceId            String                              @map("invoice_id") @db.Uuid
+  paymentMethod        SubscriptionPaymentMethod           @default(STATIC_UPI) @map("payment_method")
+  utrReference         String                              @map("utr_reference") @db.VarChar(64)
+  submittedAmountPaise Int                                 @map("submitted_amount_paise")
+  paidAtClient         DateTime                            @map("paid_at_client") @db.Timestamptz()
+  upiApp               String?                             @map("upi_app") @db.VarChar(50)
+  payerName            String?                             @map("payer_name") @db.VarChar(120)
+  screenshotKey        String?                             @map("screenshot_key") @db.VarChar(255)
+  screenshotMime       String?                             @map("screenshot_mime") @db.VarChar(50)
+  status               SubscriptionPaymentSubmissionStatus @default(SUBMITTED)
+  submittedByUserId    String                              @map("submitted_by_user_id") @db.Uuid
+  reviewedByUserId     String?                             @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt           DateTime?                           @map("reviewed_at") @db.Timestamptz()
+  reviewNotes          String?                             @map("review_notes") @db.VarChar(500)
+  rejectionReason      String?                             @map("rejection_reason") @db.VarChar(500)
+  infoRequestMessage   String?                             @map("info_request_message") @db.VarChar(500)
+  createdAt            DateTime                            @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime                            @updatedAt @map("updated_at") @db.Timestamptz()
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription    Subscription        @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoice         SubscriptionInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  submittedByUser User                @relation("SubPaymentSubmittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  reviewedByUser  User?               @relation("SubPaymentReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([invoiceId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([utrReference])
+  @@map("subscription_payment_submissions")
 }
 
 model SupportCase {
@@ -1491,18 +1554,24 @@ model SupportCaseNote {
 }
 
 model PlatformSettings {
-  id                       String   @id @default("default") @db.VarChar(30)
-  platformName             String   @default("AutoNex Restaurant OS") @map("platform_name") @db.VarChar(120)
-  supportEmail             String   @default("support@autonex.in") @map("support_email") @db.VarChar(160)
-  supportPhone             String   @default("+919999999999") @map("support_phone") @db.VarChar(20)
-  defaultTrialDays         Int      @default(14) @map("default_trial_days")
-  defaultGraceDays         Int      @default(3) @map("default_grace_days")
-  saasGstRateBps           Int      @default(1800) @map("saas_gst_rate_bps")
-  autoApproveRegistrations Boolean  @default(false) @map("auto_approve_registrations")
-  maintenanceMode          Boolean  @default(false) @map("maintenance_mode")
-  maintenanceMessage       String?  @map("maintenance_message") @db.VarChar(300)
-  updatedByUserId          String?  @map("updated_by_user_id") @db.Uuid
-  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  id                           String   @id @default("default") @db.VarChar(30)
+  platformName                 String   @default("AutoNex Restaurant OS") @map("platform_name") @db.VarChar(120)
+  supportEmail                 String   @default("support@autonex.in") @map("support_email") @db.VarChar(160)
+  supportPhone                 String   @default("+919999999999") @map("support_phone") @db.VarChar(20)
+  defaultTrialDays             Int      @default(14) @map("default_trial_days")
+  defaultGraceDays             Int      @default(3) @map("default_grace_days")
+  saasGstRateBps               Int      @default(1800) @map("saas_gst_rate_bps")
+  autoApproveRegistrations     Boolean  @default(false) @map("auto_approve_registrations")
+  maintenanceMode              Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMessage           String?  @map("maintenance_message") @db.VarChar(300)
+  upiId                        String?  @map("upi_id") @db.VarChar(120)
+  upiMerchantName              String?  @map("upi_merchant_name") @db.VarChar(120)
+  upiQrImageKey                String?  @map("upi_qr_image_key") @db.VarChar(255)
+  upiPaymentInstructions       String?  @map("upi_payment_instructions") @db.Text
+  supportedPaymentMethodsJson  Json     @default("[\"STATIC_UPI\",\"ADMIN_ASSISTED\"]") @map("supported_payment_methods_json")
+  razorpaySubscriptionsEnabled Boolean  @default(false) @map("razorpay_subscriptions_enabled")
+  updatedByUserId              String?  @map("updated_by_user_id") @db.Uuid
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("platform_settings")
 }

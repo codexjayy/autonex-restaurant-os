@@ -44,6 +44,7 @@ export const TENANT_SCOPED_MODELS = new Set([
   'WebhookEvent',
   'Subscription',
   'SubscriptionInvoice',
+  'SubscriptionPaymentSubmission',
   'SupportCase',
   'SupportCaseNote',
   // Cash Drawer & Z-Report (historical data preserved)

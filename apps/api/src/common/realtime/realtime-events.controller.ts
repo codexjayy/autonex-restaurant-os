@@ -111,15 +111,30 @@ export class RealtimeEventsController {
 
       // Live DB verification for staff user, session revocation, membership, and outlet access
       const liveStaff = await this.prisma.runAsSystemAdmin(async (db) => {
-        const user = await db.user.findUnique({
-          where: { id: payload.sub },
-          select: {
-            id: true,
-            isActive: true,
-            deletedAt: true,
-            passwordChangedAt: true,
-          },
-        });
+        const [user, membership] = await Promise.all([
+          db.user.findUnique({
+            where: { id: payload.sub },
+            select: {
+              id: true,
+              isActive: true,
+              deletedAt: true,
+              passwordChangedAt: true,
+            },
+          }),
+          db.membership.findFirst({
+            where: {
+              userId: payload.sub,
+              tenantId: payload.tenantId!,
+              isActive: true,
+            },
+            select: {
+              id: true,
+              role: true,
+              outletId: true,
+              outlet: { select: { id: true, isActive: true, deletedAt: true } },
+            },
+          }),
+        ]);
         if (!user || user.deletedAt || !user.isActive) return null;
         if (
           user.passwordChangedAt &&
@@ -128,19 +143,6 @@ export class RealtimeEventsController {
         ) {
           return null;
         }
-
-        const membership = await db.membership.findFirst({
-          where: {
-            userId: payload.sub,
-            tenantId: payload.tenantId!,
-            isActive: true,
-          },
-          select: {
-            id: true,
-            role: true,
-            outletId: true,
-          },
-        });
         if (!membership) return null;
 
         // Enforce outlet membership for non-OWNER staff
@@ -153,11 +155,20 @@ export class RealtimeEventsController {
         }
 
         if (targetOutletId) {
-          const outlet = await db.outlet.findFirst({
-            where: { id: targetOutletId, tenantId: payload.tenantId!, isActive: true },
-            select: { id: true },
-          });
-          if (!outlet) return null;
+          if (
+            membership.outlet &&
+            membership.outlet.id === targetOutletId &&
+            !membership.outlet.deletedAt &&
+            membership.outlet.isActive
+          ) {
+            // Already verified via membership.outlet join
+          } else {
+            const outlet = await db.outlet.findFirst({
+              where: { id: targetOutletId, tenantId: payload.tenantId!, isActive: true },
+              select: { id: true },
+            });
+            if (!outlet) return null;
+          }
         }
 
         return { membership, targetOutletId };

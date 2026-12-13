@@ -7,6 +7,9 @@ const nextConfig = {
     '@autonex/validation',
     '@autonex/ui',
   ],
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts'],
+  },
   images: {
     unoptimized: true,
   },

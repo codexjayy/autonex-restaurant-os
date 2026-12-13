@@ -1,36 +1,55 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { formatInrFromPaise } from '@autonex/shared';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
+  Copy,
   CreditCard,
   Download,
+  ExternalLink,
+  FileDown,
   FileText,
+  Info,
   LifeBuoy,
   MessageSquarePlus,
   Printer,
+  QrCode,
   RefreshCw,
   Send,
+  ShieldCheck,
   Sparkles,
+  Upload,
   X,
+  XCircle,
 } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard-shell';
 import {
   ApiError,
   apiRequest,
+  fetchAuthenticatedBlob,
   PlanDto,
+  PlatformPaymentConfigDto,
+  resolveApiAssetUrl,
   RestaurantUsageTelemetryDto,
+  submitOwnerUpiPaymentProof,
   subscribeWorkspaceSync,
   SubscriptionInvoiceDto,
+  SubscriptionInvoiceLatestSubmissionDto,
   SubscriptionSummaryDto,
   SupportCaseCategory,
   SupportCaseDto,
   SupportCasePriority,
   TenantStatus,
 } from '@/lib/api-client';
+
+type EnrichedSubscriptionInvoiceDto = SubscriptionInvoiceDto & {
+  paymentMethod?: string;
+  latestSubmission?: SubscriptionInvoiceLatestSubmissionDto | null;
+};
 
 interface OwnerSubscriptionResponse {
   tenant: {
@@ -41,9 +60,11 @@ interface OwnerSubscriptionResponse {
     suspensionReason: string | null;
   };
   subscription: SubscriptionSummaryDto | null;
+  renewalMode?: 'RAZORPAY_AUTO' | 'MANUAL_UPI';
+  paymentConfig?: PlatformPaymentConfigDto;
   telemetry: RestaurantUsageTelemetryDto;
   openSupportCasesCount: number;
-  invoices: SubscriptionInvoiceDto[];
+  invoices: EnrichedSubscriptionInvoiceDto[];
   availablePlans: PlanDto[];
 }
 
@@ -124,6 +145,32 @@ interface InvoiceReceiptData {
   notes: string | null;
 }
 
+function toLocalDateTimeInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function invoiceStatusBadge(status: string) {
+  switch (status) {
+    case 'PAID':
+      return {
+        label: 'PAID (VERIFIED)',
+        cls: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      };
+    case 'SUBMITTED':
+      return { label: 'PENDING VERIFICATION', cls: 'bg-sky-100 text-sky-800 border-sky-200' };
+    case 'UNDER_REVIEW':
+      return { label: 'UNDER REVIEW', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' };
+    case 'REJECTED':
+      return { label: 'REJECTED', cls: 'bg-rose-100 text-rose-800 border-rose-200' };
+    case 'FAILED':
+    case 'VOID':
+      return { label: status, cls: 'bg-slate-200 text-slate-700 border-slate-300' };
+    default:
+      return { label: 'PENDING PAYMENT', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+  }
+}
+
 export default function OwnerPlanAndSupportPage() {
   const [data, setData] = useState<OwnerSubscriptionResponse | null>(null);
   const [cases, setCases] = useState<SupportCaseDto[]>([]);
@@ -134,13 +181,27 @@ export default function OwnerPlanAndSupportPage() {
 
   // Billing interval toggle: MONTHLY vs YEARLY
   const [cycleTab, setCycleTab] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
-  const [changingPlanId, setChangingPlanId] = useState<string | null>(null);
-  const [changePlanMessage, setChangePlanMessage] = useState<string | null>(null);
+  const [confirmPlanTarget, setConfirmPlanTarget] = useState<PlanDto | null>(null);
+  const [generatingInvoice, setGeneratingInvoice] = useState(false);
+
+  // Static UPI Payment Modal state
+  const [upiModalInvoice, setUpiModalInvoice] = useState<EnrichedSubscriptionInvoiceDto | null>(
+    null,
+  );
+  const [utrReference, setUtrReference] = useState('');
+  const [amountPaidInr, setAmountPaidInr] = useState('');
+  const [paidAtInput, setPaidAtInput] = useState(() => toLocalDateTimeInputValue(new Date()));
+  const [upiApp, setUpiApp] = useState('Google Pay');
+  const [payerName, setPayerName] = useState('');
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
+  const [submittingProof, setSubmittingProof] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Receipt modal state
   const [receiptData, setReceiptData] = useState<InvoiceReceiptData | null>(null);
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
-  // Auto-renew cancel state
+  // Auto-renew cancel state (only when Razorpay auto-renew is active)
   const [cancellingSub, setCancellingSub] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -185,6 +246,119 @@ export default function OwnerPlanAndSupportPage() {
     });
   }, [loadAll]);
 
+  const openUpiModalForInvoice = (inv: EnrichedSubscriptionInvoiceDto) => {
+    setUpiModalInvoice(inv);
+    setUtrReference('');
+    setAmountPaidInr((inv.totalPaise / 100).toFixed(2));
+    setPaidAtInput(toLocalDateTimeInputValue(new Date()));
+    setUpiApp('Google Pay');
+    setPayerName(data?.tenant?.name ?? '');
+    setScreenshotFile(null);
+    setError(null);
+  };
+
+  const handleConfirmGenerateInvoice = async () => {
+    if (!confirmPlanTarget) return;
+    setGeneratingInvoice(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{
+        success: boolean;
+        action: string;
+        message?: string;
+        invoice?: EnrichedSubscriptionInvoiceDto;
+      }>('/subscriptions/change-plan', {
+        method: 'POST',
+        body: JSON.stringify({
+          planId: confirmPlanTarget.id,
+          billingCycle: cycleTab,
+          initiatePayment: true,
+        }),
+      });
+
+      setConfirmPlanTarget(null);
+      await loadAll();
+
+      if (res.invoice) {
+        setNotice(
+          `Invoice ${res.invoice.invoiceNumber} generated for ${confirmPlanTarget.name} (${cycleTab}). Complete UPI payment and submit your UTR below.`,
+        );
+        openUpiModalForInvoice(res.invoice);
+      } else {
+        setNotice(res.message || `Plan updated to ${confirmPlanTarget.name}.`);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to generate subscription invoice');
+    } finally {
+      setGeneratingInvoice(false);
+    }
+  };
+
+  const handleSubmitUpiProof = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!upiModalInvoice || submittingProof) return;
+
+    const cleanedUtr = utrReference.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{6,64}$/.test(cleanedUtr)) {
+      setError('Please enter a valid 6–64 character UTR / UPI reference number.');
+      return;
+    }
+
+    const parsedInr = Number.parseFloat(amountPaidInr);
+    if (!Number.isFinite(parsedInr) || parsedInr <= 0) {
+      setError('Please enter a valid payment amount.');
+      return;
+    }
+    const submittedAmountPaise = Math.round(parsedInr * 100);
+    if (submittedAmountPaise !== upiModalInvoice.totalPaise) {
+      setError(
+        `Amount paid (${formatInrFromPaise(submittedAmountPaise)}) must match the exact invoice payable total (${formatInrFromPaise(upiModalInvoice.totalPaise)}).`,
+      );
+      return;
+    }
+
+    const parsedDate = new Date(paidAtInput);
+    if (Number.isNaN(parsedDate.getTime())) {
+      setError('Please provide a valid payment date and time.');
+      return;
+    }
+
+    setSubmittingProof(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await submitOwnerUpiPaymentProof(upiModalInvoice.id, {
+        utrReference: cleanedUtr,
+        submittedAmountPaise,
+        paidAt: parsedDate.toISOString(),
+        upiApp,
+        payerName: payerName.trim() || undefined,
+        screenshot: screenshotFile,
+      });
+      setUpiModalInvoice(null);
+      setNotice(
+        res.message ||
+          'Payment details submitted. Your subscription will activate after AutoNex verifies the payment.',
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to submit UPI payment details');
+    } finally {
+      setSubmittingProof(false);
+    }
+  };
+
+  const handleCopyUpiId = async (upiId: string) => {
+    try {
+      await navigator.clipboard.writeText(upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   const handleDownloadCsv = () => {
     if (!dailySummary) return;
     const header = [
@@ -220,44 +394,21 @@ export default function OwnerPlanAndSupportPage() {
     window.URL.revokeObjectURL(url);
   };
 
-  const handlePlanChange = async (plan: PlanDto) => {
-    setChangingPlanId(plan.id);
+  const handleDownloadInvoicePdf = async (inv: EnrichedSubscriptionInvoiceDto) => {
+    setDownloadingPdfId(inv.id);
     setError(null);
-    setNotice(null);
-    setChangePlanMessage(null);
     try {
-      const res = await apiRequest<{
-        success: boolean;
-        action: string;
-        message?: string;
-        invoice?: SubscriptionInvoiceDto;
-        checkoutSession?: {
-          message?: string;
-          provider?: string;
-          invoiceNumber?: string;
-          totalPaise?: number;
-        };
-      }>('/subscriptions/change-plan', {
-        method: 'POST',
-        body: JSON.stringify({
-          planId: plan.id,
-          billingCycle: cycleTab,
-        }),
-      });
-
-      if (res.action === 'PLAN_SWITCHED') {
-        setNotice(res.message || `Switched plan to ${plan.name}.`);
-      } else {
-        const msg =
-          res.checkoutSession?.message ||
-          `Plan change requested for ${plan.name}. Invoice #${res.invoice?.invoiceNumber ?? ''} generated. Please complete payment to activate.`;
-        setChangePlanMessage(msg);
-      }
-      await loadAll();
+      const blob = await fetchAuthenticatedBlob(`/subscriptions/invoices/${inv.id}/receipt/pdf`);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${inv.invoiceNumber}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to request plan change');
+      setError(err instanceof ApiError ? err.message : 'Failed to download PDF receipt');
     } finally {
-      setChangingPlanId(null);
+      setDownloadingPdfId(null);
     }
   };
 
@@ -342,18 +493,62 @@ export default function OwnerPlanAndSupportPage() {
 
   const sub = data?.subscription;
   const telemetry = data?.telemetry;
+  const paymentConfig = data?.paymentConfig;
+  const gstRateBps = paymentConfig?.saasGstRateBps ?? 1800;
+  const gstPercent = gstRateBps / 100;
+  const isManualRenewalMode = (data?.renewalMode ?? 'MANUAL_UPI') === 'MANUAL_UPI';
 
   const isExpiredOrLocked = sub?.status === 'EXPIRED' || sub?.evaluation?.isReadOnlyLocked;
-  const isInGrace = sub?.status === 'GRACE' || sub?.evaluation?.inGracePeriod;
-  const isPastDue = sub?.status === 'PAST_DUE';
+  const isInGrace =
+    !isExpiredOrLocked && (sub?.status === 'GRACE' || sub?.evaluation?.inGracePeriod);
+  const isPastDue = !isExpiredOrLocked && !isInGrace && sub?.status === 'PAST_DUE';
+
+  const billingSummary = useMemo(() => {
+    const invoices = data?.invoices ?? [];
+    let paidPaise = 0;
+    let outstandingPaise = 0;
+    let pendingVerificationCount = 0;
+    for (const inv of invoices) {
+      if (inv.status === 'PAID') {
+        paidPaise += inv.totalPaise;
+      } else if (
+        inv.status === 'PENDING' ||
+        inv.status === 'SUBMITTED' ||
+        inv.status === 'UNDER_REVIEW' ||
+        inv.status === 'REJECTED'
+      ) {
+        outstandingPaise += inv.totalPaise;
+        if (inv.status === 'SUBMITTED' || inv.status === 'UNDER_REVIEW') {
+          pendingVerificationCount += 1;
+        }
+      }
+    }
+    return { paidPaise, outstandingPaise, pendingVerificationCount };
+  }, [data?.invoices]);
+
+  const upiDeepLink = useMemo(() => {
+    if (!upiModalInvoice || !paymentConfig?.isConfigured || !paymentConfig.upiId) return null;
+    const params = new URLSearchParams({
+      pa: paymentConfig.upiId,
+      pn: paymentConfig.upiMerchantName || 'AutoNex Technologies',
+      am: (upiModalInvoice.totalPaise / 100).toFixed(2),
+      cu: 'INR',
+      tn: `ORDINO ${upiModalInvoice.invoiceNumber}`,
+    });
+    return `upi://pay?${params.toString()}`;
+  }, [upiModalInvoice, paymentConfig]);
 
   return (
     <DashboardShell
-      title="SaaS Subscription & Billing"
-      subtitle="Manage your ORDINO software license, billing interval, official tax invoices, and platform support."
+      title="Plan & Support"
+      subtitle="Manage your ORDINO software subscription, UPI billing invoices, and AutoNex platform support."
+      hideSubscriptionBanner
     >
       {error && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between">
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
           <span>{error}</span>
           <button
             type="button"
@@ -365,7 +560,10 @@ export default function OwnerPlanAndSupportPage() {
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between">
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
           <span>{notice}</span>
           <button
             type="button"
@@ -377,20 +575,19 @@ export default function OwnerPlanAndSupportPage() {
         </div>
       )}
 
-      {/* Access Control & Lifecycle Notices */}
+      {/* Single consolidated lifecycle status banner (no duplicates!) */}
       {isExpiredOrLocked && (
         <div className="mb-6 rounded-2xl border border-rose-300 bg-rose-50/90 p-5 text-rose-950 shadow-sm">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-6 w-6 text-rose-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-rose-600" />
             <div className="space-y-1">
-              <h3 className="font-bold text-base text-rose-900">
+              <h3 className="text-base font-bold text-rose-900">
                 ORDINO Subscription Expired — Read-Only Mode Active
               </h3>
               <p className="text-sm text-rose-800">
-                Your software license has expired. To safeguard diner experience, any in-flight
-                meals can be completed and settled normally. You can export today&apos;s settlement
-                CSV anytime. To resume live table ordering and kitchen tickets, select a plan below
-                or contact AutoNex billing.
+                Your software license has expired. Active dine-in sessions can still be settled
+                normally and daily reports remain downloadable. Select a plan below and submit your
+                UPI payment reference to reactivate live ordering and KDS.
               </p>
             </div>
           </div>
@@ -398,17 +595,20 @@ export default function OwnerPlanAndSupportPage() {
       )}
 
       {isInGrace && (
-        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50/90 p-5 text-amber-950 shadow-sm">
+        <div
+          data-testid="plan-grace-banner"
+          className="mb-6 rounded-2xl border border-amber-300 bg-amber-50/90 p-5 text-amber-950 shadow-sm"
+        >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
             <div className="space-y-1">
-              <h3 className="font-bold text-base text-amber-900">
+              <h3 className="text-base font-bold text-amber-900">
                 Grace Period Active — {sub?.evaluation?.graceDaysRemaining ?? 3} Days Remaining
               </h3>
               <p className="text-sm text-amber-800">
-                Your billing period has concluded. Full live ordering and KDS features remain
-                operational during the grace window. Please renew your plan below to prevent
-                transition to read-only mode.
+                Your billing period has ended, and full operations remain available during the
+                safety grace window. Renew your plan via UPI below so AutoNex can verify and extend
+                your subscription without interruption.
               </p>
             </div>
           </div>
@@ -418,54 +618,51 @@ export default function OwnerPlanAndSupportPage() {
       {isPastDue && (
         <div className="mb-6 rounded-2xl border border-orange-300 bg-orange-50/90 p-5 text-orange-950 shadow-sm">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-6 w-6 text-orange-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-orange-600" />
             <div className="space-y-1">
-              <h3 className="font-bold text-base text-orange-900">Renewal Payment Past Due</h3>
+              <h3 className="text-base font-bold text-orange-900">Renewal Payment Past Due</h3>
               <p className="text-sm text-orange-800">
-                A pending renewal payment is awaiting reconciliation. Please review your invoice
-                below or contact AutoNex support to record your UTR/Reference.
+                Please pay your pending invoice below via AutoNex UPI QR and submit your UTR
+                reference for verification.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {changePlanMessage && (
-        <div className="mb-6 rounded-2xl border border-sky-300 bg-sky-50 p-5 text-sky-950 shadow-sm flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <CreditCard className="h-6 w-6 text-sky-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h3 className="font-bold text-base text-sky-900">Invoice Generated & Next Steps</h3>
-              <p className="text-sm text-sky-800">{changePlanMessage}</p>
-            </div>
+      {billingSummary.pendingVerificationCount > 0 && (
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 p-4 text-sky-950">
+          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-sky-600" />
+          <div className="text-sm">
+            <span className="font-semibold text-sky-900">
+              {billingSummary.pendingVerificationCount} UPI payment submission
+              {billingSummary.pendingVerificationCount > 1 ? 's' : ''} awaiting AutoNex
+              verification.
+            </span>{' '}
+            Your subscription activates automatically as soon as AutoNex verifies the UTR against
+            bank settlement.
           </div>
-          <button
-            type="button"
-            onClick={() => setChangePlanMessage(null)}
-            className="text-sky-600 hover:text-sky-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
 
       {loading && !data ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Loading subscription and usage summary...
+          Loading subscription and billing details...
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Current Plan Overview + Daily Summary Export */}
+          {/* Current Subscription Overview + Today's Settlement Export */}
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-xs font-semibold text-orange-700">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
                       <Sparkles className="h-3.5 w-3.5 text-orange-600" />
                       {sub ? `ORDINO ${sub.plan.name}` : 'Trial Pending'}
                     </span>
                     <span
+                      data-testid="current-subscription-status"
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         sub?.status === 'ACTIVE'
                           ? 'bg-emerald-100 text-emerald-800'
@@ -482,22 +679,25 @@ export default function OwnerPlanAndSupportPage() {
                     >
                       {sub?.status || 'PENDING'}
                     </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                      {isManualRenewalMode ? 'Manual renewal (UPI)' : 'Automated renewal'}
+                    </span>
                   </div>
                   <h2 className="mt-2 text-xl font-bold text-slate-900">{data?.tenant.name}</h2>
                   <p className="mt-1 text-sm text-slate-600">
                     {sub?.plan.description ||
-                      'Full-stack table ordering, Gujarat & Hindi KDS, and GST billing.'}
+                      'QR table ordering, live Kitchen Display (KDS), waiter floor ops, and GST billing.'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => loadAll()}
+                    onClick={() => void loadAll()}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" /> Refresh
                   </button>
-                  {sub?.autoRenew && (
+                  {!isManualRenewalMode && sub?.autoRenew && (
                     <button
                       type="button"
                       onClick={() => setShowCancelConfirm(true)}
@@ -510,10 +710,10 @@ export default function OwnerPlanAndSupportPage() {
               </div>
 
               {sub && (
-                <div className="mt-5 grid gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl bg-slate-50 p-3.5">
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
                     <p className="text-xs font-medium text-slate-500">Billing Interval</p>
-                    <p className="mt-1 text-base font-bold text-slate-900">
+                    <p className="mt-1 text-sm font-bold text-slate-900">
                       {sub.billingCycle}{' '}
                       <span className="text-xs font-normal text-slate-500">
                         (
@@ -526,8 +726,10 @@ export default function OwnerPlanAndSupportPage() {
                       </span>
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5">
-                    <p className="text-xs font-medium text-slate-500">Expiry / Next Renewal</p>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                    <p className="text-xs font-medium text-slate-500">
+                      {sub.status === 'TRIAL' ? 'Trial Ends' : 'Period Expiry / Next Due'}
+                    </p>
                     <p className="mt-1 text-sm font-bold text-slate-900">
                       {sub.currentPeriodEnd
                         ? new Date(sub.currentPeriodEnd).toLocaleDateString('en-IN', {
@@ -543,25 +745,50 @@ export default function OwnerPlanAndSupportPage() {
                             })
                           : '—'}
                     </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5">
-                    <p className="text-xs font-medium text-slate-500">Remaining Window</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
+                    <p className="mt-0.5 text-[11px] text-slate-500">
                       {sub.evaluation.inGracePeriod
                         ? `${sub.evaluation.graceDaysRemaining} grace days left`
-                        : `${sub.evaluation.daysRemaining} days left`}
+                        : `${sub.evaluation.daysRemaining} days remaining`}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5">
-                    <p className="text-xs font-medium text-slate-500">Auto-Renewal</p>
-                    <p className="mt-1 text-sm font-bold text-slate-900">
-                      {sub.autoRenew ? (
-                        <span className="text-emerald-700 flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Active (ON)
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                    <p className="text-xs font-medium text-slate-500">Renewal Mode</p>
+                    <p
+                      data-testid="subscription-renewal-mode"
+                      className="mt-1 text-sm font-bold text-slate-900"
+                    >
+                      {isManualRenewalMode ? (
+                        <span className="text-slate-800">Manual renewal</span>
+                      ) : sub.autoRenew ? (
+                        <span className="flex items-center gap-1 text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Auto-Renew ON
                         </span>
                       ) : (
-                        <span className="text-slate-500">Disabled (OFF)</span>
+                        <span className="text-slate-500">Manual renewal</span>
                       )}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {isManualRenewalMode
+                        ? 'Pay via AutoNex UPI QR before due date'
+                        : 'Managed via payment mandate'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                    <p className="text-xs font-medium text-slate-500">Paid / Outstanding</p>
+                    <p className="mt-1 text-sm font-bold text-emerald-700">
+                      {formatInrFromPaise(billingSummary.paidPaise)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-600">
+                      Due:{' '}
+                      <span
+                        className={
+                          billingSummary.outstandingPaise > 0
+                            ? 'font-semibold text-amber-700'
+                            : 'text-slate-500'
+                        }
+                      >
+                        {formatInrFromPaise(billingSummary.outstandingPaise)}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -595,16 +822,16 @@ export default function OwnerPlanAndSupportPage() {
               )}
             </div>
 
-            {/* Daily Summary Settlement Export Card (Always active even when locked) */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between">
+            {/* Today's Settlement Export Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <div>
                 <div className="flex items-center gap-2 text-slate-900">
                   <FileText className="h-5 w-5 text-orange-600" />
                   <h3 className="font-bold">Today&apos;s Settlement Export</h3>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  Unrestricted access: download your counter accounts and daily payment
-                  reconciliation anytime.
+                  Always available even in read-only mode: download today&apos;s counter accounts
+                  and reconciliation CSV.
                 </p>
 
                 {dailySummary && (
@@ -648,143 +875,139 @@ export default function OwnerPlanAndSupportPage() {
             </div>
           </div>
 
-          {/* Configurable Plans Section */}
+          {/* Available Plans Section */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
                   Available ORDINO Subscription Plans
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Select a plan tailored to your restaurant floor layout and staff volume. Prices
-                  are transparent & configurable.
+                  Choose your plan and billing interval. Payments are made directly to AutoNex via
+                  official UPI QR and activated after verification.
                 </p>
               </div>
 
-              {/* Monthly / Annual Toggle */}
-              <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+              <div className="flex items-center gap-2 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setCycleTab('MONTHLY')}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                     cycleTab === 'MONTHLY'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Monthly Billing
+                  Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setCycleTab('YEARLY')}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 ${
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                     cycleTab === 'YEARLY'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Annual Billing
-                  <span className="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.2 rounded font-semibold">
-                    Save 17%
+                  Yearly
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    Save ~17%
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* Plan Cards Grid */}
             <div className="mt-6 grid gap-6 md:grid-cols-3">
               {data?.availablePlans.map((plan) => {
-                const isCurrent = sub?.plan.id === plan.id;
-                const isBusy = changingPlanId === plan.id;
-                const pricePaise =
+                const isCurrentPlan = sub?.plan.id === plan.id && sub?.status === 'ACTIVE';
+                const basePaise =
                   cycleTab === 'YEARLY' ? plan.yearlyPricePaise : plan.monthlyPricePaise;
+                const taxPaise = Math.round((basePaise * gstRateBps) / 10000);
+                const totalPaise = basePaise + taxPaise;
 
                 return (
                   <div
                     key={plan.id}
-                    className={`rounded-2xl border p-5 flex flex-col justify-between transition-shadow hover:shadow-md ${
-                      isCurrent
+                    data-testid={`plan-card-${plan.code.toLowerCase()}`}
+                    className={`flex flex-col justify-between rounded-2xl border p-5 transition-shadow hover:shadow-md ${
+                      isCurrentPlan
                         ? 'border-orange-500 bg-orange-50/20 ring-1 ring-orange-500'
                         : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-lg text-slate-900">{plan.name}</span>
-                        {isCurrent && (
+                        <span className="text-lg font-bold text-slate-900">{plan.name}</span>
+                        {isCurrentPlan && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
-                            <CheckCircle2 className="h-3 w-3" /> Current
+                            <CheckCircle2 className="h-3 w-3" /> Active
                           </span>
                         )}
                       </div>
 
-                      <p className="mt-1 text-xs text-slate-600 min-h-[32px]">{plan.description}</p>
+                      <p className="mt-1 min-h-[32px] text-xs text-slate-600">{plan.description}</p>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100">
+                      <div className="mt-4 border-t border-slate-100 pt-3">
                         <div className="flex items-baseline gap-1">
                           <span className="text-3xl font-extrabold text-slate-900">
-                            {formatInrFromPaise(pricePaise)}
+                            {formatInrFromPaise(basePaise)}
                           </span>
                           <span className="text-xs text-slate-500">
-                            /{cycleTab === 'YEARLY' ? 'year' : 'month'} + 18% GST
+                            /{cycleTab === 'YEARLY' ? 'year' : 'month'}
                           </span>
                         </div>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          + {gstPercent}% GST ({formatInrFromPaise(taxPaise)}) ={' '}
+                          <strong className="text-slate-800">
+                            {formatInrFromPaise(totalPaise)} total payable
+                          </strong>
+                        </p>
                       </div>
 
                       <div className="mt-4 space-y-2 text-xs text-slate-700">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                           <span>
                             Up to <strong>{plan.maxTables}</strong> dining tables
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                           <span>
                             Up to <strong>{plan.maxStaff}</strong> staff logins
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                           <span>
                             <strong>{plan.graceDays}</strong>-day safety grace period
                           </span>
                         </div>
                         {plan.features?.map((feat, idx) => (
                           <div key={idx} className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                             <span>{feat}</span>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    <div className="mt-6 pt-4 border-t border-slate-100">
-                      {isCurrent ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="w-full rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-500 cursor-not-allowed"
-                        >
-                          Current Active Plan
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handlePlanChange(plan)}
-                          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-orange-600 py-2.5 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50"
-                        >
-                          {isBusy ? (
-                            'Processing...'
-                          ) : (
-                            <>
-                              Switch to {plan.name}
-                              <ArrowRight className="h-3.5 w-3.5" />
-                            </>
-                          )}
-                        </button>
-                      )}
+                    <div className="mt-6 border-t border-slate-100 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmPlanTarget(plan)}
+                        className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition-colors ${
+                          isCurrentPlan
+                            ? 'border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                            : 'bg-orange-600 text-white hover:bg-orange-700'
+                        }`}
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        {isCurrentPlan
+                          ? `Renew ${plan.name} via UPI`
+                          : `Subscribe to ${plan.name} via UPI`}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -792,15 +1015,16 @@ export default function OwnerPlanAndSupportPage() {
             </div>
           </div>
 
-          {/* Billing & Invoice History */}
+          {/* Invoice & Payment History */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Subscription Invoices & Payment Receipts
+                  Subscription Invoices & Payment History
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Official GST-compliant tax invoices for your ORDINO SaaS software subscriptions.
+                  Official GST-compliant invoices. Submit UPI payment proof for pending invoices or
+                  download verified receipts.
                 </p>
               </div>
             </div>
@@ -811,75 +1035,114 @@ export default function OwnerPlanAndSupportPage() {
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
                       <th className="py-2.5 pr-4 font-semibold">Invoice #</th>
-                      <th className="py-2.5 pr-4 font-semibold">Billing Period</th>
+                      <th className="py-2.5 pr-4 font-semibold">Period</th>
                       <th className="py-2.5 pr-4 font-semibold">Plan & Cycle</th>
                       <th className="py-2.5 pr-4 font-semibold">Base + GST</th>
-                      <th className="py-2.5 pr-4 font-semibold">Total Amount</th>
+                      <th className="py-2.5 pr-4 font-semibold">Total</th>
                       <th className="py-2.5 pr-4 font-semibold">Status</th>
-                      <th className="py-2.5 pr-4 font-semibold">Reference</th>
-                      <th className="py-2.5 text-right font-semibold">Action</th>
+                      <th className="py-2.5 pr-4 font-semibold">UTR / Ref</th>
+                      <th className="py-2.5 text-right font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.invoices.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 pr-4 font-mono font-bold text-slate-900">
-                          {inv.invoiceNumber}
-                        </td>
-                        <td className="py-3 pr-4 text-slate-600">
-                          {new Date(inv.periodStart).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                          })}{' '}
-                          –{' '}
-                          {new Date(inv.periodEnd).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </td>
-                        <td className="py-3 pr-4 text-slate-800 font-medium">
-                          {inv.planName || 'Standard'} ({inv.billingCycle})
-                        </td>
-                        <td className="py-3 pr-4 text-slate-500">
-                          {formatInrFromPaise(inv.amountPaise)} + {formatInrFromPaise(inv.taxPaise)}
-                        </td>
-                        <td className="py-3 pr-4 font-bold text-slate-900">
-                          {formatInrFromPaise(inv.totalPaise)}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              inv.status === 'PAID'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : inv.status === 'FAILED'
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {inv.status}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-[11px] text-slate-500">
-                          {inv.paymentRef || '—'}
-                        </td>
-                        <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleViewReceipt(inv.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            <FileText className="h-3 w-3 text-orange-600" />
-                            Tax Receipt
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {data.invoices.map((inv) => {
+                      const badge = invoiceStatusBadge(inv.status);
+                      const canSubmitUpi =
+                        inv.status === 'PENDING' ||
+                        inv.status === 'REJECTED' ||
+                        inv.status === 'UNDER_REVIEW';
+                      const subInfo = inv.latestSubmission;
+
+                      return (
+                        <tr key={inv.id} className="hover:bg-slate-50/70">
+                          <td className="py-3 pr-4 align-top font-mono font-bold text-slate-900">
+                            {inv.invoiceNumber}
+                          </td>
+                          <td className="py-3 pr-4 align-top text-slate-600">
+                            {new Date(inv.periodStart).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                            })}{' '}
+                            –{' '}
+                            {new Date(inv.periodEnd).toLocaleDateString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+                          <td className="py-3 pr-4 align-top font-medium text-slate-800">
+                            {inv.planName || 'Standard'} ({inv.billingCycle})
+                          </td>
+                          <td className="py-3 pr-4 align-top text-slate-500">
+                            {formatInrFromPaise(inv.amountPaise)} +{' '}
+                            {formatInrFromPaise(inv.taxPaise)}
+                          </td>
+                          <td className="py-3 pr-4 align-top font-bold text-slate-900">
+                            {formatInrFromPaise(inv.totalPaise)}
+                          </td>
+                          <td className="py-3 pr-4 align-top">
+                            <span
+                              className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                            {subInfo?.rejectionReason && inv.status === 'REJECTED' && (
+                              <p className="mt-1 max-w-[220px] text-[11px] text-rose-700">
+                                <XCircle className="mr-1 inline h-3 w-3" />
+                                {subInfo.rejectionReason}
+                              </p>
+                            )}
+                            {subInfo?.infoRequestMessage && inv.status === 'UNDER_REVIEW' && (
+                              <p className="mt-1 max-w-[220px] text-[11px] text-indigo-700">
+                                <Info className="mr-1 inline h-3 w-3" />
+                                {subInfo.infoRequestMessage}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4 align-top font-mono text-[11px] text-slate-600">
+                            {inv.paymentRef || subInfo?.utrReference || '—'}
+                          </td>
+                          <td className="py-3 align-top text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {canSubmitUpi && (
+                                <button
+                                  type="button"
+                                  data-testid={`pay-upi-btn-${inv.invoiceNumber}`}
+                                  onClick={() => openUpiModalForInvoice(inv)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-orange-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-orange-700"
+                                >
+                                  <QrCode className="h-3 w-3" />
+                                  {inv.status === 'REJECTED' ? 'Resubmit UPI' : 'Pay via UPI'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleViewReceipt(inv.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                <FileText className="h-3 w-3 text-orange-600" />
+                                Receipt
+                              </button>
+                              <button
+                                type="button"
+                                disabled={downloadingPdfId === inv.id}
+                                onClick={() => void handleDownloadInvoicePdf(inv)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                <FileDown className="h-3 w-3 text-slate-600" />
+                                {downloadingPdfId === inv.id ? '...' : 'PDF'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               ) : (
                 <p className="py-6 text-center text-sm text-slate-500">
-                  No subscription invoices recorded yet. You are currently on an active Free Trial.
+                  No subscription invoices generated yet. Select a plan above to generate an invoice
+                  and pay via AutoNex UPI QR.
                 </p>
               )}
             </div>
@@ -898,8 +1161,8 @@ export default function OwnerPlanAndSupportPage() {
                 </h3>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Reach AutoNex platform engineers for plan upgrades, hardware setup or billing
-                questions.
+                Contact AutoNex Technologies ({paymentConfig?.supportEmail ?? 'support@autonex.in'})
+                for plan questions, billing help, or technical support.
               </p>
               <div className="mt-4 space-y-3">
                 <div>
@@ -937,7 +1200,7 @@ export default function OwnerPlanAndSupportPage() {
                     minLength={4}
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    placeholder="e.g., Request Pro plan annual renewal via NEFT"
+                    placeholder="e.g., Clarification on annual subscription GST invoice"
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -949,7 +1212,7 @@ export default function OwnerPlanAndSupportPage() {
                     rows={4}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Provide details of your request or billing reference..."
+                    placeholder="Provide details of your request or invoice reference..."
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -977,7 +1240,7 @@ export default function OwnerPlanAndSupportPage() {
                     <div key={sc.id} className="rounded-xl border border-slate-200 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <span className="text-xs font-mono font-bold text-slate-500">
+                          <span className="font-mono text-xs font-bold text-slate-500">
                             {sc.caseNumber}
                           </span>{' '}
                           <span className="font-bold text-slate-900">{sc.subject}</span>
@@ -1030,7 +1293,7 @@ export default function OwnerPlanAndSupportPage() {
                           <button
                             type="button"
                             disabled={sendingReplyFor === sc.id}
-                            onClick={() => handleReplyCase(sc.id)}
+                            onClick={() => void handleReplyCase(sc.id)}
                             className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                           >
                             <Send className="h-3 w-3" /> Send
@@ -1046,6 +1309,353 @@ export default function OwnerPlanAndSupportPage() {
         </div>
       )}
 
+      {/* Plan Confirmation Modal (before generating invoice) */}
+      {confirmPlanTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Confirm Subscription Plan</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Review your pricing and tax breakdown before generating your invoice.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmPlanTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const basePaise =
+                cycleTab === 'YEARLY'
+                  ? confirmPlanTarget.yearlyPricePaise
+                  : confirmPlanTarget.monthlyPricePaise;
+              const taxPaise = Math.round((basePaise * gstRateBps) / 10000);
+              const totalPaise = basePaise + taxPaise;
+              return (
+                <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Plan</span>
+                    <span className="font-bold text-slate-900">
+                      ORDINO {confirmPlanTarget.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Billing Cycle</span>
+                    <span className="font-semibold text-slate-900">{cycleTab}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Renewal Mode</span>
+                    <span className="font-semibold text-slate-900">Manual renewal (UPI)</span>
+                  </div>
+                  <div className="my-2 border-t border-slate-200" />
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Base Subscription</span>
+                    <span className="font-medium text-slate-900">
+                      {formatInrFromPaise(basePaise)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">GST ({gstPercent}%)</span>
+                    <span className="font-medium text-slate-900">
+                      {formatInrFromPaise(taxPaise)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">
+                    <span>Total Payable</span>
+                    <span>{formatInrFromPaise(totalPaise)}</span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <p className="mt-3 text-[11px] text-slate-500">
+              Your subscription will activate after you complete UPI payment to AutoNex and our team
+              verifies your UTR reference.
+            </p>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmPlanTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-generate-invoice-btn"
+                disabled={generatingInvoice}
+                onClick={() => void handleConfirmGenerateInvoice()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                {generatingInvoice ? 'Generating Invoice...' : 'Generate Invoice & Pay via UPI'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Static UPI QR Payment & UTR Submission Modal */}
+      {upiModalInvoice && (
+        <div
+          data-testid="upi-payment-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+        >
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-orange-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                    AUTONEX UPI
+                  </span>
+                  <span className="font-mono text-xs font-bold text-slate-600">
+                    {upiModalInvoice.invoiceNumber}
+                  </span>
+                </div>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                  Pay {formatInrFromPaise(upiModalInvoice.totalPaise)} & Submit UTR Reference
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpiModalInvoice(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!paymentConfig?.isConfigured ? (
+              <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-bold">AutoNex UPI Payment Configuration Pending</p>
+                    <p className="mt-1 text-xs text-amber-800">
+                      The platform owner has not finished configuring the official AutoNex UPI QR
+                      details yet. Please contact AutoNex Billing Support (
+                      {paymentConfig?.supportEmail ?? 'support@autonex.in'}) for assisted invoicing.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 grid gap-6 md:grid-cols-2">
+                {/* Left: Official AutoNex UPI QR */}
+                <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50/70 p-5 text-center">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    Official AutoNex Platform Payment QR
+                  </div>
+
+                  {paymentConfig.upiQrImageUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveApiAssetUrl(paymentConfig.upiQrImageUrl) ?? ''}
+                        alt="AutoNex Official UPI QR Code"
+                        className="h-56 w-56 object-contain"
+                      />
+                    </div>
+                  )}
+
+                  <div className="mt-3 w-full space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-left text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">Recipient Name</span>
+                      <span className="font-bold text-slate-900">
+                        {paymentConfig.upiMerchantName}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">UPI ID</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-slate-900">
+                          {paymentConfig.upiId}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyUpiId(paymentConfig.upiId!)}
+                          className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
+                          title="Copy UPI ID"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    {copiedUpi && (
+                      <p className="text-right text-[10px] font-semibold text-emerald-700">
+                        UPI ID copied!
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                      <span className="text-slate-500">Exact Payable Amount</span>
+                      <span className="text-sm font-extrabold text-orange-700">
+                        {formatInrFromPaise(upiModalInvoice.totalPaise)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {upiDeepLink && (
+                    <div className="mt-3 w-full">
+                      <a
+                        href={upiDeepLink}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Open in UPI App (Mobile)
+                      </a>
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        Always verify recipient name ({paymentConfig.upiMerchantName}) and exact
+                        amount before authorizing payment.
+                      </p>
+                    </div>
+                  )}
+
+                  {paymentConfig.upiPaymentInstructions && (
+                    <p className="mt-3 text-left text-[11px] leading-relaxed text-slate-600">
+                      {paymentConfig.upiPaymentInstructions}
+                    </p>
+                  )}
+                </div>
+
+                {/* Right: Submit UTR Proof Form */}
+                <form onSubmit={handleSubmitUpiProof} className="space-y-3.5">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                    <strong>Important:</strong> Submitting UTR does not instantly activate your
+                    plan. AutoNex verifies every transaction before marking the invoice{' '}
+                    <strong>PAID</strong> and activating your subscription.
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      UTR / UPI Reference Number *
+                    </label>
+                    <input
+                      required
+                      minLength={6}
+                      maxLength={64}
+                      data-testid="upi-utr-input"
+                      value={utrReference}
+                      onChange={(e) => setUtrReference(e.target.value.toUpperCase())}
+                      placeholder="e.g. 434512345678"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-orange-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Amount Paid (INR) *
+                      </label>
+                      <input
+                        required
+                        type="number"
+                        step="0.01"
+                        data-testid="upi-amount-input"
+                        value={amountPaidInr}
+                        onChange={(e) => setAmountPaidInr(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Payment Date & Time *
+                      </label>
+                      <input
+                        required
+                        type="datetime-local"
+                        data-testid="upi-paid-at-input"
+                        value={paidAtInput}
+                        onChange={(e) => setPaidAtInput(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs focus:border-orange-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        UPI App (Optional)
+                      </label>
+                      <select
+                        value={upiApp}
+                        onChange={(e) => setUpiApp(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-orange-500 focus:outline-none"
+                      >
+                        <option value="Google Pay">Google Pay</option>
+                        <option value="PhonePe">PhonePe</option>
+                        <option value="Paytm">Paytm</option>
+                        <option value="BHIM">BHIM</option>
+                        <option value="Amazon Pay">Amazon Pay</option>
+                        <option value="Bank UPI">Bank UPI</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Payer Name (Optional)
+                      </label>
+                      <input
+                        maxLength={120}
+                        value={payerName}
+                        onChange={(e) => setPayerName(e.target.value)}
+                        placeholder="Account holder name"
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-orange-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Payment Screenshot (Optional — PNG/JPG/WebP, max 5 MB)
+                    </label>
+                    <label className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs text-slate-600 hover:bg-slate-100">
+                      <Upload className="h-4 w-4 text-slate-500" />
+                      <span>
+                        {screenshotFile
+                          ? `${screenshotFile.name} (${(screenshotFile.size / 1024).toFixed(0)} KB)`
+                          : 'Click to upload payment screenshot'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => setScreenshotFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setUpiModalInvoice(null)}
+                      className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="submit-upi-proof-btn"
+                      disabled={submittingProof}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {submittingProof ? 'Submitting...' : 'Submit Payment Proof'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Official Tax Invoice Receipt Modal */}
       {receiptData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
@@ -1053,7 +1663,7 @@ export default function OwnerPlanAndSupportPage() {
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-orange-600 px-2 py-0.5 text-xs font-bold text-white tracking-wide">
+                  <span className="rounded bg-orange-600 px-2 py-0.5 text-xs font-bold tracking-wide text-white">
                     ORDINO
                   </span>
                   <span className="text-xs text-slate-500">Tax Invoice / Receipt</span>
@@ -1134,8 +1744,8 @@ export default function OwnerPlanAndSupportPage() {
               </div>
 
               {receiptData.paymentRef && (
-                <div className="mt-4 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600 flex justify-between">
-                  <span>Payment Reference:</span>
+                <div className="mt-4 flex justify-between rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600">
+                  <span>Payment Reference / UTR:</span>
                   <span className="font-mono font-bold text-slate-900">
                     {receiptData.paymentRef}
                   </span>
@@ -1150,7 +1760,7 @@ export default function OwnerPlanAndSupportPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print / Save PDF
+                Print
               </button>
               <button
                 type="button"
@@ -1164,20 +1774,15 @@ export default function OwnerPlanAndSupportPage() {
         </div>
       )}
 
-      {/* Cancel Confirmation Modal */}
+      {/* Cancel Auto-Renew Modal (only reachable when Razorpay auto-renew is active) */}
       {showCancelConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-900">Disable Subscription Auto-Renew?</h3>
             <p className="mt-2 text-xs text-slate-600">
               Disabling auto-renew will allow your restaurant to continue operating until your
-              current period ends (
-              {sub?.currentPeriodEnd
-                ? new Date(sub.currentPeriodEnd).toLocaleDateString()
-                : 'period end'}
-              ). After that, the workspace will enter the safety grace period.
+              current period ends.
             </p>
-
             <div className="mt-4">
               <label className="block text-xs font-semibold text-slate-700">
                 Reason (Optional)
@@ -1186,11 +1791,9 @@ export default function OwnerPlanAndSupportPage() {
                 rows={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Let us know how we can improve..."
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
               />
             </div>
-
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
@@ -1202,7 +1805,7 @@ export default function OwnerPlanAndSupportPage() {
               <button
                 type="button"
                 disabled={cancellingSub}
-                onClick={handleCancelAutoRenew}
+                onClick={() => void handleCancelAutoRenew()}
                 className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 {cancellingSub ? 'Updating...' : 'Confirm Disable'}

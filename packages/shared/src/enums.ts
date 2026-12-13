@@ -227,9 +227,26 @@ export enum SubscriptionBillingCycle {
 
 export enum SubscriptionInvoiceStatus {
   PENDING = 'PENDING',
+  SUBMITTED = 'SUBMITTED',
+  UNDER_REVIEW = 'UNDER_REVIEW',
   PAID = 'PAID',
+  REJECTED = 'REJECTED',
   FAILED = 'FAILED',
   VOID = 'VOID',
+}
+
+export enum SubscriptionPaymentSubmissionStatus {
+  SUBMITTED = 'SUBMITTED',
+  UNDER_REVIEW = 'UNDER_REVIEW',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+export enum SubscriptionPaymentMethod {
+  STATIC_UPI = 'STATIC_UPI',
+  BANK_TRANSFER = 'BANK_TRANSFER',
+  RAZORPAY = 'RAZORPAY',
+  ADMIN_ASSISTED = 'ADMIN_ASSISTED',
 }
 
 export enum SupportCaseStatus {

@@ -1,4 +1,19 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { Permissions } from '@autonex/permissions';
 import { SYSTEM_ROLE_SUPER_ADMIN } from '@autonex/shared';
 import {
@@ -14,9 +29,21 @@ import {
   UpdatePlanDto,
   UpdateSupportCaseDto,
 } from '../subscriptions/dto/subscriptions.dto';
+import {
+  AdminRevenueQueryDto,
+  ApprovePaymentSubmissionDto,
+  ListPaymentSubmissionsQueryDto,
+  MarkSubmissionUnderReviewDto,
+  RejectPaymentSubmissionDto,
+  UpdatePlatformPaymentConfigDto,
+} from '../subscriptions/dto/subscription-upi.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangePasswordDto } from '../auth/dto/super-admin-auth.dto';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import {
+  SubscriptionUpiService,
+  UploadedImageFile,
+} from '../subscriptions/subscription-upi.service';
 import { SupportCasesService } from '../subscriptions/support-cases.service';
 import { AdminService } from './admin.service';
 import {
@@ -41,6 +68,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly subscriptionsService: SubscriptionsService,
+    private readonly subscriptionUpiService: SubscriptionUpiService,
     private readonly supportCasesService: SupportCasesService,
     private readonly authService: AuthService,
   ) {}
@@ -121,6 +149,14 @@ export class AdminController {
     @Body() dto: OffboardRestaurantDto,
   ) {
     return this.adminService.offboardRestaurant(principal, tenantId, dto);
+  }
+
+  @Post('restaurants/:tenantId/restore')
+  restoreRestaurant(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('tenantId', new ParseUUIDPipe()) tenantId: string,
+  ) {
+    return this.adminService.restoreRestaurant(principal, tenantId);
   }
 
   @Get('plans')
@@ -255,5 +291,92 @@ export class AdminController {
     @Body() dto: UpdatePlatformSettingsDto,
   ) {
     return this.adminService.updatePlatformSettings(principal, dto);
+  }
+
+  @Get('payment-config')
+  getAdminPaymentConfig() {
+    return this.subscriptionUpiService.getAdminPaymentConfig();
+  }
+
+  @Patch('payment-config')
+  updateAdminPaymentConfig(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Body() dto: UpdatePlatformPaymentConfigDto,
+  ) {
+    return this.subscriptionUpiService.updateAdminPaymentConfig(principal, dto);
+  }
+
+  @Post('payment-config/qr')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  uploadAdminUpiQr(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @UploadedFile() file?: UploadedImageFile,
+  ) {
+    if (!file) {
+      throw new BadRequestException('QR image file is required.');
+    }
+    return this.subscriptionUpiService.uploadAdminUpiQr(principal, file);
+  }
+
+  @Get('payment-submissions')
+  listAdminPaymentSubmissions(@Query() query: ListPaymentSubmissionsQueryDto) {
+    return this.subscriptionUpiService.listAdminPaymentSubmissions(query);
+  }
+
+  @Get('payment-submissions/:id/screenshot')
+  async getAdminSubmissionScreenshot(
+    @Param('id', new ParseUUIDPipe()) submissionId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, mime } =
+      await this.subscriptionUpiService.getAdminSubmissionScreenshot(submissionId);
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(buffer);
+  }
+
+  @Post('payment-submissions/:id/approve')
+  approvePaymentSubmission(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', new ParseUUIDPipe()) submissionId: string,
+    @Body() dto: ApprovePaymentSubmissionDto,
+  ) {
+    return this.subscriptionUpiService.approvePaymentSubmission(principal, submissionId, dto);
+  }
+
+  @Post('payment-submissions/:id/reject')
+  rejectPaymentSubmission(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', new ParseUUIDPipe()) submissionId: string,
+    @Body() dto: RejectPaymentSubmissionDto,
+  ) {
+    return this.subscriptionUpiService.rejectPaymentSubmission(principal, submissionId, dto);
+  }
+
+  @Post('payment-submissions/:id/review')
+  markSubmissionUnderReview(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Param('id', new ParseUUIDPipe()) submissionId: string,
+    @Body() dto: MarkSubmissionUnderReviewDto,
+  ) {
+    return this.subscriptionUpiService.markSubmissionUnderReview(principal, submissionId, dto);
+  }
+
+  @Get('revenue/summary')
+  getAdminRevenueSummary(@Query() query: AdminRevenueQueryDto) {
+    return this.subscriptionUpiService.getAdminRevenueSummary(query);
+  }
+
+  @Get('revenue/export')
+  async exportAdminRevenueCsv(@Query() query: AdminRevenueQueryDto, @Res() res: Response) {
+    const csv = await this.subscriptionUpiService.exportAdminRevenueCsv(query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="ordino-platform-revenue.csv"');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(csv);
   }
 }

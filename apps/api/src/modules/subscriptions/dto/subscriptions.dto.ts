@@ -263,6 +263,10 @@ export class ChangePlanDto {
   @IsOptional()
   @IsEnum(SubscriptionBillingCycle)
   billingCycle?: SubscriptionBillingCycle;
+
+  @IsOptional()
+  @IsBoolean()
+  initiatePayment?: boolean;
 }
 
 export class CancelSubscriptionDto {

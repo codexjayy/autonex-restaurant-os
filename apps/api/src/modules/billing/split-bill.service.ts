@@ -418,6 +418,10 @@ export class SplitBillService {
           }
         }
 
+        const roundOffEnabled =
+          (foundBill as { outlet?: { roundOffEnabled?: boolean } | null }).outlet
+            ?.roundOffEnabled ?? foundBill.roundOffPaise !== 0;
+
         const splitCalculations = calculateItemSplitBills({
           splitCount,
           items: itemInputs,
@@ -426,8 +430,18 @@ export class SplitBillService {
           totalDiscountPaise: foundBill.discountPaise,
           serviceChargeRateBps: foundBill.serviceChargeRateBps,
           serviceChargeOptOut: foundBill.serviceChargeOptOut,
-          roundOffEnabled: true,
+          roundOffEnabled,
         });
+
+        // Reconcile any +/- integer rounding variance onto the final share so
+        // SUM(child.totalPaise) === parent.totalPaise holds to the exact paisa.
+        const childTotalSum = splitCalculations.reduce((acc, s) => acc + s.totalPaise, 0);
+        const totalDiffPaise = foundBill.totalPaise - childTotalSum;
+        if (totalDiffPaise !== 0 && splitCalculations.length > 0) {
+          const lastShare = splitCalculations[splitCalculations.length - 1]!;
+          lastShare.roundOffPaise += totalDiffPaise;
+          lastShare.totalPaise += totalDiffPaise;
+        }
 
         const writeItemSplit = async (tx: Prisma.TransactionClient) => {
           await tx.bill.update({
