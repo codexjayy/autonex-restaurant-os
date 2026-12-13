@@ -28,11 +28,6 @@ export interface EnvConfig {
   S3_SECRET_ACCESS_KEY?: string;
   CDN_BASE_URL: string;
   LOCAL_UPLOAD_DIR: string;
-  RAZORPAY_KEY_ID?: string;
-  RAZORPAY_KEY_SECRET?: string;
-  RAZORPAY_WEBHOOK_SECRET?: string;
-  RAZORPAY_MOCK_MODE: boolean;
-  PAYMENT_RECONCILE_STALE_MINUTES: number;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvConfig {
@@ -119,36 +114,6 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     }
   }
 
-  const razorpayKeyId = optionalString('RAZORPAY_KEY_ID');
-  const razorpayKeySecret = optionalString('RAZORPAY_KEY_SECRET');
-  const razorpayWebhookSecret =
-    optionalString('RAZORPAY_WEBHOOK_SECRET') ||
-    (isTest ? 'test_razorpay_webhook_secret_32_chars_min' : undefined);
-  const rawRazorpayMockMode =
-    String(raw.RAZORPAY_MOCK_MODE ?? '')
-      .trim()
-      .toLowerCase() === 'true';
-
-  if (nodeEnv === 'production') {
-    if (rawRazorpayMockMode) {
-      throw new Error('RAZORPAY_MOCK_MODE cannot be enabled when NODE_ENV=production');
-    }
-    if (!razorpayKeyId || !razorpayKeySecret || !razorpayWebhookSecret) {
-      throw new Error(
-        'RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET are required when NODE_ENV=production',
-      );
-    }
-    if (
-      razorpayWebhookSecret.startsWith('dev_only_') ||
-      razorpayKeySecret === 'mock_razorpay_key_secret_for_dev_tests' ||
-      razorpayKeyId.startsWith('rzp_test_autonex_mock')
-    ) {
-      throw new Error(
-        'Production Razorpay configuration cannot use dev_only_ or mock placeholder credentials',
-      );
-    }
-  }
-
   const redisUrl = optionalString('REDIS_URL') ?? 'redis://127.0.0.1:6379';
   const redisEnabled =
     raw.REDIS_ENABLED === 'true' ||
@@ -193,10 +158,5 @@ export function validateEnv(raw: Record<string, unknown>): EnvConfig {
     S3_SECRET_ACCESS_KEY: s3SecretAccessKey,
     CDN_BASE_URL: String(raw.CDN_BASE_URL ?? 'http://localhost:4000/uploads').replace(/\/+$/, ''),
     LOCAL_UPLOAD_DIR: String(raw.LOCAL_UPLOAD_DIR ?? './uploads'),
-    RAZORPAY_KEY_ID: razorpayKeyId,
-    RAZORPAY_KEY_SECRET: razorpayKeySecret,
-    RAZORPAY_WEBHOOK_SECRET: razorpayWebhookSecret,
-    RAZORPAY_MOCK_MODE: nodeEnv !== 'production' && rawRazorpayMockMode,
-    PAYMENT_RECONCILE_STALE_MINUTES: Number(raw.PAYMENT_RECONCILE_STALE_MINUTES ?? 2),
   };
 }

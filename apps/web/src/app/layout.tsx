@@ -35,11 +35,11 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   icons: {
     icon: [
-      { url: '/branding/ordino-favicon.png', sizes: '256x256', type: 'image/png' },
+      { url: '/branding/ordino-favicon.webp', sizes: '256x256', type: 'image/webp' },
       { url: '/favicon.ico', sizes: 'any' },
     ],
-    shortcut: '/branding/ordino-favicon.png',
-    apple: [{ url: '/branding/ordino-app-icon-light.png', sizes: '235x235', type: 'image/png' }],
+    shortcut: '/branding/ordino-favicon.webp',
+    apple: [{ url: '/branding/ordino-app-icon-light.webp', sizes: '235x235', type: 'image/webp' }],
   },
 };
 

@@ -137,7 +137,10 @@ test.describe('ORDINO Step 5 — Live Billing UI & Payment Integration', () => {
     await page.getByTestId('toggle-discount-btn').click();
     await page.getByPlaceholder('Amount in ₹').fill('10');
     await page.getByPlaceholder(/mandatory discount reason/i).fill('E2E Courtesy Discount');
-    await page.getByRole('button', { name: /^Apply Discount$/i }).click();
+    await page
+      .locator('form')
+      .getByRole('button', { name: /^Apply Discount$/i })
+      .click();
     await expect(billPanel).toContainText('E2E Courtesy Discount', { timeout: 10000 });
 
     // Read parent bill snapshot before splitting so we can assert exact child totals

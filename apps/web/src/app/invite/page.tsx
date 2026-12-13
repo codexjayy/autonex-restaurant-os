@@ -104,7 +104,7 @@ function AcceptInviteForm() {
             alt="ORDINO — Powered by AutoNex Technologies"
           />
           <BrandLogo
-            variant="dark-background"
+            variant="sidebar-dark"
             className="hidden h-10 w-auto max-w-[190px] object-contain dark:block"
             alt="ORDINO — Powered by AutoNex Technologies"
           />

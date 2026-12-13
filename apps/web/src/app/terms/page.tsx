@@ -49,7 +49,7 @@ export default function TermsOfServicePage() {
               alt="ORDINO — Powered by AutoNex Technologies"
             />
             <BrandLogo
-              variant="dark-background"
+              variant="sidebar-dark"
               className="hidden h-8 sm:h-9 w-auto max-w-[130px] sm:max-w-[190px] object-contain dark:block"
               alt="ORDINO — Powered by AutoNex Technologies"
             />
@@ -461,11 +461,12 @@ export default function TermsOfServicePage() {
                 Truthful Disclosure of Online Payment Gateway Status
               </p>
               <p>
-                <strong>Under Active Integration / Excluded from Live Settlement:</strong> Automated
-                online payment gateway processing (including Razorpay integration) is currently
-                under engineering and compliance integration. Online payment processing through
-                automated gateway settlement is NOT active or certified as live in the present
-                deployment.
+                <strong>Direct Counter &amp; Manual UPI Settlement:</strong> ORDINO operates on a
+                direct payment model without any third-party online payment gateway. Restaurant
+                diners settle their final bill directly at the counter via Cash, Counter UPI QR, or
+                Card, and staff confirm receipt before recording settlement. SaaS subscriptions are
+                paid directly via AutoNex&apos;s official UPI QR and activated only after Super
+                Admin bank-credit verification.
               </p>
             </div>
             <p>

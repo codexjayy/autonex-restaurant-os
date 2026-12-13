@@ -43,7 +43,7 @@ export default function PrivacyPolicyPage() {
               alt="ORDINO — Powered by AutoNex Technologies"
             />
             <BrandLogo
-              variant="dark-background"
+              variant="sidebar-dark"
               className="hidden h-8 sm:h-9 w-auto max-w-[130px] sm:max-w-[190px] object-contain dark:block"
               alt="ORDINO — Powered by AutoNex Technologies"
             />
@@ -438,10 +438,12 @@ export default function PrivacyPolicyPage() {
                 payments.
               </p>
               <p>
-                <strong>Online Payment Gateway Status:</strong> Automated third-party payment
-                gateway integrations (such as Razorpay) are currently in development and are{' '}
-                <strong>not yet live or active</strong>. ORDINO does not currently capture, process,
-                store, or transmit payment card numbers, debit/credit card CVVs, or online banking
+                <strong>Direct Payment Architecture:</strong> ORDINO does not use automated
+                third-party online payment gateways for restaurant orders or SaaS subscriptions.
+                Restaurant guests settle bills directly at the counter via Cash, the
+                restaurant&apos;s physical UPI QR, or Card, and SaaS subscriptions are paid directly
+                to AutoNex via UPI QR with manual Super Admin UTR verification. ORDINO does not
+                capture, process, store, or transmit payment card numbers, CVVs, or online banking
                 passwords.
               </p>
               <p>

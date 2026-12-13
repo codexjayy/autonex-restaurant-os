@@ -15,7 +15,6 @@ import { JwtStrategy } from '../src/modules/auth/strategies/jwt.strategy';
 import { BillingService } from '../src/modules/billing/billing.service';
 import { SplitBillService } from '../src/modules/billing/split-bill.service';
 import { PaymentsService } from '../src/modules/payments/payments.service';
-import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
 import { TenancyService } from '../src/modules/tenancy/tenancy.service';
 
 const adminUrl = process.env.DATABASE_ADMIN_URL;
@@ -96,9 +95,7 @@ describeRls('Step 12B — HIGH Security & Concurrency Verification (Live Postgre
   const paymentsService = new PaymentsService(
     prismaAdapter,
     tenantContext,
-    {} as never,
     billingService,
-    new RazorpayClientService(configMock as never),
     managerApprovalService,
   );
   const tenancyService = new TenancyService(prismaAdapter, tenantContext);

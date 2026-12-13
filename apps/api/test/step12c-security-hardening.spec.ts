@@ -182,51 +182,10 @@ describe('Step 12C — Remaining Security Hardening (MEDIUM & LOW)', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('F-10: verifyCustomerRazorpayPayment filters paymentAttempt by expected billId', async () => {
-    let capturedWhere: Record<string, unknown> | undefined;
-    const payments = new PaymentsService(
-      {
-        runInTenantTx: jest.fn(async <T>(cb: (tx: unknown) => Promise<T>) =>
-          cb({
-            diningSession: {
-              findFirst: jest.fn(async () => ({ id: 'sess-qr', status: 'BILL_REQUESTED' })),
-            },
-            sessionGuest: {
-              findFirst: jest.fn(async () => ({ id: 'guest-1', status: 'APPROVED' })),
-            },
-            bill: {
-              findFirst: jest.fn(async () => ({ id: 'bill-guest-own' })),
-            },
-            paymentAttempt: {
-              findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-                capturedWhere = where;
-                return null;
-              }),
-            },
-          }),
-        ),
-      } as never,
-      { get: jest.fn(() => ({ ipAddress: '127.0.0.1' })) } as never,
-      {
-        verifyQrTokenAndGetTable: jest.fn(async () => ({
-          tenant_id: tenantId,
-          outlet_id: outletId,
-          table_id: 'tbl-1',
-        })),
-      } as never,
-      {} as never,
-      { verifyCheckoutSignature: jest.fn(() => true) } as never,
-    );
-
-    await expect(
-      payments.verifyCustomerRazorpayPayment('qr-1', 'guest-raw-token-long-enough-12345', {
-        razorpayOrderId: 'order_other_bill',
-        razorpayPaymentId: 'pay_123',
-        razorpaySignature: 'sig_ok',
-      }),
-    ).rejects.toThrow();
-
-    expect(capturedWhere?.billId).toBe('bill-guest-own');
+  it('F-10: customer QR Razorpay verification endpoints are completely removed from PaymentsService', () => {
+    expect('verifyCustomerRazorpayPayment' in PaymentsService.prototype).toBe(false);
+    expect('createCustomerRazorpayOrder' in PaymentsService.prototype).toBe(false);
+    expect('handleRazorpayWebhook' in PaymentsService.prototype).toBe(false);
   });
 
   it('F-14: processSubscriptionWebhook deduplicates replayed events via webhook_events', async () => {

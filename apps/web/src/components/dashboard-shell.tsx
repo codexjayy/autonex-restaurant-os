@@ -688,29 +688,31 @@ export function DashboardShell({
       {/* Brand Header */}
       <div
         className={cn(
-          'flex items-center border-b border-white/[0.07]',
-          compact ? 'flex-col gap-2.5 px-2 py-3.5' : 'justify-between px-4 py-3.5',
+          'flex items-center border-b border-white/[0.08]',
+          compact
+            ? 'flex-col gap-2.5 px-2 py-3.5'
+            : 'min-h-[76px] justify-between gap-2 bg-[#121923] px-3.5 py-2',
         )}
       >
         <Link
           href="/dashboard"
           className={cn(
             'flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70 rounded-md',
-            compact ? 'justify-center' : 'min-w-0',
+            compact ? 'justify-center' : 'min-w-0 flex-1',
           )}
           title="ORDINO — Restaurant OS"
           data-testid="sidebar-brand-link"
         >
           {compact ? (
             <BrandLogo
-              variant="app-icon-dark"
-              className="h-9 w-9 rounded-lg object-contain"
+              variant="icon-only"
+              className="h-9 w-auto max-w-[52px] rounded-md object-contain"
               alt="ORDINO"
             />
           ) : (
             <BrandLogo
-              variant="dark-background"
-              className="h-10 w-auto max-w-[168px] object-contain"
+              variant="sidebar-dark"
+              className="h-[72px] w-auto max-w-[196px] object-contain [clip-path:inset(2px)]"
               alt="ORDINO — Powered by AutoNex Technologies"
             />
           )}
@@ -719,7 +721,7 @@ export function DashboardShell({
         <button
           type="button"
           onClick={toggleSidebarCollapsed}
-          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white lg:inline-flex"
+          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/[0.07] hover:text-white lg:inline-flex"
           title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
           data-testid="sidebar-collapse-toggle"

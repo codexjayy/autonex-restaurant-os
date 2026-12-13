@@ -135,6 +135,7 @@ export default function LiveFloorPage() {
   const inFlightRefreshRef = React.useRef(false);
   const kdsCursorRef = React.useRef<string | undefined>(undefined);
   const readySectionRef = React.useRef<HTMLElement | null>(null);
+  const hasSocketConnectedOnceRef = React.useRef(false);
 
   const session = typeof window !== 'undefined' ? getStoredSession('tenant') : null;
   const userRole = session?.user?.role;
@@ -199,6 +200,7 @@ export default function LiveFloorPage() {
   // Initial load + outlet switch reset
   React.useEffect(() => {
     kdsCursorRef.current = undefined;
+    hasSocketConnectedOnceRef.current = false;
     setTables([]);
     setKdsTickets([]);
     setSelectedSection('ALL');
@@ -243,7 +245,11 @@ export default function LiveFloorPage() {
       socket.on('kds:connected', () => {
         if (cancelled) return;
         setConnectionState('CONNECTED');
-        void syncFloorAndKds({ fullKds: !kdsCursorRef.current });
+        // Avoid duplicate initial fetch on first mount; always resync on reconnects
+        if (hasSocketConnectedOnceRef.current) {
+          void syncFloorAndKds({ fullKds: !kdsCursorRef.current });
+        }
+        hasSocketConnectedOnceRef.current = true;
       });
 
       socket.on('kds:error', (payload: { message?: string }) => {

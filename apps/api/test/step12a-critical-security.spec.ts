@@ -1,6 +1,5 @@
 import 'reflect-metadata';
-import { createHmac } from 'node:crypto';
-import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Permissions } from '@autonex/permissions';
 import { OfflineMutationType, PaymentMethod, StaffRole, TenantStatus } from '@autonex/shared';
@@ -9,7 +8,6 @@ import { AuthenticatedPrincipal } from '../src/common/decorators/current-user.de
 import { PERMISSIONS_KEY } from '../src/common/decorators/require-permissions.decorator';
 import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { RolesGuard } from '../src/common/guards/roles.guard';
-import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
 import { OfflineSyncController } from '../src/modules/sync/offline-sync.controller';
 import { OfflineSyncService } from '../src/modules/sync/offline-sync.service';
 
@@ -423,168 +421,11 @@ describe('Step 12A — CRITICAL Security Remediation (F-01 & F-11)', () => {
       QR_SIGNING_SECRET: 'prod_qr_signing_secret_min_32_chars_long_0003',
     };
 
-    const makeMockConfig = (values: Record<string, unknown>) =>
-      ({
-        get: jest.fn((key: string) => values[key]),
-      }) as never;
-
-    it('fails startup in production when Razorpay credentials are missing or mock mode is enabled', () => {
-      // Missing all Razorpay keys
-      expect(() => validateEnv({ ...validProdEnvBase })).toThrow(/RAZORPAY_KEY_ID/i);
-
-      // Missing secret or webhook secret
-      expect(() =>
-        validateEnv({
-          ...validProdEnvBase,
-          RAZORPAY_KEY_ID: 'rzp_live_123456',
-          RAZORPAY_KEY_SECRET: 'live_secret_abcdef',
-        }),
-      ).toThrow(/RAZORPAY_WEBHOOK_SECRET/i);
-
-      // Explicit RAZORPAY_MOCK_MODE=true in production MUST fail even if keys exist
-      expect(() =>
-        validateEnv({
-          ...validProdEnvBase,
-          RAZORPAY_KEY_ID: 'rzp_live_123456',
-          RAZORPAY_KEY_SECRET: 'live_secret_abcdef',
-          RAZORPAY_WEBHOOK_SECRET: 'live_webhook_secret_abcdef1234567890',
-          RAZORPAY_MOCK_MODE: 'true',
-        }),
-      ).toThrow(/RAZORPAY_MOCK_MODE cannot be enabled/i);
-
-      // Dev/mock placeholder keys rejected in production
-      expect(() =>
-        validateEnv({
-          ...validProdEnvBase,
-          RAZORPAY_KEY_ID: 'rzp_test_autonex_mock',
-          RAZORPAY_KEY_SECRET: 'mock_razorpay_key_secret_for_dev_tests',
-          RAZORPAY_WEBHOOK_SECRET: 'live_webhook_secret_abcdef1234567890',
-        }),
-      ).toThrow(/placeholder/i);
-
-      // Valid live production config succeeds with RAZORPAY_MOCK_MODE strictly false
-      const parsedProd = validateEnv({
-        ...validProdEnvBase,
-        RAZORPAY_KEY_ID: 'rzp_live_real_key',
-        RAZORPAY_KEY_SECRET: 'real_live_secret_987654',
-        RAZORPAY_WEBHOOK_SECRET: 'real_live_webhook_secret_9876543210',
-      });
-      expect(parsedProd.RAZORPAY_MOCK_MODE).toBe(false);
-    });
-
-    it('requires explicit RAZORPAY_MOCK_MODE=true in development/test and never auto-enables when keys are missing', () => {
-      const devNoKeysNoMock = validateEnv({
-        NODE_ENV: 'development',
-        DATABASE_URL: validProdEnvBase.DATABASE_URL,
-        JWT_ACCESS_SECRET: validProdEnvBase.JWT_ACCESS_SECRET,
-        JWT_REFRESH_SECRET: validProdEnvBase.JWT_REFRESH_SECRET,
-        QR_SIGNING_SECRET: validProdEnvBase.QR_SIGNING_SECRET,
-      });
-      expect(devNoKeysNoMock.RAZORPAY_MOCK_MODE).toBe(false);
-
-      const devExplicitMock = validateEnv({
-        NODE_ENV: 'development',
-        DATABASE_URL: validProdEnvBase.DATABASE_URL,
-        JWT_ACCESS_SECRET: validProdEnvBase.JWT_ACCESS_SECRET,
-        JWT_REFRESH_SECRET: validProdEnvBase.JWT_REFRESH_SECRET,
-        QR_SIGNING_SECRET: validProdEnvBase.QR_SIGNING_SECRET,
-        RAZORPAY_MOCK_MODE: 'true',
-      });
-      expect(devExplicitMock.RAZORPAY_MOCK_MODE).toBe(true);
-    });
-
-    it('hardens RazorpayClientService against missing keys, mock signatures, and mock refunds in production or non-mock dev', async () => {
-      // Constructor throws in production if RAZORPAY_MOCK_MODE=true or keys omitted
-      expect(
-        () =>
-          new RazorpayClientService(
-            makeMockConfig({
-              NODE_ENV: 'production',
-              RAZORPAY_MOCK_MODE: true,
-              RAZORPAY_KEY_ID: 'rzp_live_1',
-              RAZORPAY_KEY_SECRET: 'live_sec_1',
-              RAZORPAY_WEBHOOK_SECRET: 'live_wh_1',
-            }),
-          ),
-      ).toThrow(/RAZORPAY_MOCK_MODE cannot be enabled in production/i);
-
-      expect(
-        () =>
-          new RazorpayClientService(
-            makeMockConfig({
-              NODE_ENV: 'production',
-              RAZORPAY_MOCK_MODE: false,
-            }),
-          ),
-      ).toThrow(/RAZORPAY_KEY_ID/i);
-
-      // Valid production client refuses mock signatures, mock order IDs, and mock refunds
-      const prodLiveSecret = 'real_prod_secret_999';
-      const prodClient = new RazorpayClientService(
-        makeMockConfig({
-          NODE_ENV: 'production',
-          RAZORPAY_MOCK_MODE: false,
-          RAZORPAY_KEY_ID: 'rzp_live_real',
-          RAZORPAY_KEY_SECRET: prodLiveSecret,
-          RAZORPAY_WEBHOOK_SECRET: 'real_wh_secret_999',
-        }),
-      );
-      expect(prodClient.getMockModeFlag()).toBe(false);
-      expect(prodClient.computeMockCheckoutSignature('order_123', 'pay_123')).toBeNull();
-
-      // Even a signature signed with the known MOCK_KEY_SECRET or live secret for order_mock_ MUST fail in prod
-      const mockSigned = createHmac('sha256', 'mock_razorpay_key_secret_for_dev_tests')
-        .update('order_mock_abc|pay_mock_def')
-        .digest('hex');
-      expect(prodClient.verifyCheckoutSignature('order_mock_abc', 'pay_mock_def', mockSigned)).toBe(
-        false,
-      );
-      const liveSignedMockId = createHmac('sha256', prodLiveSecret)
-        .update('order_mock_abc|pay_mock_def')
-        .digest('hex');
-      expect(
-        prodClient.verifyCheckoutSignature('order_mock_abc', 'pay_mock_def', liveSignedMockId),
-      ).toBe(false);
-      await expect(prodClient.createRefund('pay_mock_def', 1000, 'test')).rejects.toThrow(
-        ServiceUnavailableException,
-      );
-
-      // Development without RAZORPAY_MOCK_MODE=true and without keys MUST NOT fall back to mock mode
-      const devUnconfigured = new RazorpayClientService(
-        makeMockConfig({
-          NODE_ENV: 'development',
-          RAZORPAY_MOCK_MODE: false,
-        }),
-      );
-      expect(devUnconfigured.getMockModeFlag()).toBe(false);
-      expect(devUnconfigured.computeMockCheckoutSignature('order_mock_1', 'pay_mock_1')).toBeNull();
-      expect(
-        devUnconfigured.verifyCheckoutSignature('order_mock_1', 'pay_mock_1', mockSigned),
-      ).toBe(false);
-      await expect(
-        devUnconfigured.createOrder({ amountPaise: 5000, receipt: 'BILL-1', notes: {} }),
-      ).rejects.toThrow(ServiceUnavailableException);
-
-      // Explicit RAZORPAY_MOCK_MODE=true in development works deterministically
-      const devMock = new RazorpayClientService(
-        makeMockConfig({
-          NODE_ENV: 'development',
-          RAZORPAY_MOCK_MODE: true,
-        }),
-      );
-      expect(devMock.getMockModeFlag()).toBe(true);
-      const mockOrder = await devMock.createOrder({
-        amountPaise: 12500,
-        receipt: 'BILL-DEV-1',
-        notes: {},
-      });
-      expect(mockOrder.isMock).toBe(true);
-      expect(mockOrder.gatewayOrderId).toMatch(/^order_mock_/);
-      const sig = devMock.computeMockCheckoutSignature(mockOrder.gatewayOrderId, 'pay_mock_ok1');
-      expect(sig).toBeTruthy();
-      expect(devMock.verifyCheckoutSignature(mockOrder.gatewayOrderId, 'pay_mock_ok1', sig!)).toBe(
-        true,
-      );
+    it('allows production startup without any Razorpay credentials after direct UPI migration', () => {
+      const parsedProd = validateEnv({ ...validProdEnvBase });
+      expect(parsedProd.NODE_ENV).toBe('production');
+      expect('RAZORPAY_MOCK_MODE' in parsedProd).toBe(false);
+      expect('RAZORPAY_KEY_ID' in parsedProd).toBe(false);
     });
   });
 });

@@ -42,7 +42,6 @@ const SENSITIVE_PAYLOAD_KEYS = new Set([
   'refreshToken',
   'secret',
   'signature',
-  'razorpaySignature',
   'apiKey',
 ]);
 

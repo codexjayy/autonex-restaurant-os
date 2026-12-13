@@ -418,36 +418,6 @@ export interface ActiveBillBriefDto {
   duePaise: number;
 }
 
-export interface RazorpayOrderResponse {
-  attemptId: string;
-  billId?: string;
-  gatewayOrderId: string | null;
-  keyId?: string;
-  amountPaise: number;
-  currency: 'INR';
-  qrPayloadUrl: string | null;
-  isMock: boolean;
-  mockCheckoutHint?: {
-    razorpayOrderId: string;
-    razorpayPaymentId?: string;
-    razorpaySignature?: string;
-  };
-  idempotentReplay: boolean;
-}
-
-export interface VerifyPaymentResponse {
-  attempt: PaymentAttemptDto;
-  idempotentReplay: boolean;
-  lateWebhookOverpayment: boolean;
-}
-
-export interface ReconcileResultDto {
-  scanned: number;
-  capturedCount: number;
-  failedCount: number;
-  stillPendingCount: number;
-}
-
 export interface CustomerSessionStateResponse {
   hasActiveSession: boolean;
   sessionId?: string;
@@ -2985,8 +2955,7 @@ export interface PlatformPaymentConfigDto {
   supportEmail: string;
   supportPhone: string;
   supportedPaymentMethods: string[];
-  razorpaySubscriptionsEnabled: boolean;
-  renewalMode: 'RAZORPAY_AUTO' | 'MANUAL_UPI';
+  renewalMode: 'MANUAL_UPI';
   saasGstRateBps: number;
   updatedAt?: string;
 }
@@ -3171,7 +3140,6 @@ export function updateAdminPaymentConfig(payload: {
   upiPaymentInstructions?: string;
   supportEmail?: string;
   supportPhone?: string;
-  razorpaySubscriptionsEnabled?: boolean;
 }) {
   return apiRequest<PlatformPaymentConfigDto>('/admin/payment-config', {
     method: 'PATCH',

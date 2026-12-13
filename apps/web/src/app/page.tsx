@@ -60,7 +60,7 @@ export default function HomePage() {
               alt="ORDINO — Powered by AutoNex Technologies"
             />
             <BrandLogo
-              variant="dark-background"
+              variant="sidebar-dark"
               className="hidden h-9 w-auto max-w-[170px] sm:max-w-[190px] object-contain dark:block"
               alt="ORDINO — Powered by AutoNex Technologies"
             />

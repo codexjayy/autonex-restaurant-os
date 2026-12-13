@@ -701,8 +701,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         : Promise.resolve(null),
     ]);
 
-    const razorpaySubscriptionsEnabled = Boolean(platformSettings?.razorpaySubscriptionsEnabled);
-    const renewalMode = razorpaySubscriptionsEnabled ? 'RAZORPAY_AUTO' : 'MANUAL_UPI';
+    const renewalMode = 'MANUAL_UPI' as const;
 
     return this.prisma.runInTenantTx(async (tx) => {
       await this.provisionDefaultTrialTx(tx, { tenantId: ctx.tenantId });
@@ -713,7 +712,7 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
       const subscription = rawSubscription
         ? {
             ...rawSubscription,
-            autoRenew: razorpaySubscriptionsEnabled ? rawSubscription.autoRenew : false,
+            autoRenew: false,
           }
         : null;
 
@@ -763,7 +762,6 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
         upiPaymentInstructions: platformSettings?.upiPaymentInstructions || null,
         supportEmail: platformSettings?.supportEmail ?? 'support@autonex.in',
         supportPhone: platformSettings?.supportPhone ?? '+919999999999',
-        razorpaySubscriptionsEnabled,
         renewalMode,
         saasGstRateBps: platformSettings?.saasGstRateBps ?? SAAS_GST_RATE_BPS,
       };
@@ -1806,14 +1804,14 @@ export class SubscriptionsService implements OnModuleInit, OnModuleDestroy {
               contactEmail: user?.email,
               contactPhone: user?.phone,
             },
-            'razorpay',
+            'manual_admin',
           );
         } catch {
           checkoutSession = {
             provider: 'manual_admin',
             isHosted: false,
             message:
-              'Online automated mandate checkout is currently pending Razorpay merchant account activation. Your invoice has been generated (Status: PENDING). You can complete payment via NEFT/UPI or contact AutoNex Support for immediate administrative activation.',
+              'Your subscription invoice has been generated (Status: PENDING). Scan the official AutoNex UPI QR code to pay directly and submit your UTR reference for verification.',
             invoiceNumber: invoice.invoiceNumber,
             totalPaise,
           };

@@ -20,7 +20,6 @@ import { BillingService } from '../src/modules/billing/billing.service';
 import { ReceiptPdfService } from '../src/modules/billing/receipt-pdf.service';
 import { SplitBillService } from '../src/modules/billing/split-bill.service';
 import { PaymentsService } from '../src/modules/payments/payments.service';
-import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
 import { SessionsService } from '../src/modules/sessions/sessions.service';
 
 describe('Step 5A — Live PostgreSQL Split-Bill Unique Index & RLS Regression', () => {
@@ -547,13 +546,7 @@ describe('Step 5A — Live PostgreSQL Split-Bill Unique Index & RLS Regression',
       tablesMock,
       new ReceiptPdfService(),
     );
-    const paymentsService = new PaymentsService(
-      prismaService,
-      tenantContext,
-      tablesMock,
-      billingService,
-      new RazorpayClientService(configService as any),
-    );
+    const paymentsService = new PaymentsService(prismaService, tenantContext, billingService);
     const sessionsService = new SessionsService(prismaService, tenantContext, tablesMock);
     const ownerPrincipal = {
       userId: userAId,

@@ -19,6 +19,7 @@ import {
 } from '@autonex/ui';
 import { updateOutletSchema, updateTenantSchema } from '@autonex/validation';
 import { ArrowLeft, ArrowRight, CheckCircle2, Store, UtensilsCrossed } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 import { DashboardShell } from '@/components/dashboard-shell';
 import {
   ApiError,
@@ -222,6 +223,23 @@ export default function OnboardingWizardPage() {
       onOutletChanged={() => void loadState()}
     >
       <div className="mx-auto max-w-3xl space-y-6 pb-12">
+        {/* Branded Onboarding Header */}
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-5 text-center shadow-sm">
+          <BrandLogo
+            variant="light-background"
+            className="h-16 w-auto max-w-[160px] object-contain dark:hidden"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
+          <BrandLogo
+            variant="dark-background"
+            className="hidden h-16 w-auto max-w-[160px] object-contain dark:block"
+            alt="ORDINO — Powered by AutoNex Technologies"
+          />
+          <p className="mt-2 text-xs font-medium text-muted-foreground">
+            Complete your restaurant profile, outlet details, and GST setup to launch ORDINO.
+          </p>
+        </div>
+
         {/* Progress Stepper */}
         <div className="grid grid-cols-3 gap-3">
           {STEPS.map((s) => {
@@ -279,8 +297,13 @@ export default function OnboardingWizardPage() {
 
         {loading ? (
           <Card>
-            <CardContent className="py-12 text-center text-sm text-muted-foreground">
-              Loading your restaurant setup...
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground">
+              <BrandLogo
+                variant="icon-only"
+                className="h-10 w-auto animate-pulse object-contain"
+                alt="ORDINO"
+              />
+              <span>Loading your restaurant setup...</span>
             </CardContent>
           </Card>
         ) : step === 1 ? (

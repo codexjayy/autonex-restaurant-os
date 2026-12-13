@@ -140,7 +140,7 @@ export default function RegisterPage() {
               alt="ORDINO — Powered by AutoNex Technologies"
             />
             <BrandLogo
-              variant="dark-background"
+              variant="sidebar-dark"
               className="hidden h-12 w-auto max-w-[220px] object-contain dark:block"
               alt="ORDINO — Powered by AutoNex Technologies"
             />

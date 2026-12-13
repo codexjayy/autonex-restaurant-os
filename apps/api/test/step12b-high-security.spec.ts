@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   UnauthorizedException,
   ValidationPipe,
@@ -679,17 +678,10 @@ describe('Step 12B — HIGH Security Remediation Verification (F-02, F-03, F-06,
         outboxEvent: { create: jest.fn(async () => ({})) },
       };
 
-      const gatewayCreateRefund = jest
-        .fn()
-        .mockRejectedValueOnce(new Error('Razorpay timeout'))
-        .mockResolvedValueOnce({ gatewayRefundId: 'rfnd_ok_1' });
-
       const paymentsService = new PaymentsService(
         { runInTenantTx: jest.fn(async <T>(fn: (c: typeof tx) => Promise<T>) => fn(tx)) } as never,
         { get: jest.fn(() => ({ ipAddress: '127.0.0.1' })) } as never,
-        { verifyQrTokenAndGetTable: jest.fn() } as never,
         { getBill: jest.fn(async () => ({ ...state.bill })) } as never,
-        { createRefund: gatewayCreateRefund } as never,
       );
 
       const managerPrincipal = {
@@ -701,34 +693,12 @@ describe('Step 12B — HIGH Security Remediation Verification (F-02, F-03, F-06,
         isSuperAdmin: false,
       };
 
-      // Gateway failure marks reserved refund FAILED without corrupting bill.refundedPaise
-      await expect(
-        paymentsService.issueRefund(
-          managerPrincipal,
-          state.bill.id,
-          { paymentAttemptId: 'att-rzp-1', amountPaise: 10000, reason: 'Failed gateway test' },
-          'idem-rzp-fail-1',
-        ),
-      ).rejects.toThrow('Razorpay timeout');
-      expect(state.refunds[0]?.status).toBe(RefundStatus.FAILED);
-      expect(state.bill.refundedPaise).toBe(0);
-
-      // Failed key cannot be reused blindly (Conflict)
-      await expect(
-        paymentsService.issueRefund(
-          managerPrincipal,
-          state.bill.id,
-          { paymentAttemptId: 'att-rzp-1', amountPaise: 10000, reason: 'Retry same failed key' },
-          'idem-rzp-fail-1',
-        ),
-      ).rejects.toThrow(ConflictException);
-
-      // Successful refund with new key transitions PENDING -> SUCCEEDED and idempotent replay does NOT call gateway again
+      // Atomic manual refund acquires FOR UPDATE lock, records SUCCEEDED, and idempotent replay returns cached refund
       const ok1 = await paymentsService.issueRefund(
         managerPrincipal,
         state.bill.id,
         { paymentAttemptId: 'att-rzp-1', amountPaise: 10000, reason: 'Comp item' },
-        'idem-rzp-ok-1',
+        'idem-manual-ok-1',
       );
       expect(ok1.refund.status).toBe(RefundStatus.SUCCEEDED);
       expect(state.bill.refundedPaise).toBe(10000);
@@ -738,10 +708,10 @@ describe('Step 12B — HIGH Security Remediation Verification (F-02, F-03, F-06,
         managerPrincipal,
         state.bill.id,
         { paymentAttemptId: 'att-rzp-1', amountPaise: 10000, reason: 'Comp item' },
-        'idem-rzp-ok-1',
+        'idem-manual-ok-1',
       );
       expect(okReplay.idempotentReplay).toBe(true);
-      expect(gatewayCreateRefund).toHaveBeenCalledTimes(2);
+      expect(state.refunds).toHaveLength(1);
     });
   });
 

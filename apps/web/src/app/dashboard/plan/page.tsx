@@ -60,7 +60,7 @@ interface OwnerSubscriptionResponse {
     suspensionReason: string | null;
   };
   subscription: SubscriptionSummaryDto | null;
-  renewalMode?: 'RAZORPAY_AUTO' | 'MANUAL_UPI';
+  renewalMode?: 'MANUAL_UPI';
   paymentConfig?: PlatformPaymentConfigDto;
   telemetry: RestaurantUsageTelemetryDto;
   openSupportCasesCount: number;
@@ -201,7 +201,7 @@ export default function OwnerPlanAndSupportPage() {
   const [receiptData, setReceiptData] = useState<InvoiceReceiptData | null>(null);
   const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
-  // Auto-renew cancel state (only when Razorpay auto-renew is active)
+  // Plan cancellation state
   const [cancellingSub, setCancellingSub] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -1456,7 +1456,6 @@ export default function OwnerPlanAndSupportPage() {
 
                   {paymentConfig.upiQrImageUrl && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={resolveApiAssetUrl(paymentConfig.upiQrImageUrl) ?? ''}
                         alt="AutoNex Official UPI QR Code"
@@ -1774,7 +1773,7 @@ export default function OwnerPlanAndSupportPage() {
         </div>
       )}
 
-      {/* Cancel Auto-Renew Modal (only reachable when Razorpay auto-renew is active) */}
+      {/* Cancel Subscription Confirmation Modal */}
       {showCancelConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">

@@ -8,7 +8,7 @@
  * - Background Sync hook ('sync-outbox')
  */
 
-const CACHE_VERSION = 'ordino-v2.1-pwa';
+const CACHE_VERSION = 'ordino-v2.2-pwa';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -22,9 +22,10 @@ const PRECACHE_ASSETS = [
   '/dashboard/menu',
   '/manifest.json',
   '/manifest.webmanifest',
-  '/branding/ordino-favicon.png',
-  '/branding/ordino-app-icon-light.png',
-  '/branding/ordino-app-icon-dark.png',
+  '/branding/ordino-favicon.webp',
+  '/branding/ordino-app-icon-light.webp',
+  '/branding/ordino-app-icon-dark.webp',
+  '/branding/ordino-icon-only.webp',
   '/offline.html',
 ];
 

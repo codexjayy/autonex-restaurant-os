@@ -1,5 +1,4 @@
 import {
-  BadGatewayException,
   ConflictException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -25,7 +24,6 @@ import { ManagerApprovalService } from '../src/modules/auth/manager-approval.ser
 import { BillingService } from '../src/modules/billing/billing.service';
 import { HealthController } from '../src/modules/health/health.controller';
 import { PaymentsService } from '../src/modules/payments/payments.service';
-import { ReconciliationService } from '../src/modules/payments/reconciliation.service';
 
 describe('Step 16A — Final Blocker Closure Verification', () => {
   const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -168,14 +166,7 @@ describe('Step 16A — Final Blocker Closure Verification', () => {
         outbox: [] as Array<Record<string, unknown>>,
       };
 
-      let pendingPostGatewayFailure = Boolean(options?.failSecondTx);
       const runInTenantTx = jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
-        // Trigger DB failure strictly on Tx 2 right after razorpayClient.createRefund returns
-        if (pendingPostGatewayFailure && razorpayClientMock.createRefund.mock.calls.length > 0) {
-          pendingPostGatewayFailure = false;
-          throw new Error('Simulated PostgreSQL transient error after Razorpay refund');
-        }
-
         const tx = {
           $queryRaw: jest.fn(async () => [{ id: store.bill.id }]),
           bill: {
@@ -343,224 +334,35 @@ describe('Step 16A — Final Blocker Closure Verification', () => {
         getBill: jest.fn(async () => ({ ...store.bill })),
       } as unknown as BillingService;
 
-      const razorpayClientMock = {
-        createRefund: jest.fn(async () => ({
-          gatewayRefundId: 'rfnd_gw_recovered_1',
-          status: options?.createRefundStatus ?? 'processed',
-        })),
-        fetchPaymentRefunds: jest.fn(async () => ({
-          ok: true,
-          refunds: [] as Array<{
-            gatewayRefundId: string;
-            gatewayPaymentId: string;
-            amountPaise: number;
-            status: string;
-            notes?: Record<string, string>;
-          }>,
-        })),
-        fetchOrderPayments: jest.fn(async () => ({ ok: true, payments: [] })),
-      };
+      const paymentsService = new PaymentsService(prisma, tenantCtx, billingServiceMock);
 
-      const paymentsService = new PaymentsService(
-        prisma,
-        tenantCtx,
-        {} as never,
-        billingServiceMock,
-        razorpayClientMock as never,
-      );
-
-      const configMock = {
-        get: jest.fn(() => 'test'),
-      } as unknown as ConfigService;
-
-      const reconciliationService = new ReconciliationService(
-        prisma,
-        configMock as never,
-        razorpayClientMock as never,
-        paymentsService,
-      );
-
-      return { store, paymentsService, reconciliationService, razorpayClientMock };
+      return { store, paymentsService };
     }
 
-    it('preserves PENDING state if Tx 2 fails after Razorpay refund succeeds, and reconciles via ReconciliationService only after gateway confirmation', async () => {
-      const { store, paymentsService, reconciliationService, razorpayClientMock } =
-        createRefundHarness({ failSecondTx: true });
+    it('issues direct atomic refunds in a single transaction with idempotent replay', async () => {
+      const { store, paymentsService } = createRefundHarness();
 
-      await expect(
-        paymentsService.issueRefund(
-          ownerPrincipal,
-          'bill-ref-1',
-          { paymentAttemptId: 'att-ref-1', amountPaise: 4000, reason: 'Overcharged item' },
-          'idem-refund-16a-fail',
-        ),
-      ).rejects.toThrow('Simulated PostgreSQL transient error');
-
-      // Correlation notes were passed to Razorpay
-      expect(razorpayClientMock.createRefund).toHaveBeenCalledWith(
-        'pay_gw_123',
-        4000,
-        'Overcharged item',
-        { refundId: 'refund-1', idempotencyKey: 'idem-refund-16a-fail' },
+      const first = await paymentsService.issueRefund(
+        ownerPrincipal,
+        'bill-ref-1',
+        { paymentAttemptId: 'att-ref-1', amountPaise: 4000, reason: 'Overcharged item' },
+        'idem-refund-16a-direct',
       );
 
-      // CRITICAL: Refund stayed PENDING (NOT falsely marked FAILED or SUCCEEDED) and bill refundedPaise is untouched
-      expect(store.refunds).toHaveLength(1);
-      expect(store.refunds[0]!.status).toBe(PrismaRefundStatus.PENDING);
-      expect(store.refunds[0]!.gatewayRefundId).toBe('rfnd_gw_recovered_1');
-      expect(store.bill.refundedPaise).toBe(0);
-
-      // Reconciler when gateway is unreachable MUST NOT mark refund SUCCEEDED
-      razorpayClientMock.fetchPaymentRefunds.mockResolvedValueOnce({
-        ok: false,
-        refunds: [],
-      });
-      const offlineScan = await reconciliationService.reconcileStaleRefunds();
-      expect(offlineScan.finalized).toBe(0);
-      expect(store.refunds[0]!.status).toBe(PrismaRefundStatus.PENDING);
-      expect(store.bill.refundedPaise).toBe(0);
-
-      // Reconciler when gateway confirms `status: 'processed'` finalizes refund + bill + audit + outbox
-      razorpayClientMock.fetchPaymentRefunds.mockResolvedValueOnce({
-        ok: true,
-        refunds: [
-          {
-            gatewayRefundId: 'rfnd_gw_recovered_1',
-            gatewayPaymentId: 'pay_gw_123',
-            amountPaise: 4000,
-            status: 'processed',
-            notes: { refundId: 'refund-1', idempotencyKey: 'idem-refund-16a-fail' },
-          },
-        ],
-      });
-      const recoveredScan = await reconciliationService.reconcileStaleRefunds();
-      expect(recoveredScan).toEqual({
-        scanned: 1,
-        finalized: 1,
-        failed: 0,
-        stillPending: 0,
-        errors: 0,
-      });
-      expect(store.refunds[0]!.status).toBe(PrismaRefundStatus.SUCCEEDED);
+      expect(first.refund.status).toBe(PrismaRefundStatus.SUCCEEDED);
       expect(store.bill.refundedPaise).toBe(4000);
       expect(store.bill.status).toBe(PrismaBillStatus.PARTIALLY_PAID);
       expect(store.auditLogs).toHaveLength(1);
       expect(store.outbox).toHaveLength(1);
 
-      // Re-running reconciler afterward is idempotent
-      const secondScan = await reconciliationService.reconcileStaleRefunds();
-      expect(secondScan.scanned).toBe(0);
-      expect(store.bill.refundedPaise).toBe(4000);
-    });
-
-    it('self-heals PENDING refund when client retries with the same Idempotency-Key after gateway confirmation', async () => {
-      const { store, paymentsService, razorpayClientMock } = createRefundHarness({
-        failSecondTx: true,
-      });
-
-      await expect(
-        paymentsService.issueRefund(
-          ownerPrincipal,
-          'bill-ref-1',
-          { paymentAttemptId: 'att-ref-1', amountPaise: 10000, reason: 'Full refund' },
-          'idem-refund-16a-retry',
-        ),
-      ).rejects.toThrow();
-
-      // Clear Tx 2 fault via non-failing subsequent calls; retry same Idempotency-Key
-      razorpayClientMock.fetchPaymentRefunds.mockResolvedValueOnce({
-        ok: true,
-        refunds: [
-          {
-            gatewayRefundId: 'rfnd_gw_recovered_1',
-            gatewayPaymentId: 'pay_gw_123',
-            amountPaise: 10000,
-            status: 'processed',
-            notes: { refundId: 'refund-1', idempotencyKey: 'idem-refund-16a-retry' },
-          },
-        ],
-      });
-
-      const replayResult = await paymentsService.issueRefund(
+      const replay = await paymentsService.issueRefund(
         ownerPrincipal,
         'bill-ref-1',
-        { paymentAttemptId: 'att-ref-1', amountPaise: 10000, reason: 'Full refund' },
-        'idem-refund-16a-retry',
+        { paymentAttemptId: 'att-ref-1', amountPaise: 4000, reason: 'Overcharged item' },
+        'idem-refund-16a-direct',
       );
-
-      // Never issued a second gateway createRefund call
-      expect(razorpayClientMock.createRefund).toHaveBeenCalledTimes(1);
-      expect(replayResult.refund.status).toBe(PrismaRefundStatus.SUCCEEDED);
-      expect(store.bill.refundedPaise).toBe(10000);
-      expect(store.bill.status).toBe(PrismaBillStatus.OPEN);
-    });
-
-    it('marks stale timed-out PENDING refund FAILED if gateway explicitly says failed or absent past 15m', async () => {
-      const { store, reconciliationService, razorpayClientMock } = createRefundHarness();
-      store.refunds.push({
-        id: 'refund-old-1',
-        tenantId,
-        outletId,
-        billId: 'bill-ref-1',
-        paymentAttemptId: 'att-ref-1',
-        amountPaise: 2000,
-        reason: 'Timed out test',
-        status: PrismaRefundStatus.PENDING,
-        gatewayRefundId: null,
-        idempotencyKey: 'idem-old-1',
-        processedByMembershipId: membershipId,
-        processedAt: null,
-        createdAt: new Date(Date.now() - 20 * 60 * 1000),
-      });
-
-      razorpayClientMock.fetchPaymentRefunds.mockResolvedValueOnce({
-        ok: true,
-        refunds: [],
-      });
-
-      const res = await reconciliationService.reconcileStaleRefunds();
-      expect(res.failed).toBe(1);
-      expect(store.refunds[0]!.status).toBe(PrismaRefundStatus.FAILED);
-      expect(store.bill.refundedPaise).toBe(0);
-    });
-
-    it('rejects same-key retry with BadGatewayException if gateway reports refund failed', async () => {
-      const { store, paymentsService, razorpayClientMock } = createRefundHarness({
-        failSecondTx: true,
-      });
-
-      await expect(
-        paymentsService.issueRefund(
-          ownerPrincipal,
-          'bill-ref-1',
-          { paymentAttemptId: 'att-ref-1', amountPaise: 4000, reason: 'Failed gw refund' },
-          'idem-refund-16a-gwfail',
-        ),
-      ).rejects.toThrow();
-
-      razorpayClientMock.fetchPaymentRefunds.mockResolvedValueOnce({
-        ok: true,
-        refunds: [
-          {
-            gatewayRefundId: 'rfnd_gw_recovered_1',
-            gatewayPaymentId: 'pay_gw_123',
-            amountPaise: 4000,
-            status: 'failed',
-            notes: { refundId: 'refund-1', idempotencyKey: 'idem-refund-16a-gwfail' },
-          },
-        ],
-      });
-
-      await expect(
-        paymentsService.issueRefund(
-          ownerPrincipal,
-          'bill-ref-1',
-          { paymentAttemptId: 'att-ref-1', amountPaise: 4000, reason: 'Failed gw refund' },
-          'idem-refund-16a-gwfail',
-        ),
-      ).rejects.toThrow(BadGatewayException);
-      expect(store.refunds[0]!.status).toBe(PrismaRefundStatus.FAILED);
-      expect(store.bill.refundedPaise).toBe(0);
+      expect(replay.idempotentReplay).toBe(true);
+      expect(store.bill.refundedPaise).toBe(4000);
     });
   });
 
@@ -572,10 +374,6 @@ describe('Step 16A — Final Blocker Closure Verification', () => {
       JWT_REFRESH_SECRET: 'prod_refresh_secret_min_32_characters_long',
       QR_SIGNING_SECRET: 'prod_qr_signing_secret_min_32_chars_long',
       CORS_ORIGIN: 'https://ordino.example.com',
-      RAZORPAY_MOCK_MODE: 'false',
-      RAZORPAY_KEY_ID: 'rzp_live_123456',
-      RAZORPAY_KEY_SECRET: 'rzp_live_secret_123456',
-      RAZORPAY_WEBHOOK_SECRET: 'rzp_live_webhook_secret_32_chars_long',
     };
 
     it('rejects multi-instance production when Redis is disabled or unset, while allowing explicit single-instance pilot', () => {

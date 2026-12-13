@@ -1,24 +1,16 @@
 import 'reflect-metadata';
-import { createHmac } from 'node:crypto';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   BillStatus,
   DiningSessionStatus,
   ErrorCode,
   PaymentMethod,
-  PaymentProvider,
   PaymentStatus,
   RefundStatus,
   StaffRole,
   TaxMode,
   TenantStatus,
-  WebhookStatus,
 } from '@autonex/shared';
 import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { RolesGuard } from '../src/common/guards/roles.guard';
@@ -27,18 +19,14 @@ import { hashSecret } from '../src/common/security/crypto.util';
 import { BillingController } from '../src/modules/billing/billing.controller';
 import { PaymentsController } from '../src/modules/payments/payments.controller';
 import { PaymentsService } from '../src/modules/payments/payments.service';
-import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
-import { ReconciliationService } from '../src/modules/payments/reconciliation.service';
 import { ReportsController } from '../src/modules/reports/reports.controller';
 
-describe('PaymentsService, RazorpayClientService & ReconciliationService — Phase 6 Payments, Webhooks, Refunds & Reconcile', () => {
+describe('PaymentsService — Counter Cash / UPI / Card Payments, Split Tenders, Refunds & RBAC', () => {
   const tenantId = '11111111-1111-4111-8111-111111111111';
   const outletId = '22222222-2222-4222-8222-222222222222';
   const tableId = '33333333-3333-4333-8333-333333333333';
   const sessionId = '44444444-4444-4444-8444-444444444444';
   const billId = '55555555-5555-4555-8555-555555555555';
-  const webhookSecret = 'rzp_webhook_super_secret_key_for_tests';
-  const keySecret = 'rzp_key_super_secret_for_tests';
 
   const makePrincipal = (role: StaffRole, userId: string, membershipId: string) => ({
     userId,
@@ -53,14 +41,6 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
 
   const cashierPrincipal = makePrincipal(StaffRole.CASHIER, 'u-cashier', 'm-cashier');
   const managerPin = '2468';
-
-  function signWebhookRaw(rawBody: Buffer, secret = webhookSecret): string {
-    return createHmac('sha256', secret).update(rawBody).digest('hex');
-  }
-
-  function signCheckout(orderId: string, paymentId: string, secret = keySecret): string {
-    return createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
-  }
 
   function createPaymentsHarness(totalPaise = 50000) {
     let seq = 1;
@@ -371,22 +351,7 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
       ),
     };
 
-    const configValues: Record<string, unknown> = {
-      NODE_ENV: 'test',
-      RAZORPAY_KEY_ID: 'rzp_test_livekey_123',
-      RAZORPAY_KEY_SECRET: keySecret,
-      RAZORPAY_WEBHOOK_SECRET: webhookSecret,
-      RAZORPAY_MOCK_MODE: true,
-      PAYMENT_RECONCILE_STALE_MINUTES: 2,
-    };
-
-    const configService = {
-      get: jest.fn((key: string) => configValues[key]),
-    };
-
-    const razorpayClient = new RazorpayClientService(configService as never);
     const tenantContext = { get: jest.fn(() => ({ ipAddress: '10.1.1.5' })) };
-    const tablesService = { verifyQrTokenAndGetTable: jest.fn() };
     const billingService = {
       getBill: jest.fn(async () => hydrateBill()),
     };
@@ -395,25 +360,14 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     const paymentsService = new PaymentsService(
       prismaService as never,
       tenantContext as never,
-      tablesService as never,
       billingService as never,
-      razorpayClient,
       managerApprovalService,
-    );
-
-    const reconciliationService = new ReconciliationService(
-      prismaService as never,
-      configService as never,
-      razorpayClient,
-      paymentsService,
     );
 
     return {
       state,
       prisma: prismaService,
-      razorpayClient,
       paymentsService,
-      reconciliationService,
     };
   }
 
@@ -467,139 +421,6 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
     expect(state.table.status).toBe('AVAILABLE'); // Table automatically released upon full settlement
     expect(state.paymentAllocations).toHaveLength(2);
-  });
-
-  it('enforces raw-body HMAC-SHA256 webhook signature verification, deduplicates replays, and never closes session on payment.failed', async () => {
-    const { state, paymentsService } = createPaymentsHarness(50000);
-
-    const order = await paymentsService.createRazorpayOrder(
-      cashierPrincipal,
-      billId,
-      { amountPaise: 50000 },
-      'idem-rzp-order-01',
-    );
-    expect(order.gatewayOrderId).toBeTruthy();
-
-    // 1. Missing or forged signature throws 401 INVALID_WEBHOOK_SIGNATURE
-    const failPayload = Buffer.from(
-      JSON.stringify({
-        event: 'payment.failed',
-        payload: {
-          payment: {
-            entity: {
-              id: 'pay_fail_001',
-              order_id: order.gatewayOrderId,
-              error_description: 'Insufficient funds in UPI bank account',
-            },
-          },
-        },
-      }),
-    );
-
-    await expect(
-      paymentsService.handleRazorpayWebhook({
-        rawBody: failPayload,
-        signatureHeader: 'deadbeef'.repeat(8),
-        eventIdHeader: 'evt_forged_1',
-      }),
-    ).rejects.toThrow(UnauthorizedException);
-
-    // 2. Valid HMAC webhook for payment.failed marks attempt FAILED & NEVER closes or settles session
-    const validFailRes = await paymentsService.handleRazorpayWebhook({
-      rawBody: failPayload,
-      signatureHeader: signWebhookRaw(failPayload),
-      eventIdHeader: 'evt_fail_1',
-    });
-    expect(validFailRes.status).toBe(WebhookStatus.PROCESSED);
-    expect(state.paymentAttempts[0]!.status).toBe(PaymentStatus.FAILED);
-    expect(state.bill.paidPaise).toBe(0);
-    expect(state.bill.status).toBe(BillStatus.OPEN);
-    expect(state.session.status).toBe(DiningSessionStatus.BILL_REQUESTED);
-
-    // 3. Diner creates fresh retry order -> webhook delivers payment.captured + duplicate replay ignored
-    const retryOrder = await paymentsService.createRazorpayOrder(
-      cashierPrincipal,
-      billId,
-      { amountPaise: 50000 },
-      'idem-rzp-order-02',
-    );
-
-    const capturePayload = Buffer.from(
-      JSON.stringify({
-        event: 'payment.captured',
-        payload: {
-          payment: {
-            entity: {
-              id: 'pay_success_002',
-              order_id: retryOrder.gatewayOrderId,
-              status: 'captured',
-            },
-          },
-        },
-      }),
-    );
-    const captureSig = signWebhookRaw(capturePayload);
-
-    const captureRes = await paymentsService.handleRazorpayWebhook({
-      rawBody: capturePayload,
-      signatureHeader: captureSig,
-      eventIdHeader: 'evt_capture_2',
-    });
-    expect(captureRes.status).toBe(WebhookStatus.PROCESSED);
-    expect(state.bill.paidPaise).toBe(50000);
-    expect(state.bill.status).toBe(BillStatus.PAID);
-    expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
-
-    // Duplicate webhook with same event ID is ignored cleanly
-    const dupRes = await paymentsService.handleRazorpayWebhook({
-      rawBody: capturePayload,
-      signatureHeader: captureSig,
-      eventIdHeader: 'evt_capture_2',
-    });
-    expect(dupRes).toEqual({ received: true, duplicate: true, status: 'DUPLICATE_IGNORED' });
-    expect(state.paymentAllocations).toHaveLength(1);
-  });
-
-  it('verifies checkout HMAC signatures and safely reconciles a late webhook after counter cash settlement without double-counting', async () => {
-    const { state, paymentsService } = createPaymentsHarness(45000);
-
-    const gwOrder = await paymentsService.createRazorpayOrder(
-      cashierPrincipal,
-      billId,
-      { amountPaise: 45000 },
-      'idem-late-rzp-order',
-    );
-
-    // Forged checkout signature rejected cleanly
-    await expect(
-      paymentsService.verifyRazorpayPayment(cashierPrincipal, {
-        razorpayOrderId: gwOrder.gatewayOrderId!,
-        razorpayPaymentId: 'pay_test_999',
-        razorpaySignature: '0'.repeat(64),
-      }),
-    ).rejects.toThrow(ForbiddenException);
-
-    // Cashier accepts CASH at the counter while UPI gateway was still spinning
-    await paymentsService.recordManualPayment(
-      cashierPrincipal,
-      billId,
-      { method: PaymentMethod.CASH, amountPaise: 45000 },
-      'idem-counter-cash-override',
-    );
-    expect(state.bill.paidPaise).toBe(45000);
-    expect(state.bill.status).toBe(BillStatus.PAID);
-
-    // Later, Razorpay checkout succeeds / webhook fires for the old order
-    const validSig = signCheckout(gwOrder.gatewayOrderId!, 'pay_late_999');
-    const verifyRes = await paymentsService.verifyRazorpayPayment(cashierPrincipal, {
-      razorpayOrderId: gwOrder.gatewayOrderId!,
-      razorpayPaymentId: 'pay_late_999',
-      razorpaySignature: validSig,
-    });
-
-    expect(verifyRes.lateWebhookOverpayment).toBe(true);
-    expect(state.bill.paidPaise).toBe(45000); // NOT double-counted!
-    expect(state.auditLogs.some((a) => a.action === 'PAYMENT_LATE_WEBHOOK_RECONCILED')).toBe(true);
   });
 
   it('processes partial and full refunds, reverts bill/session status when balance reopens, and validates refund bounds', async () => {
@@ -673,64 +494,6 @@ describe('PaymentsService, RazorpayClientService & ReconciliationService — Pha
     expect(state.session.status).toBe(DiningSessionStatus.BILL_REQUESTED);
     expect(state.table.status).toBe('OCCUPIED');
     expect(state.auditLogs.some((a) => a.action === 'BILL_REFUND_ISSUED')).toBe(true);
-  });
-
-  it('reconciles stale pending Razorpay attempts via ReconciliationService', async () => {
-    const { state, razorpayClient, reconciliationService } = createPaymentsHarness(25000);
-
-    // Seed two stale gateway attempts created 5 minutes ago and 20 minutes ago
-    const fiveMinAgo = new Date(Date.now() - 5 * 60_000);
-    const twentyMinAgo = new Date(Date.now() - 20 * 60_000);
-
-    state.paymentAttempts.push(
-      {
-        id: 'att-stale-captured',
-        tenantId,
-        outletId,
-        billId,
-        method: PaymentMethod.UPI_GATEWAY,
-        provider: PaymentProvider.RAZORPAY,
-        amountPaise: 25000,
-        status: PaymentStatus.PENDING,
-        gatewayOrderId: 'order_stale_cap',
-        gatewayPaymentId: null,
-        reconcileAttempts: 0,
-        lastReconciledAt: null,
-        createdAt: fiveMinAgo,
-      },
-      {
-        id: 'att-stale-expired',
-        tenantId,
-        outletId,
-        billId,
-        method: PaymentMethod.UPI_GATEWAY,
-        provider: PaymentProvider.RAZORPAY,
-        amountPaise: 25000,
-        status: PaymentStatus.INITIATED,
-        gatewayOrderId: 'order_stale_exp',
-        gatewayPaymentId: null,
-        reconcileAttempts: 0,
-        lastReconciledAt: null,
-        createdAt: twentyMinAgo,
-      },
-    );
-
-    jest.spyOn(razorpayClient, 'fetchOrderPayments').mockImplementation(async (orderId) => {
-      if (orderId === 'order_stale_cap') {
-        return [{ id: 'pay_rec_101', order_id: orderId, amount: 25000, status: 'captured' }];
-      }
-      return [];
-    });
-
-    const stats = await reconciliationService.runManualReconcile(cashierPrincipal);
-
-    expect(stats.scanned).toBe(2);
-    expect(stats.capturedCount).toBe(1);
-    expect(stats.failedCount).toBe(1);
-    expect(state.bill.paidPaise).toBe(25000);
-    expect(state.bill.status).toBe(BillStatus.PAID);
-    expect(state.session.status).toBe(DiningSessionStatus.SETTLED);
-    expect(state.paymentAttempts[1]!.status).toBe(PaymentStatus.FAILED);
   });
 
   it('records full CASH payment, settles session, and resets table WITHOUT any open CashDrawerSession or CashMovement writes', async () => {

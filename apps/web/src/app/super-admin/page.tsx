@@ -600,8 +600,8 @@ export default function SuperAdminDashboardPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <BrandLogo
-              variant="dark-background"
-              className="h-9 w-auto max-w-[130px] object-contain"
+              variant="sidebar-dark"
+              className="h-9 w-auto max-w-[140px] object-contain"
               alt="ORDINO Super Admin — Powered by AutoNex Technologies"
             />
             <div className="border-l border-slate-800 pl-3">
@@ -1965,7 +1965,7 @@ export default function SuperAdminDashboardPage() {
                   <Input
                     value={assignPaymentRef}
                     onChange={(e) => setAssignPaymentRef(e.target.value)}
-                    placeholder="UTR / Razorpay Ref"
+                    placeholder="UTR / Payment Ref"
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">

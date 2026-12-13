@@ -26,39 +26,6 @@ export class RecordManualPaymentDto {
   receiptRef?: string;
 }
 
-export class CreateRazorpayOrderDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  amountPaise?: number;
-}
-
-export class VerifyRazorpayPaymentDto {
-  @IsString()
-  @Length(4, 100)
-  razorpayOrderId!: string;
-
-  @IsString()
-  @Length(4, 100)
-  razorpayPaymentId!: string;
-
-  @IsString()
-  @Length(16, 200)
-  razorpaySignature!: string;
-}
-
-export class ReportPaymentFailureDto {
-  @IsString()
-  @Length(4, 100)
-  razorpayOrderId!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(250)
-  reason?: string;
-}
-
 export class CreateRefundDto {
   @IsUUID()
   paymentAttemptId!: string;

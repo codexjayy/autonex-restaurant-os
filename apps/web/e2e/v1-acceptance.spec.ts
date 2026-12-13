@@ -510,10 +510,9 @@ test.describe('ORDINO V1 — Consolidated PRD Acceptance & E2E Pass', () => {
       await expect(ticketCard2).toContainText('ADD-ON');
       await expect(page.getByTestId('kds-stock-link')).toBeVisible();
 
-      // Verify audio chime button is present and clickable without error
-      const chimeBtn = page
-        .getByRole('button', { name: /test audio chime/i })
-        .or(page.locator('button[title="Test audio chime"]'));
+      // Verify audio chime button is present (via Display menu) and clickable without error
+      await page.getByTestId('kds-display-menu-btn').click();
+      const chimeBtn = page.getByRole('button', { name: /test new-order sound/i });
       await expect(chimeBtn).toBeVisible();
       await chimeBtn.click();
 
@@ -606,13 +605,19 @@ test.describe('ORDINO V1 — Consolidated PRD Acceptance & E2E Pass', () => {
         await page.getByPlaceholder('Percent (0-100)').fill('10');
         await page.getByPlaceholder(/mandatory discount reason/i).fill('Cashier PIN check');
         await page.getByTestId('discount-manager-pin-input').fill('9999');
-        await page.getByRole('button', { name: /^Apply Discount$/i }).click();
+        await page
+          .locator('form')
+          .getByRole('button', { name: /^Apply Discount$/i })
+          .click();
         await expect(page.getByTestId('discount-error-message')).toBeVisible({ timeout: 10_000 });
 
         await page.getByPlaceholder('Percent (0-100)').fill('10');
         await page.getByPlaceholder(/mandatory discount reason/i).fill('Cashier PIN check');
         await page.getByTestId('discount-manager-pin-input').fill('4321');
-        await page.getByRole('button', { name: /^Apply Discount$/i }).click();
+        await page
+          .locator('form')
+          .getByRole('button', { name: /^Apply Discount$/i })
+          .click();
         await expect(page.getByTestId('bill-itemised-table')).toContainText('Cashier PIN check', {
           timeout: 10_000,
         });
@@ -674,24 +679,34 @@ test.describe('ORDINO V1 — Consolidated PRD Acceptance & E2E Pass', () => {
       await expect(page.getByTestId('reports-daily-total-sales')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('reports-top-5-dishes')).toBeVisible();
 
-      // AREA 9 — Subscription Plans UI + Webhook Verification (Safe Test/Mock Check)
+      // AREA 9 — Subscription Plans UI + Direct UPI Config & Removed Razorpay Routes Verification
       await page.goto('/dashboard/plan');
-      await expect(page.getByText('Subscription Invoices & Payment Receipts')).toBeVisible({
+      await expect(page.getByText('Subscription Invoices & Payment History')).toBeVisible({
         timeout: 15_000,
       });
       await expect(page.getByText('Starter', { exact: true }).first()).toBeVisible();
       await expect(page.getByText('Growth', { exact: true }).first()).toBeVisible();
       await expect(page.getByText('Pro', { exact: true }).first()).toBeVisible();
 
-      // Negative signature verification on webhook endpoint must reject cleanly (400/401, never 500)
-      const badSigWebhook = await request.post(`${API_BASE}/subscriptions/webhook/razorpay`, {
-        headers: {
-          'x-razorpay-signature': crypto.createHmac('sha256', 'wrong').update('{}').digest('hex'),
-          'Content-Type': 'application/json',
-        },
+      // Verify AutoNex Direct UPI payment config is active and Razorpay webhook routes are removed (404)
+      const upiCfgRes = await request.get(`${API_BASE}/subscriptions/payment-config`, {
+        headers: ownerHeaders,
+      });
+      expect(upiCfgRes.status()).toBe(200);
+      const upiCfg = (await upiCfgRes.json()) as { renewalMode: string; isConfigured: boolean };
+      expect(upiCfg.renewalMode).toBe('MANUAL_UPI');
+
+      const removedSubWebhook = await request.post(`${API_BASE}/subscriptions/webhook/razorpay`, {
+        headers: { 'Content-Type': 'application/json' },
         data: { event: 'subscription.charged', payload: {} },
       });
-      expect([400, 401]).toContain(badSigWebhook.status());
+      expect(removedSubWebhook.status()).toBe(404);
+
+      const removedPosWebhook = await request.post(`${API_BASE}/webhooks/razorpay`, {
+        headers: { 'Content-Type': 'application/json' },
+        data: { event: 'payment.captured', payload: {} },
+      });
+      expect(removedPosWebhook.status()).toBe(404);
     } finally {
       if (restoredStockItemId) {
         await request

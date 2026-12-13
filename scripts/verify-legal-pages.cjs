@@ -67,12 +67,12 @@ async function verify() {
 
   console.log('\n--- PAYMENT DISCLOSURE AUDIT ---');
   console.log(
-    'Privacy truthfully discloses pending gateway / cash drawer / manual UPI:',
-    privacy.html.includes('under active development') || privacy.html.includes('Razorpay'),
+    'Privacy truthfully discloses direct counter & manual UPI payment architecture:',
+    privacy.html.includes('Direct Payment Architecture') && !privacy.html.includes('Razorpay'),
   );
   console.log(
-    'Terms truthfully discloses pending gateway / excluded from live settlement:',
-    terms.html.includes('under active integration') || terms.html.includes('NOT active'),
+    'Terms truthfully discloses direct counter & manual UPI settlement:',
+    terms.html.includes('Direct Counter') && !terms.html.includes('Razorpay'),
   );
 }
 

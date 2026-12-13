@@ -26,7 +26,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Star,
@@ -48,7 +47,6 @@ import {
   PlaceOrderResponse,
   PublicMenuItemDto,
   PublicQrResponse,
-  RazorpayOrderResponse,
   TaxMode,
   submitPublicFeedback,
   subscribeGuestRealtimeStream,
@@ -131,8 +129,6 @@ export default function CustomerQrOrderingPage() {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [requestingBill, setRequestingBill] = useState(false);
   const [customerBill, setCustomerBill] = useState<BillSummaryDto | null>(null);
-  const [onlinePayOrder, setOnlinePayOrder] = useState<RazorpayOrderResponse | null>(null);
-  const [processingPayment, setProcessingPayment] = useState(false);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [feedbackForm, setFeedbackForm] = useState({
     overallRating: 5,
@@ -248,7 +244,6 @@ export default function CustomerQrOrderingPage() {
           clearGuestAuth(token);
           setGuestAuth(null);
           setCustomerBill(null);
-          setOnlinePayOrder(null);
           if (!state.hasActiveSession) {
             setCart([]);
             if (qrData?.table.id) {
@@ -470,7 +465,7 @@ export default function CustomerQrOrderingPage() {
       setOrdersOpen(true);
       setBanner({
         type: 'success',
-        text: `Bill ${body.bill.billNumber} generated for ${formatTableDisplayName(qrData.table.tableNumber)}! You can pay online below or pay at the counter.`,
+        text: `Bill ${body.bill.billNumber} generated for ${formatTableDisplayName(qrData.table.tableNumber)}! Please proceed to the counter to pay via Cash, UPI QR, or Card.`,
       });
     } catch (err) {
       setBanner({
@@ -479,115 +474,6 @@ export default function CustomerQrOrderingPage() {
       });
     } finally {
       setRequestingBill(false);
-    }
-  };
-
-  const handleInitiateOnlinePayment = async () => {
-    if (!token || !guestAuth || !customerBill) return;
-    setProcessingPayment(true);
-    setBanner(null);
-
-    try {
-      const idemKey = `guest-rzp-${customerBill.id}-${customerBill.duePaise}-${Date.now()}`;
-      const res = await fetch(
-        `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/payments/razorpay/order`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Guest-Token': guestAuth.guestToken,
-            'Idempotency-Key': idemKey,
-          },
-          body: JSON.stringify({ amountPaise: customerBill.duePaise }),
-        },
-      );
-      const body = (await res.json().catch(() => ({}))) as RazorpayOrderResponse & {
-        message?: string;
-      };
-      if (!res.ok) {
-        throw new ApiError(body.message || 'Unable to start online payment.', res.status);
-      }
-      setOnlinePayOrder(body);
-    } catch (err) {
-      setBanner({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Unable to start online payment',
-      });
-    } finally {
-      setProcessingPayment(false);
-    }
-  };
-
-  const handleCompleteMockOnlinePayment = async () => {
-    if (!token || !guestAuth || !onlinePayOrder?.mockCheckoutHint) return;
-    setProcessingPayment(true);
-    setBanner(null);
-
-    try {
-      const res = await fetch(
-        `${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/payments/razorpay/verify`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Guest-Token': guestAuth.guestToken,
-          },
-          body: JSON.stringify({
-            razorpayOrderId: onlinePayOrder.mockCheckoutHint.razorpayOrderId,
-            razorpayPaymentId: onlinePayOrder.mockCheckoutHint.razorpayPaymentId,
-            razorpaySignature: onlinePayOrder.mockCheckoutHint.razorpaySignature,
-          }),
-        },
-      );
-      const body = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) {
-        throw new ApiError(body.message || 'Payment verification failed.', res.status);
-      }
-      setOnlinePayOrder(null);
-      await Promise.all([
-        fetchCustomerBill(guestAuth),
-        fetchSessionState(guestAuth),
-        fetchQrAndMenu(),
-      ]);
-      setBanner({
-        type: 'success',
-        text: 'Demo payment recorded (DEMO — NOT A REAL TRANSACTION). Bill settled.',
-      });
-    } catch (err) {
-      setBanner({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Payment verification failed',
-      });
-    } finally {
-      setProcessingPayment(false);
-    }
-  };
-
-  const handleSimulateFailedPayment = async () => {
-    if (!token || !guestAuth || !onlinePayOrder?.gatewayOrderId) return;
-    setProcessingPayment(true);
-    setBanner(null);
-
-    try {
-      await fetch(`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/payments/razorpay/fail`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Guest-Token': guestAuth.guestToken,
-        },
-        body: JSON.stringify({
-          razorpayOrderId: onlinePayOrder.gatewayOrderId,
-          reason: 'UPI payment cancelled by customer',
-        }),
-      });
-      setOnlinePayOrder(null);
-      await fetchCustomerBill(guestAuth);
-      setBanner({
-        type: 'error',
-        text: 'Payment failed — your table session remains open so you can retry online or pay at the counter.',
-      });
-    } finally {
-      setProcessingPayment(false);
     }
   };
 
@@ -2215,66 +2101,28 @@ export default function CustomerQrOrderingPage() {
               </div>
             )}
 
-            {/* Online Razorpay Payment Box when Customer Bill has Balance Due */}
-            {onlinePayOrder && customerBill && customerBill.duePaise > 0 && (
-              <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-xs text-sky-900">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold">
-                    Online Checkout • {formatInrFromPaise(onlinePayOrder.amountPaise)}
-                  </p>
-                  <span className="rounded bg-sky-200/70 px-2 py-0.5 text-[10px] font-bold text-sky-800">
-                    UPI / Card Gateway
-                  </span>
-                </div>
-                <p className="mt-0.5 font-mono text-[11px] text-sky-700">
-                  Order: {onlinePayOrder.isMock ? 'DEMO SIMULATION' : onlinePayOrder.gatewayOrderId}
-                </p>
-                {onlinePayOrder.isMock && onlinePayOrder.mockCheckoutHint ? (
-                  <div className="mt-3 space-y-2">
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-                      <div className="flex items-center gap-1 font-bold text-amber-950">
-                        <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
-                        DEMO — NOT A REAL TRANSACTION
-                      </div>
-                      <p className="mt-0.5 text-[10px] text-amber-800">
-                        Simulated gateway environment for demonstration. No real bank accounts or
-                        funds are charged.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={processingPayment}
-                        onClick={handleCompleteMockOnlinePayment}
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        <ShieldCheck className="h-4 w-4" />
-                        Simulate Demo Approval (NOT REAL MONEY)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={processingPayment}
-                        onClick={handleSimulateFailedPayment}
-                        className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                      >
-                        Simulate Fail
-                      </button>
-                    </div>
+            {/* Counter Payment Guidance when Customer Bill has Balance Due */}
+            {customerBill &&
+              customerBill.duePaise > 0 &&
+              customerBill.status !== BillStatus.VOID && (
+                <div
+                  data-testid="guest-counter-payment-notice"
+                  className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold">
+                      Pay at Counter • {formatInrFromPaise(customerBill.duePaise)}
+                    </p>
+                    <span className="rounded bg-emerald-200/70 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                      Cash / UPI QR / Card
+                    </span>
                   </div>
-                ) : (
-                  onlinePayOrder.qrPayloadUrl && (
-                    <a
-                      href={onlinePayOrder.qrPayloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
-                    >
-                      Open UPI / Razorpay App
-                    </a>
-                  )
-                )}
-              </div>
-            )}
+                  <p className="mt-1 text-[11px] leading-relaxed text-emerald-900">
+                    Please visit the restaurant counter to pay using the counter UPI QR code, Cash,
+                    or Card. Your GST receipt will be ready here once staff confirms payment.
+                  </p>
+                </div>
+              )}
 
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               {!isSessionCheckoutLocked && (
@@ -2311,19 +2159,10 @@ export default function CustomerQrOrderingPage() {
                   {requestingBill ? 'Loading Bill...' : 'View Finalized Bill'}
                 </button>
               ) : customerBill.duePaise > 0 && customerBill.status !== BillStatus.VOID ? (
-                !onlinePayOrder && (
-                  <button
-                    type="button"
-                    disabled={processingPayment}
-                    onClick={handleInitiateOnlinePayment}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
-                  >
-                    <CreditCard className="h-4 w-4" />
-                    {processingPayment
-                      ? 'Preparing Gateway...'
-                      : `Pay Online ${formatInrFromPaise(customerBill.duePaise)}`}
-                  </button>
-                )
+                <div className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900">
+                  <CreditCard className="h-4 w-4 shrink-0" />
+                  Pay {formatInrFromPaise(customerBill.duePaise)} at Counter (Cash / UPI QR / Card)
+                </div>
               ) : (
                 <a
                   href={`${API_BASE_URL}/public/qr/${encodeURIComponent(token)}/receipt.pdf?guestToken=${encodeURIComponent(guestAuth?.guestToken ?? '')}`}

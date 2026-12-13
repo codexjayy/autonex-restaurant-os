@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
-  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -84,10 +83,6 @@ export class UpdatePlatformPaymentConfigDto {
   @IsArray()
   @IsEnum(SubscriptionPaymentMethod, { each: true })
   supportedPaymentMethods?: SubscriptionPaymentMethod[];
-
-  @IsOptional()
-  @IsBoolean()
-  razorpaySubscriptionsEnabled?: boolean;
 }
 
 export class ListPaymentSubmissionsQueryDto {

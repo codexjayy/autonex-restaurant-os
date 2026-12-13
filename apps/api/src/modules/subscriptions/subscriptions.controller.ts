@@ -1,15 +1,12 @@
 import { Permissions } from '@autonex/permissions';
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
-  Req,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -23,7 +20,6 @@ import {
   AuthenticatedPrincipal,
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/public.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import {
@@ -163,32 +159,6 @@ export class SubscriptionsController {
     res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(buffer);
-  }
-
-  @Public()
-  @Post('webhook/:provider')
-  processWebhook(
-    @Param('provider') provider: string,
-    @Headers('x-razorpay-signature') razorpaySig: string | undefined,
-    @Headers('x-webhook-signature') genericSig: string | undefined,
-    @Body() payload: unknown,
-    @Req() req: { rawBody?: Buffer | string },
-  ) {
-    const signature = razorpaySig || genericSig || '';
-    const isProd =
-      String(process.env.NODE_ENV ?? '')
-        .trim()
-        .toLowerCase() === 'production';
-    if (isProd && !req.rawBody) {
-      throw new BadRequestException('Raw webhook request body is required in production.');
-    }
-    const rawBody = req.rawBody ?? JSON.stringify(payload);
-    return this.subscriptionsService.processSubscriptionWebhook(
-      provider,
-      rawBody,
-      signature,
-      payload,
-    );
   }
 
   @Roles(StaffRole.OWNER, StaffRole.MANAGER, StaffRole.CASHIER)

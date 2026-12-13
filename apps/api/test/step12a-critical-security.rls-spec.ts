@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
 import { ForbiddenException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { OfflineMutationType, PaymentMethod, StaffRole, TenantStatus } from '@autonex/shared';
 import type { TenantContextService } from '../src/common/context/tenant-context.service';
@@ -10,7 +9,6 @@ import { ManagerApprovalService } from '../src/modules/auth/manager-approval.ser
 import { BillingService } from '../src/modules/billing/billing.service';
 import { OrderingService } from '../src/modules/ordering/ordering.service';
 import { PaymentsService } from '../src/modules/payments/payments.service';
-import { RazorpayClientService } from '../src/modules/payments/razorpay-client.service';
 import { OfflineSyncService } from '../src/modules/sync/offline-sync.service';
 import { TableOperationsService } from '../src/modules/tables/table-operations.service';
 import type { TablesService } from '../src/modules/tables/tables.service';
@@ -60,17 +58,6 @@ describeRls('Step 12A — Offline Sync F-01 Hardening (Live PostgreSQL RLS)', ()
   } as unknown as TenantContextService;
   const tablesServiceMock = {} as TablesService;
   const realtimeMock = { emitToOutlet: jest.fn() } as unknown as RealtimeEventsService;
-  const configMock = {
-    get: jest.fn((key: string) => {
-      const cfg: Record<string, unknown> = {
-        NODE_ENV: 'test',
-        RAZORPAY_MOCK_MODE: true,
-        RAZORPAY_WEBHOOK_SECRET: 'test_webhook_secret_32_characters_min',
-        PAYMENT_RECONCILE_STALE_MINUTES: 2,
-      };
-      return cfg[key];
-    }),
-  } as unknown as ConfigService<never, true>;
 
   const billingService = new BillingService(
     prismaAdapter,
@@ -78,14 +65,7 @@ describeRls('Step 12A — Offline Sync F-01 Hardening (Live PostgreSQL RLS)', ()
     tablesServiceMock,
     {} as never,
   );
-  const razorpayClient = new RazorpayClientService(configMock);
-  const paymentsService = new PaymentsService(
-    prismaAdapter,
-    tenantContext,
-    tablesServiceMock,
-    billingService,
-    razorpayClient,
-  );
+  const paymentsService = new PaymentsService(prismaAdapter, tenantContext, billingService);
   const orderingService = new OrderingService(prismaAdapter, tenantContext, tablesServiceMock);
   const managerApprovalService = new ManagerApprovalService(prismaAdapter);
   const tableOpsService = new TableOperationsService(

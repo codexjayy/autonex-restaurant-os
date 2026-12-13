@@ -167,7 +167,7 @@ async function main(): Promise<void> {
         code: 'GROWTH',
         name: 'Growth Family Dining',
         description:
-          'Multi-course family restaurants with Razorpay online pay & Gujarati/Hindi KDS.',
+          'Multi-course family restaurants with counter UPI QR settlement & multi-language KDS.',
         monthlyPricePaise: 199900,
         yearlyPricePaise: 1999000,
         maxOutlets: 1,
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
         graceDays: 3,
         featuresJson: [
           'Everything in Starter',
-          'Razorpay Online & Split Payments',
+          'Counter UPI QR & Split Payments',
           'PDF Receipts & Waiter Desk',
         ],
         isActive: true,

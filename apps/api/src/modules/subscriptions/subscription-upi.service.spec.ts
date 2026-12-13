@@ -56,7 +56,6 @@ describe('SubscriptionUpiService — Security, Verification & Revenue', () => {
           supportEmail: 'support@autonex.in',
           supportPhone: '+919999999999',
           supportedPaymentMethodsJson: ['STATIC_UPI', 'ADMIN_ASSISTED'],
-          razorpaySubscriptionsEnabled: false,
           saasGstRateBps: 1800,
           updatedAt: new Date(),
         }),
@@ -118,7 +117,7 @@ describe('SubscriptionUpiService — Security, Verification & Revenue', () => {
       realtimeEvents as never,
     );
 
-    return { service, txMock, prisma, subscriptionsService, realtimeEvents };
+    return { service, txMock, prisma, tenantContext, subscriptionsService, realtimeEvents };
   }
 
   it('reports isConfigured=false and blocks submission when platform UPI QR is not configured', async () => {
@@ -132,7 +131,6 @@ describe('SubscriptionUpiService — Security, Verification & Revenue', () => {
       supportEmail: 'support@autonex.in',
       supportPhone: '+919999999999',
       supportedPaymentMethodsJson: ['ADMIN_ASSISTED'],
-      razorpaySubscriptionsEnabled: false,
       saasGstRateBps: 1800,
     });
 
@@ -150,7 +148,6 @@ describe('SubscriptionUpiService — Security, Verification & Revenue', () => {
       supportEmail: 'support@autonex.in',
       supportPhone: '+919999999999',
       supportedPaymentMethodsJson: ['ADMIN_ASSISTED'],
-      razorpaySubscriptionsEnabled: false,
       saasGstRateBps: 1800,
     });
 
@@ -456,5 +453,52 @@ describe('SubscriptionUpiService — Security, Verification & Revenue', () => {
     );
     expect(submitRoles).toEqual([StaffRole.OWNER]);
     expect(submitPerms).toEqual([Permissions.TENANT_UPDATE]);
+  });
+
+  it('uses CDN_BASE_URL for QR URLs and S3 PutObject/GetObject when S3_STORAGE_DRIVER=s3', async () => {
+    const { txMock, prisma, tenantContext, subscriptionsService, realtimeEvents } = createMocks();
+    const mockConfig = {
+      get: (key: string) => {
+        const map: Record<string, string> = {
+          S3_STORAGE_DRIVER: 's3',
+          CDN_BASE_URL: 'https://cdn.ordino.in',
+          S3_BUCKET: 'ordino-prod-media',
+          S3_REGION: 'ap-south-1',
+          S3_ACCESS_KEY_ID: 'AKIATEST',
+          S3_SECRET_ACCESS_KEY: 'SECRETTEST',
+        };
+        return map[key];
+      },
+    };
+    const s3Service = new SubscriptionUpiService(
+      prisma as never,
+      tenantContext as never,
+      subscriptionsService as never,
+      mockConfig as never,
+      realtimeEvents as never,
+    );
+
+    const s3SendMock = jest.fn().mockResolvedValue({
+      ContentType: 'image/png',
+      Body: { transformToByteArray: async () => Uint8Array.from([1, 2, 3]) },
+    });
+    (s3Service as unknown as { s3Client: { send: typeof s3SendMock } }).s3Client = {
+      send: s3SendMock,
+    };
+
+    const cfg = await s3Service.getPublicPaymentConfig();
+    expect(cfg.upiQrImageUrl).toBe('https://cdn.ordino.in/platform/autonex-upi-qr.jpg');
+
+    txMock.subscriptionPaymentSubmission.findFirst.mockResolvedValueOnce({
+      screenshotKey: 'tenant-proof.png',
+      screenshotMime: 'image/png',
+    });
+    const proof = await s3Service.getOwnerSubmissionScreenshot(
+      OWNER_PRINCIPAL as never,
+      SUBMISSION_ID,
+    );
+    expect(proof.buffer.length).toBe(3);
+    expect(proof.mime).toBe('image/png');
+    expect(s3SendMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   BadRequestException,
   ConflictException,
@@ -9,14 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  ErrorCode,
-  SYSTEM_ROLE_SUPER_ADMIN,
-  SubscriptionBillingCycle,
-  SubscriptionInvoiceStatus,
-  SubscriptionPaymentMethod,
-  SubscriptionPaymentSubmissionStatus,
-} from '@autonex/shared';
+import { ErrorCode, SYSTEM_ROLE_SUPER_ADMIN, SubscriptionPaymentMethod } from '@autonex/shared';
 import {
   Prisma,
   SubscriptionBillingCycle as PrismaSubscriptionBillingCycle,
@@ -66,14 +60,17 @@ export interface PlatformPaymentConfigDto {
   supportEmail: string;
   supportPhone: string;
   supportedPaymentMethods: string[];
-  razorpaySubscriptionsEnabled: boolean;
-  renewalMode: 'RAZORPAY_AUTO' | 'MANUAL_UPI';
+  renewalMode: 'MANUAL_UPI';
   saasGstRateBps: number;
   updatedAt?: string;
 }
 
 @Injectable()
 export class SubscriptionUpiService {
+  private readonly driver: 'local' | 's3';
+  private readonly cdnBaseUrl: string;
+  private readonly s3Bucket: string;
+  private readonly s3Client: S3Client | null;
   private readonly publicUploadDir: string;
   private readonly privateProofDir: string;
 
@@ -84,6 +81,26 @@ export class SubscriptionUpiService {
     @Optional() private readonly config?: ConfigService,
     @Optional() private readonly realtimeEvents?: RealtimeEventsService,
   ) {
+    this.driver = this.config?.get<'local' | 's3'>('S3_STORAGE_DRIVER') === 's3' ? 's3' : 'local';
+    this.cdnBaseUrl = (
+      this.config?.get<string>('CDN_BASE_URL') ?? 'http://localhost:4000/uploads'
+    ).replace(/\/+$/, '');
+    this.s3Bucket = this.config?.get<string>('S3_BUCKET') ?? 'autonex-media';
+
+    if (this.driver === 's3') {
+      const endpoint = this.config?.get<string>('S3_ENDPOINT');
+      const region = this.config?.get<string>('S3_REGION') ?? 'ap-south-1';
+      const accessKeyId = this.config?.get<string>('S3_ACCESS_KEY_ID') ?? '';
+      const secretAccessKey = this.config?.get<string>('S3_SECRET_ACCESS_KEY') ?? '';
+      this.s3Client = new S3Client({
+        region,
+        ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+        credentials: { accessKeyId, secretAccessKey },
+      });
+    } else {
+      this.s3Client = null;
+    }
+
     const rawUploadDir = this.config?.get<string>('LOCAL_UPLOAD_DIR') ?? './uploads';
     this.publicUploadDir = path.resolve(rawUploadDir);
     this.privateProofDir = path.resolve(
@@ -148,13 +165,13 @@ export class SubscriptionUpiService {
     supportEmail: string;
     supportPhone: string;
     supportedPaymentMethodsJson: unknown;
-    razorpaySubscriptionsEnabled: boolean;
     saasGstRateBps: number;
     updatedAt?: Date;
   }): PlatformPaymentConfigDto {
-    const methods = Array.isArray(settings.supportedPaymentMethodsJson)
+    const rawMethods = Array.isArray(settings.supportedPaymentMethodsJson)
       ? settings.supportedPaymentMethodsJson.map((m) => String(m))
       : [SubscriptionPaymentMethod.STATIC_UPI, SubscriptionPaymentMethod.ADMIN_ASSISTED];
+    const methods = rawMethods.filter((m) => m !== 'RAZORPAY');
 
     const hasQrFile = Boolean(settings.upiQrImageKey);
     const isConfigured = Boolean(
@@ -166,13 +183,16 @@ export class SubscriptionUpiService {
       upiId: settings.upiId?.trim() || null,
       upiMerchantName: settings.upiMerchantName?.trim() || null,
       upiQrImageKey: settings.upiQrImageKey || null,
-      upiQrImageUrl: settings.upiQrImageKey ? `/uploads/${settings.upiQrImageKey}` : null,
+      upiQrImageUrl: settings.upiQrImageKey
+        ? this.driver === 's3'
+          ? `${this.cdnBaseUrl}/${settings.upiQrImageKey}`
+          : `/uploads/${settings.upiQrImageKey}`
+        : null,
       upiPaymentInstructions: settings.upiPaymentInstructions || null,
       supportEmail: settings.supportEmail,
       supportPhone: settings.supportPhone,
       supportedPaymentMethods: methods,
-      razorpaySubscriptionsEnabled: Boolean(settings.razorpaySubscriptionsEnabled),
-      renewalMode: settings.razorpaySubscriptionsEnabled ? 'RAZORPAY_AUTO' : 'MANUAL_UPI',
+      renewalMode: 'MANUAL_UPI',
       saasGstRateBps: settings.saasGstRateBps ?? 1800,
       ...(settings.updatedAt ? { updatedAt: settings.updatedAt.toISOString() } : {}),
     };
@@ -221,12 +241,10 @@ export class SubscriptionUpiService {
             ...(dto.supportPhone !== undefined ? { supportPhone: dto.supportPhone.trim() } : {}),
             ...(dto.supportedPaymentMethods !== undefined
               ? {
-                  supportedPaymentMethodsJson:
-                    dto.supportedPaymentMethods as unknown as Prisma.InputJsonValue,
+                  supportedPaymentMethodsJson: dto.supportedPaymentMethods.filter(
+                    (m) => m !== SubscriptionPaymentMethod.RAZORPAY,
+                  ) as unknown as Prisma.InputJsonValue,
                 }
-              : {}),
-            ...(dto.razorpaySubscriptionsEnabled !== undefined
-              ? { razorpaySubscriptionsEnabled: dto.razorpaySubscriptionsEnabled }
               : {}),
             updatedByUserId: principal.userId,
           },
@@ -244,13 +262,11 @@ export class SubscriptionUpiService {
               upiId: before.upiId,
               upiMerchantName: before.upiMerchantName,
               upiQrImageKey: before.upiQrImageKey,
-              razorpaySubscriptionsEnabled: before.razorpaySubscriptionsEnabled,
             },
             afterJson: {
               upiId: updated.upiId,
               upiMerchantName: updated.upiMerchantName,
               upiQrImageKey: updated.upiQrImageKey,
-              razorpaySubscriptionsEnabled: updated.razorpaySubscriptionsEnabled,
             },
             ipAddress,
           },
@@ -268,12 +284,25 @@ export class SubscriptionUpiService {
     const ipAddress = this.tenantContext.get()?.ipAddress ?? null;
     const sanitized = await this.validateAndSanitizeImage(file);
 
-    const platformDir = path.join(this.publicUploadDir, 'platform');
-    mkdirSync(platformDir, { recursive: true });
     const filename = `autonex-upi-qr-${randomUUID()}.${sanitized.ext}`;
-    const fullPath = path.join(platformDir, filename);
-    writeFileSync(fullPath, sanitized.buffer);
     const relativeKey = `platform/${filename}`;
+
+    if (this.driver === 's3' && this.s3Client) {
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.s3Bucket,
+          Key: relativeKey,
+          Body: sanitized.buffer,
+          ContentType: sanitized.mime,
+          CacheControl: 'public, max-age=86400',
+        }),
+      );
+    } else {
+      const platformDir = path.join(this.publicUploadDir, 'platform');
+      mkdirSync(platformDir, { recursive: true });
+      const fullPath = path.join(platformDir, filename);
+      writeFileSync(fullPath, sanitized.buffer);
+    }
 
     return this.prisma.runAsSystemAdmin((db) =>
       db.$transaction(async (tx) => {
@@ -360,9 +389,21 @@ export class SubscriptionUpiService {
     let savedScreenshot: { key: string; mime: string } | null = null;
     if (screenshotFile) {
       const sanitized = await this.validateAndSanitizeImage(screenshotFile);
-      mkdirSync(this.privateProofDir, { recursive: true });
       const filename = `${ctx.tenantId}-${randomUUID()}.${sanitized.ext}`;
-      writeFileSync(path.join(this.privateProofDir, filename), sanitized.buffer);
+      if (this.driver === 's3' && this.s3Client) {
+        await this.s3Client.send(
+          new PutObjectCommand({
+            Bucket: this.s3Bucket,
+            Key: `private/subscription-proofs/${filename}`,
+            Body: sanitized.buffer,
+            ContentType: sanitized.mime,
+            CacheControl: 'private, no-store',
+          }),
+        );
+      } else {
+        mkdirSync(this.privateProofDir, { recursive: true });
+        writeFileSync(path.join(this.privateProofDir, filename), sanitized.buffer);
+      }
       savedScreenshot = { key: filename, mime: sanitized.mime };
     }
 
@@ -572,11 +613,35 @@ export class SubscriptionUpiService {
     return this.readPrivateScreenshot(submission.screenshotKey, submission.screenshotMime);
   }
 
-  private readPrivateScreenshot(
+  private async readPrivateScreenshot(
     screenshotKey: string,
     screenshotMime: string | null,
-  ): { buffer: Buffer; mime: string } {
+  ): Promise<{ buffer: Buffer; mime: string }> {
     const safeName = path.basename(screenshotKey);
+    if (this.driver === 's3' && this.s3Client) {
+      try {
+        const res = await this.s3Client.send(
+          new GetObjectCommand({
+            Bucket: this.s3Bucket,
+            Key: `private/subscription-proofs/${safeName}`,
+          }),
+        );
+        const bytes = await res.Body?.transformToByteArray();
+        if (!bytes || bytes.length === 0) {
+          throw new Error('Empty S3 body');
+        }
+        return {
+          buffer: Buffer.from(bytes),
+          mime: screenshotMime || res.ContentType || 'image/jpeg',
+        };
+      } catch {
+        throw new NotFoundException({
+          code: ErrorCode.NOT_FOUND,
+          message: 'Payment screenshot file is unavailable in object storage.',
+        });
+      }
+    }
+
     const fullPath = path.resolve(this.privateProofDir, safeName);
     if (!fullPath.startsWith(this.privateProofDir) || !existsSync(fullPath)) {
       throw new NotFoundException({

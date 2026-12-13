@@ -92,7 +92,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
   const [cfgInstructions, setCfgInstructions] = useState('');
   const [cfgSupportEmail, setCfgSupportEmail] = useState('');
   const [cfgSupportPhone, setCfgSupportPhone] = useState('');
-  const [cfgRazorpayEnabled, setCfgRazorpayEnabled] = useState(false);
 
   const loadQueue = useCallback(async () => {
     const res = await listAdminPaymentSubmissions({
@@ -122,7 +121,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
     setCfgInstructions(cfg.upiPaymentInstructions ?? '');
     setCfgSupportEmail(cfg.supportEmail ?? '');
     setCfgSupportPhone(cfg.supportPhone ?? '');
-    setCfgRazorpayEnabled(Boolean(cfg.razorpaySubscriptionsEnabled));
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -261,7 +259,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
         upiPaymentInstructions: cfgInstructions.trim() || undefined,
         supportEmail: cfgSupportEmail.trim() || undefined,
         supportPhone: cfgSupportPhone.trim() || undefined,
-        razorpaySubscriptionsEnabled: cfgRazorpayEnabled,
       });
       setPaymentConfig(updated);
       setNotice('AutoNex platform UPI payment configuration saved.');
@@ -749,7 +746,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
                   <option value="STATIC_UPI">Static UPI</option>
                   <option value="ADMIN_ASSISTED">Admin Assisted</option>
                   <option value="BANK_TRANSFER">Bank Transfer</option>
-                  <option value="RAZORPAY">Razorpay</option>
                 </select>
                 <select
                   value={revStatus}
@@ -834,7 +830,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
             <CardContent className="flex flex-col items-center space-y-4 text-center">
               {paymentConfig?.upiQrImageUrl ? (
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={resolveApiAssetUrl(paymentConfig.upiQrImageUrl) ?? ''}
                     alt="Configured AutoNex UPI QR"
@@ -929,18 +924,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
                   />
                 </div>
-
-                <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={cfgRazorpayEnabled}
-                    onChange={(e) => setCfgRazorpayEnabled(e.target.checked)}
-                  />
-                  <span>
-                    Enable Automated Razorpay Subscriptions (Keep OFF until Razorpay merchant KYC is
-                    live)
-                  </span>
-                </label>
 
                 <div className="flex justify-end">
                   <Button type="submit" disabled={busy}>
@@ -1055,7 +1038,6 @@ export function SuperAdminUpiWorkspace({ plans, onDataChanged }: SuperAdminUpiWo
               </button>
             </div>
             <div className="mt-4 flex justify-center bg-slate-50 p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={screenshotModalUrl}
                 alt="Submitted UPI payment proof screenshot"
