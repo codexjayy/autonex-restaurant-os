@@ -74,6 +74,9 @@ jobs:
       - name: Apply Migrations & RLS Policies
         run: pnpm db:deploy
 
+      - name: Build Seed Workspace Dependencies
+        run: pnpm turbo run build --filter=@autonex/auth... --filter=@autonex/permissions...
+
       - name: Seed Database
         run: pnpm db:seed
 
