@@ -1,0 +1,65 @@
+name: Production DB Migrate (Prisma)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "MIGRATE_PRODUCTION" to confirm applying forward-only Prisma migrations'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ordino-prod-db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply Production Prisma Migrations
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Verify manual confirmation
+        env:
+          CONFIRM_INPUT: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM_INPUT" != "MIGRATE_PRODUCTION" ]; then
+            echo "Confirmation input did not match MIGRATE_PRODUCTION. Aborting."
+            exit 1
+          fi
+
+      - name: Verify DATABASE_MIGRATION_URL secret is configured
+        env:
+          HAS_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL != '' }}
+        run: |
+          if [ "$HAS_MIGRATION_URL" != "true" ]; then
+            echo "Missing required GitHub Actions secret: DATABASE_MIGRATION_URL"
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+
+      - name: Apply forward-only Prisma migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+        run: pnpm db:deploy
