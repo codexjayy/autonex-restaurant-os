@@ -35,28 +35,36 @@
       "short_name": "POS",
       "description": "Open high-speed counter POS terminal",
       "url": "/dashboard/waiter",
-      "icons": [{ "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }]
+      "icons": [
+        { "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }
+      ]
     },
     {
       "name": "Waiter Mobile Terminal",
       "short_name": "Waiter",
       "description": "Open mobile table taking terminal",
       "url": "/dashboard/waiter",
-      "icons": [{ "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }]
+      "icons": [
+        { "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }
+      ]
     },
     {
       "name": "Kitchen Display System",
       "short_name": "KDS",
       "description": "Open kitchen display station",
       "url": "/dashboard/kds",
-      "icons": [{ "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }]
+      "icons": [
+        { "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }
+      ]
     },
     {
       "name": "Billing & Settlement",
       "short_name": "Billing",
       "description": "Open billing and tender payment register",
       "url": "/dashboard/billing",
-      "icons": [{ "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }]
+      "icons": [
+        { "src": "/branding/ordino-favicon.webp", "sizes": "256x256", "type": "image/webp" }
+      ]
     }
   ]
 }

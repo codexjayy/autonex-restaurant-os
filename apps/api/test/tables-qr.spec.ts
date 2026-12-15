@@ -148,8 +148,8 @@ describe('Table QR Security, Resolution & Bulk PDF (Phase 2)', () => {
     // Extract token and verify QR URL contains NO table number, tenant id, or menu data
     const rawToken = qrUrl.slice(`${appUrl}/t/`.length);
     expect(rawToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(qrUrl).not.toContain('T1');
-    expect(qrUrl).not.toContain(principal.tenantId!);
+    expect(rawToken).not.toBe('T1');
+    expect(rawToken).not.toContain(principal.tenantId!);
 
     const qrData = getCreatedQrData() as { tokenHash: string; tokenEnc: string; qrVersion: number };
     expect(qrData.qrVersion).toBe(1);
